@@ -3,10 +3,12 @@ import android.app.*;
 import android.app.job.*;
 import android.content.*;
 import android.os.Build;
+import android.app.WallpaperManager;
+import android.app.WallpaperInfo;
 import java.util.Calendar;
 
 /** Kerangka update latar belakang seperti Eumseong Bus Radar (live widget):
- *  alarm tepat tiap pergantian menit + heartbeat inexact 15 menit +
+ *  alarm inexact 15 menit +
  *  JobScheduler periodik persisten 15 menit (hidup sesudah boot).
  *  Tiap tick: hitung ulang fase matahari setempat, perbarui lokasi/cuaca
  *  bila basi, lalu beri tahu wallpaper untuk menggambar ulang. Jadi warna
@@ -23,32 +25,45 @@ public final class LiveScheduler {
         return PendingIntent.getBroadcast(c,req,i,
             PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
     }
-    public static boolean exactAlarmAllowed(Context c){
-        if(Build.VERSION.SDK_INT<31)return true;
-        AlarmManager a=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);
-        return a!=null&&a.canScheduleExactAlarms();
+    /** Alarm tepat tidak lagi dipakai: tick latar cukup 15 menit,
+     *  kesegaran saat wallpaper terlihat dijaga loop frame engine. */
+    public static boolean exactAlarmAllowed(Context c){ return true; }
+    /** Kerja latar hanya bila wallpaper ini benar-benar terpasang,
+     *  supaya HP tidak dibangunkan selamanya setelah pengguna
+     *  mengganti wallpaper lain. */
+    public static boolean isWallpaperActive(Context c){
+        try{
+            WallpaperManager wm=(WallpaperManager)c.getSystemService(Context.WALLPAPER_SERVICE);
+            WallpaperInfo info=wm==null?null:wm.getWallpaperInfo();
+            return info!=null&&info.getComponent()!=null
+                &&SailfishWallpaperService.class.getName()
+                    .equals(info.getComponent().getClassName());
+        }catch(Throwable t){ return false; }
+    }
+    private static void cancelAll(Context app){
+        try{
+            AlarmManager alarms=(AlarmManager)app.getSystemService(Context.ALARM_SERVICE);
+            if(alarms!=null){ alarms.cancel(pi(app,REQ_TICK)); alarms.cancel(pi(app,REQ_HEART)); }
+            JobScheduler jobs=(JobScheduler)app.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+            if(jobs!=null)jobs.cancel(JOB_ID);
+        }catch(Throwable ignored){}
     }
     public static void schedule(Context ctx){
         Context app=ctx.getApplicationContext();
+        if(!isWallpaperActive(app)){ cancelAll(app); return; }
         AlarmManager alarms=(AlarmManager)app.getSystemService(Context.ALARM_SERVICE);
         JobScheduler jobs=(JobScheduler)app.getSystemService(Context.JOB_SCHEDULER_SERVICE);
         if(alarms!=null){
-            Calendar next=Calendar.getInstance();
-            next.set(Calendar.SECOND,2); next.set(Calendar.MILLISECOND,0);
-            next.add(Calendar.MINUTE,1);
-            long at=next.getTimeInMillis();
-            try{
-                if(exactAlarmAllowed(app))
-                    alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,at,pi(app,REQ_TICK));
-                else
-                    alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,at,pi(app,REQ_TICK));
-            }catch(Throwable t){
-                try{alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,at,pi(app,REQ_TICK));}
-                catch(Throwable ignored){}
-            }
-            alarms.setInexactRepeating(AlarmManager.RTC_WAKEUP,
+            // Satu alarm inexact 15 menit saja (dulu: exact tiap menit +
+            // heartbeat). Fase matahari saat terlihat digambar loop frame
+            // 30fps, jadi tick latar hanya untuk cuaca/lokasi berkala.
+            // v3.5.4 RTC (bukan RTC_WAKEUP): tick tidak membangunkan
+            // CPU saat layar mati; job persisten + refresh saat
+            // wallpaper terlihat menutup kesegarannya.
+            alarms.setInexactRepeating(AlarmManager.RTC,
                 System.currentTimeMillis()+15*60_000L,
-                AlarmManager.INTERVAL_FIFTEEN_MINUTES,pi(app,REQ_HEART));
+                AlarmManager.INTERVAL_FIFTEEN_MINUTES,pi(app,REQ_TICK));
+            alarms.cancel(pi(app,REQ_HEART));
         }
         if(jobs!=null&&jobs.getPendingJob(JOB_ID)==null){
             try{ jobs.schedule(new JobInfo.Builder(JOB_ID,
