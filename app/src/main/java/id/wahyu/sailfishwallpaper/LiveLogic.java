@@ -2171,4 +2171,19 @@ public final class LiveLogic {
         }
         return b.toString();
     }
+    /** v4.0.9 faktor siluet Namsan saat matahari persis di
+     *  horizon (senja/fajar foto referensi): puncak 1 di elevasi
+     *  ~0,01, nol di siang tinggi dan malam gelap. Murni. */
+    public static double namsanSilhouette409(double elev){
+        double f=1.0-Math.abs(elev-0.01)/0.11;
+        if(f<0)return 0;
+        if(f>1)f=1;
+        return f*f*(3-2*f);
+    }
+    /** v4.0.9 proporsi menara transmisi kedua terhadap Namsan
+     *  (tinggi dari puncak antena ke kaki bukit): lebih pendek
+     *  seperti foto, sekitar setengah. Murni supaya teruji. */
+    public static double secondTowerRatio409(){
+        return (0.725-0.492)/(0.799-0.230);
+    }
 }

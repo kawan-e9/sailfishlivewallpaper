@@ -1,7 +1,9 @@
-# Aset biner Sailfish v4.0.8 (tidak ikut snapshot teks GitHub)
-# Aset maksimal: ambience 2160x4800 WebP lossless, landscape PNG lossless, sprite 2x.
+# Aset biner Sailfish v4.0.9 (KR.png Namsan lama dibuang, tower vektor renderer) (tidak ikut snapshot teks GitHub)
+# v3.9.0 aset maksimal tidak pecah: ambience 2160x4800 WebP lossless,
+# landscape/lamps/foreground 2160x4800 PNG lossless, sprite 2x PNG.
 # Semua aset benar dipakai renderer, tanpa padding.
 # path	byte	sha256
+app/src/main/assets/scene-foreground.png	570501	389830acb3dbb3dcbd6930bd4c3e6d7b59826593b71d27cce5c22abc335f84a4
 app/src/main/assets/ambiences/element-air-senja.webp	9204620	d43043cf9b785c9d68004501caf0db044350bb1e62f696769d1bdce043233d67
 app/src/main/assets/ambiences/element-air.webp	6477856	6c1b80070a2a8968a808058e0a44f8b89858cec286c60dd89b83a1a10342e809
 app/src/main/assets/ambiences/element-earth-pagi.webp	8005464	3df203e4be663dcc2da189d6766ddc4415636fe4da0814019b963c13d8a5aa79
@@ -12,9 +14,9 @@ app/src/main/assets/ambiences/element-water-senja.webp	8950438	8e4b7199e992cffa5
 app/src/main/assets/ambiences/element-water.webp	6608444	333ce03128e35c5683ba31aeacdbbc8eb2e8895eea2292b4e7370962b1ff9d52
 app/src/main/assets/landscapes/JP-lamps.png	42293	17be46de85ca17aae4cefeb1a4521706f5073b8aa11e60d56590dae9b6a6bd0c
 app/src/main/assets/landscapes/JP.png	786036	42d70c0bc30d31d39707fb908a445b78879914f66b5133647086ff4dabf43d5c
-app/src/main/assets/landscapes/KR-lamps.png	183295	6b1a68fee35771a1565e9eb40815e5c5ccf757211e557d4b2631f151776b251c
-app/src/main/assets/landscapes/KR.png	3100085	33175ccca3f33dce9a67802afff37d6596507582829c1f057f3a4d7b776f4e10
-app/src/main/assets/scene-foreground.png	570501	389830acb3dbb3dcbd6930bd4c3e6d7b59826593b71d27cce5c22abc335f84a4
+app/src/main/assets/landscapes/KR-lamps.png	175859	dc560b50e52ccdd63f3192076bd3bcc7a4fd1f350589080f09170a84696d62ea
+app/src/main/assets/landscapes/KR.png	3131606	f3c90f81aac2324b57500229191c24d4b46e0e9a7c05face0c5fe81919a14f52
+app/src/main/assets/sprites/LICENSES.txt	5006	36cafa401249dcf4906ce242ce9c5f894ee91a592c34c058acf9daca61b916df
 app/src/main/assets/sprites/blekok-fly-0.png	92044	6e9c2f1962ecd961be983063351c44b5fb11fb866414ff4bbfdddbe671b7c978
 app/src/main/assets/sprites/blekok-fly-1.png	115107	ce9be63334e78cc1bdd844267ac9a778af3ec30ee31b4403fd1528e7c198a14f
 app/src/main/assets/sprites/blekok-fly-2.png	115107	ce9be63334e78cc1bdd844267ac9a778af3ec30ee31b4403fd1528e7c198a14f
@@ -46,5 +48,4 @@ app/src/main/assets/sprites/tree-autumn.png	1400240	69f2c59ab61724d11b4262cc91a6
 app/src/main/assets/sprites/tree-spring.png	1368292	ff1111ebb6438b34fa70e7f6c8255485ba036245a7a0ba083a9f1f5394b1f46b
 app/src/main/assets/sprites/tree-summer.png	1295559	fa06ee6ef1d252c0650a40026435ec6c77f9f829e6fd86beef225931740bc880
 app/src/main/assets/sprites/tree-winter.png	1092898	c5cac73b6f45501c081bf7e808e6b5067e01a7762bc37ebba673f2eb0c314ddb
-app/src/main/res/drawable-nodpi/ic_launcher_foreground.png	90665	606baab433989bfebcb5468edd2c67428e5868686a3e40b2134b60d0961333ff
-# total 45 aset biner, 81103018 byte
+# total	80955095

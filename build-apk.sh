@@ -11,7 +11,7 @@ bash "$ROOT/run-tests.sh"
 rm -rf "$BUILD/compiled" "$BUILD/gen" "$BUILD/classes" "$BUILD/dex"
 mkdir -p "$BUILD/compiled" "$BUILD/gen" "$BUILD/classes" "$BUILD/dex"
 "$BT/aapt2" compile --dir "$APP/res" -o "$BUILD/compiled/res.zip"
-"$BT/aapt2" link -o "$BUILD/unsigned.apk" -I "$ANDROID_JAR" --manifest "$APP/AndroidManifest.xml" -R "$BUILD/compiled/res.zip" --java "$BUILD/gen" --min-sdk-version 26 --target-sdk-version 34 --version-code 139 --version-name "4.0.8" -A "$APP/assets" --auto-add-overlay
+"$BT/aapt2" link -o "$BUILD/unsigned.apk" -I "$ANDROID_JAR" --manifest "$APP/AndroidManifest.xml" -R "$BUILD/compiled/res.zip" --java "$BUILD/gen" --min-sdk-version 26 --target-sdk-version 34 --version-code 142 --version-name "4.0.11" -A "$APP/assets" --auto-add-overlay
 find "$BUILD/gen" "$APP/java" -name '*.java' > "$BUILD/sources.txt"
 javac -encoding UTF-8 -source 8 -target 8 -classpath "$ANDROID_JAR" -d "$BUILD/classes" @"$BUILD/sources.txt"
 "$BT/d8" --lib "$ANDROID_JAR" --min-api 26 --output "$BUILD/dex" $(find "$BUILD/classes" -name '*.class')
@@ -23,7 +23,7 @@ PY
 # Kunci tanda tangan yang sama dengan Sailfish Launcher (tetap, bisa ditimpa)
 KEYSTORE="${KEYSTORE:-$ROOT/build/debug.keystore}"
 PASS="${KEYSTORE_PASSWORD_FILE:-$ROOT/.keystore-password}"
-FINAL="$OUT/Sailfish-Live-Wallpaper-v4.0.8.apk"
+FINAL="$OUT/Sailfish-Live-Wallpaper-v4.0.11.apk"
 if [ -f "$KEYSTORE" ] && [ -f "$PASS" ]; then
   KS_PASS="android" "$BT/apksigner" sign --ks "$KEYSTORE" --ks-key-alias androiddebugkey --ks-pass env:KS_PASS --key-pass env:KS_PASS --out "$FINAL" "$BUILD/aligned.apk"
 else

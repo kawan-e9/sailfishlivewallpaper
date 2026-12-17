@@ -1348,6 +1348,16 @@ public final class LiveLogicTest {
                 "Musim kemarau",null,null)
                 .equals("Mercusuar Sailfish \u00b7 Musim kemarau"),
             "baris bawah widget hari besar/musim/fase bulan");
+        // v4.0.9 Namsan rombak referensi: siluet senja + menara kedua
+        isTrue(LiveLogic.namsanSilhouette409(0.01)>0.99
+            &&LiveLogic.namsanSilhouette409(0.60)==0
+            &&LiveLogic.namsanSilhouette409(-0.40)==0
+            &&LiveLogic.namsanSilhouette409(0.06)>0.3
+            &&LiveLogic.namsanSilhouette409(0.06)<0.9,
+            "siluet Namsan puncak di horizon, nol siang/malam");
+        isTrue(LiveLogic.secondTowerRatio409()>0.36
+            &&LiveLogic.secondTowerRatio409()<0.46,
+            "menara samping kecil proporsional v4.0.10, tidak kegedean");
         System.out.println("Uji LiveLogic/LiveState: "+checks+" pemeriksaan, "
             +failures+" gagal");
         if(failures>0)System.exit(1);
