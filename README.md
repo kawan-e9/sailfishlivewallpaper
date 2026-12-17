@@ -17,35 +17,102 @@ di aplikasi bisa memutar satu hari, satu tahun musim, sampai ramalan cuaca
 
 | Hal | Nilai |
 |---|---|
-| Versi | **v4.0.8** |
-| versionCode | **139** |
-| versionName | **4.0.8** |
+| Versi | **v4.0.11** |
+| versionCode | **142** |
+| versionName | **4.0.11** |
 | Package | `id.wahyu.sailfishwallpaper` |
 | Platform | Android, Java murni + Canvas, minSdk 26, targetSdk 34 |
-| Uji otomatis | **509 pemeriksaan, 0 gagal** |
-| ZIP v4.0.8 | 80.465.833 byte, SHA256 `ce4b797ef6444f36119ce2a760c8ed6890b829218d16ac97d9ddfc263d5e8828` |
-| APK v4.0.8 | 81.592.645 byte, SHA256 `ec4b2008af63f8e876ce1c7db992c927b7c9e48418a315fe4f9ca1f66e03779e` |
+| Uji otomatis | **511 pemeriksaan, 0 gagal** |
+| ZIP v4.0.11 | 80.455.049 byte. SHA256 `6529c660daa5be7527f5de86b4498b7b257e9366b5937b1472b656b814ba56c8` |
+| APK v4.0.11 | 81.625.413 byte. SHA256 `13baa9d4c1e0b13fa53a927acb669085a5c64f0be138cd5ee7c9276d2c6293e4` |
 
 ZIP berisi APK hasil render + `SHA256SUMS.txt` saja.
 
+## v4.0.11 — Namsan versi vector flat
+
+Atas referensi vector Wahyu ("Nih versi vectornya kurang lebih
+begini") + "Bentuk harus sama untuk Namsan dan sampingnya": Namsan
+digambar ulang gaya **ikon vector flat bersih** — dek teal dua
+tingkat dengan **jendela titik-titik** grid, antena **segmen
+merah-krem solid meruncing** (bukan lattice), tiang biru muda polos
+dengan highlight kiri, cincin platform kecil gelap, gedung dasar
+**garis-garis horizontal** teal, outline halus di semua bentuk.
+**Menara samping satu gaya vector yang sama**: mast segmen
+merah-putih solid, badan lattice flat garis bersih pita warna
+bergantian, cincin kecil, tetap kecil proporsional ~48% Namsan.
+Malam shaft warna AQI Seoul + titik jendela menyala (bawah AQI,
+atas hangat) + lampu merah antena; senja siluet oranye; musim
+dingin salju tipis di slab dek/mahkota/atap/cincin. Bentuk digambar
+ulang sendiri sebagai inspirasi, gambar stok ber-watermark tidak
+ditempel. Aset identik v4.0.10; diff SceneRenderer + build script +
+README.
+
+## v4.0.10 — Namsan lebih detail + menara samping dikecilkan
+
+Revisi atas kata Wahyu sesudah preview v4.0.9 ("Masih kurang detail.
+Pokoknya kudu kaya gini bentuknya proporsional juga. Menara samping
+namsan tower yang kecil itu juga jangan kegedean") dengan 8 foto
+referensi baru. Dek observasi sekarang **dua baris jendela per tingkat**
+(bawah lebar, atas sempit) dengan rim cakram atas/bawah, mullion rapat
+14 kolom, dan gradasi silinder; teras mahkota putih berrailing dengan
+kotak alat/kubah kecil; antena lattice merah pangkal lebar + panel
+putih bertitik + mast 5 segmen merah-putih + 3 palang silang; cincin
+platform **ganda** berkandang tegak dengan dua piringan satelit; tiang
+lebih ramping dengan highlight/bayangan/sambungan panel; gedung dasar
+**sirip perunggu tegak** di depan pita kaca 4 lantai, railing teras
+atap, drum kaca teal melingkari kaki tiang, sayap kiri bertangga.
+Malam rim cyan di bawah dek + antena terfloodlight hangat, shaft tetap
+warna AQI Seoul. **Menara transmisi samping dikecilkan proporsional**:
+puncak setinggi dek bawah Namsan, tinggi ~48% Namsan (v4.0.9 66%
+kegedean), kaki sempit, garis tipis, cincin kecil + piringan kaki,
+lampu merah 3 tingkat. Aset identik v4.0.9; diff SceneRenderer +
+LiveLogic (rasio menara) + tests + build script + README.
+
+## v4.0.9 — Namsan Tower rombak persis referensi foto
+
+Atas permintaan Wahyu 2026-12-18 pagi dengan 10 foto referensi Namsan:
+tower lama (dek kerucut merah) dibuang dari aset `KR.png`/`KR-lamps.png`
+dan digambar ulang vektor Sailfish flat di renderer
+(`drawNamsan409`/`drawSecondTower409`), menyatu scene Korea, bukan
+tempelan foto. Tiang putih ramping silinder dengan highlight/bayangan
+sisi dan sambungan panel, dek observasi silinder bertingkat (tingkat
+bawah lebih lebar dengan pita jendela keliling + mullion, balkon rim,
+tingkat atas lebih sempit berjendela hangat malam), mahkota putih
+bertingkat, antena lattice merah-putih dua tingkat + mast bersegmen
+dengan palang silang dan lampu merah titik kelap-kelip di beberapa
+tingkat malam, cincin platform railing + kaca di 3/4 turun tiang,
+gedung dasar multi-lantai 4 lantai jendela berbaris + kanopi pintu +
+kotak atap. Menara transmisi lattice kedua yang lebih pendek
+(~56% tinggi Namsan) di kiri belakang apartemen, merah-putih siang,
+lampu merah malam, kaki tertutup gunung/apartemen. Malam shaft
+menyala gradasi warna AQI Seoul (biru baik, hijau sedang, kuning
+buruk, merah sangat buruk) + dek AQI + gedung dasar lampu
+hangat/merah muda samar; senja/fajar matahari di horizon jadi siluet
+oranye dengan rim hangat sisi matahari (`LiveLogic.namsanSilhouette409`);
+musim dingin kelabu-biru + salju tipis rim dek/atap/cincin. Gunung
+일월오봉도, jalan switchback + lampu jalur, apartemen tanpa balkon/AC,
+asap pemanas, sakura satu dahan, bendera teras hari libur, denyut
+sentuh Namsan, dan azimuth asli dipertahankan; aurora/pasang surut
+tidak dikembalikan. Uji otomatis 511 pemeriksaan, 0 gagal.
+
 ## Status repo — baca ini dulu
 
-- Branch **`backup-v4.0.8`** adalah source teks terbaru (33 file teks:
+- Branch **`backup-v4.0.11`** adalah source teks terbaru (33 file teks:
   15 Java, manifest, resource XML, tests, script build, dokumen) plus
-  [`HANDOVER.md`](https://github.com/kawan-e9/sailfishlivewallpaper/blob/backup-v4.0.8/HANDOVER.md)
+  [`HANDOVER.md`](https://github.com/kawan-e9/sailfishlivewallpaper/blob/backup-v4.0.11/HANDOVER.md)
   untuk melanjutkan pengembangan di akun Muse lain tanpa render ulang:
-  <https://github.com/kawan-e9/sailfishlivewallpaper/tree/backup-v4.0.8>
+  <https://github.com/kawan-e9/sailfishlivewallpaper/tree/backup-v4.0.11>
 - Branch `main` masih memuat source lama **v2.5** + landing GitHub Pages.
-  README di `main` sudah diperbarui ke keadaan v4.0.8, tetapi source di
-  `main` **bukan** versi terbaru — jangan build dari `main` untuk v4.0.8.
+  README di `main` sudah diperbarui ke keadaan v4.0.11, tetapi source di
+  `main` **bukan** versi terbaru — jangan build dari `main` untuk v4.0.11.
 - Snapshot GitHub hanya menerima teks UTF-8, jadi branch cadangan **tidak**
-  berisi 45 aset biner (±81 MB, sengaja maksimal 50–100 MB supaya tidak
+  berisi 44 aset biner (±81 MB, sengaja maksimal 50–100 MB supaya tidak
   pixelated), APK/ZIP hasil build, dan keystore/password (tidak pernah
   di-push, jangan pernah diminta/dikirim lewat chat atau GitHub).
-- Untuk build ulang persis: ambil branch `backup-v4.0.8`, pulihkan aset
-  biner dari APK/ZIP v4.0.8 (ekstrak `assets/` ke `app/src/main/assets/`),
+- Untuk build ulang persis: ambil branch `backup-v4.0.11`, pulihkan aset
+  biner dari APK/ZIP v4.0.11 (ekstrak `assets/` ke `app/src/main/assets/`),
   lalu cocokkan SHA256 terhadap
-  [`ASSETS-MANIFEST.txt`](https://github.com/kawan-e9/sailfishlivewallpaper/blob/backup-v4.0.8/ASSETS-MANIFEST.txt).
+  [`ASSETS-MANIFEST.txt`](https://github.com/kawan-e9/sailfishlivewallpaper/blob/backup-v4.0.11/ASSETS-MANIFEST.txt).
   Tanpa keystore yang sama, APK hasil build tidak bisa menimpa instalasi
   yang sudah ada (harus uninstall dulu; Play Protect mungkin memperingatkan
   developer belum dikenal karena kunci debug lokal).
@@ -59,10 +126,12 @@ jatuh ke Mercusuar.
 
 ### Korea — Namsan Tower, Seoul
 
-- Namsan Tower ramping di atas bukit, dek observasi menyala dengan warna
-  mengikuti kualitas udara Seoul live (biru baik, hijau sedang, kuning
-  buruk, merah sangat buruk), lattice merah, antena merah-putih dengan
-  lampu ujung berkelip malam.
+- Namsan Tower gaya vector flat (v4.0.11): dek teal dua tingkat jendela
+  titik-titik menyala mengikuti kualitas udara Seoul live (biru baik,
+  hijau sedang, kuning buruk, merah sangat buruk), antena segmen
+  merah-krem solid, tiang biru muda polos, gedung dasar garis horizontal
+  teal, plus menara samping satu gaya vector yang sama, kecil
+  proporsional ~48% Namsan, lampu merah kedua menara berkelip malam.
 - Pegunungan asimetris lima puncak gaya 일월오봉도 (Irwolobongdo); kabut
   gunung hanya muncul saat berkabut/visibilitas rendah, puncak tetap terbaca.
 - Apartemen Seoul tanpa balkon/AC; jendela menyala satu-satu saat senja dan
@@ -289,11 +358,11 @@ Nager.Date, JMA Shizuoka, METAR aviationweather.gov, sunrise-sunset.org,
 wheretheiss.at, NOAA SWPC. Adapter ber-key bersifat opsional dan hanya
 aktif bila pengguna mengisi key sendiri di panel atau URL proxy HTTPS;
 tidak ada API key rahasia di source/APK/GitHub. Detail di
-[`DATA_SOURCES.md`](https://github.com/kawan-e9/sailfishlivewallpaper/blob/backup-v4.0.8/DATA_SOURCES.md).
+[`DATA_SOURCES.md`](https://github.com/kawan-e9/sailfishlivewallpaper/blob/backup-v4.0.11/DATA_SOURCES.md).
 
 ## Cara pakai
 
-1. Pasang APK v4.0.8, lalu tetapkan sebagai live wallpaper
+1. Pasang APK v4.0.11, lalu tetapkan sebagai live wallpaper
    (Pengaturan → Wallpaper → Sailfish Live Wallpaper, atau dari aplikasi).
 2. Buka aplikasi untuk memilih lanskap Korea/Jepang/Mercusuar, melihat
    panel data live, dan mencoba simulasi. Wallpaper terpasang selalu
@@ -311,24 +380,24 @@ tidak ada API key rahasia di source/APK/GitHub. Detail di
 
 ```bash
 # Ambil branch source terbaru
-git clone -b backup-v4.0.8 https://github.com/kawan-e9/sailfishlivewallpaper.git
+git clone -b backup-v4.0.11 https://github.com/kawan-e9/sailfishlivewallpaper.git
 cd sailfishlivewallpaper
 
-# Pulihkan 45 aset biner dari APK/ZIP v4.0.8 ke app/src/main/assets/,
+# Pulihkan 44 aset biner dari APK/ZIP v4.0.11 ke app/src/main/assets/,
 # lalu verifikasi SHA256 terhadap ASSETS-MANIFEST.txt
 
-./run-tests.sh    # 509 pemeriksaan logika
-./build-apk.sh    # -> dist/Sailfish-Live-Wallpaper-v4.0.8.apk
+./run-tests.sh    # 511 pemeriksaan logika
+./build-apk.sh    # -> dist/Sailfish-Live-Wallpaper-v4.0.11.apk
 ```
 
 Toolchain yang dipakai: Temurin JDK 17, Android build-tools 35, platform
 android-35. `build-apk.sh` membaca `TOOLCHAIN_ROOT` (default
 `~/workspace/.build-kawan` dengan `jdk/`, `bt/android-15/`,
 `plat/android-35/android.jar`); sesuaikan env bila toolchain berbeda.
-Untuk revisi apa pun naikkan versionCode di atas 139 dan samakan
+Untuk revisi apa pun naikkan versionCode di atas 142 dan samakan
 versionName, nama file output, judul panel, dan entri README.
 
-Struktur source di branch `backup-v4.0.8`:
+Struktur source di branch `backup-v4.0.11`:
 
 ```text
 app/src/main/java/id/wahyu/sailfishwallpaper/
@@ -342,10 +411,10 @@ app/src/main/java/id/wahyu/sailfishwallpaper/
   LiveLogic.java               logika murni (diuji otomatis)
   LiveScheduler.java / LiveJobService.java / LiveTickReceiver.java
   SailfishWidgetProvider.java  widget layar utama
-tests/LiveLogicTest.java       509 pemeriksaan
+tests/LiveLogicTest.java       511 pemeriksaan
 build-apk.sh / run-tests.sh
 HANDOVER.md                    catatan lanjut pengembangan akun lain
-ASSETS-MANIFEST.txt            daftar 45 aset biner + SHA256
+ASSETS-MANIFEST.txt            daftar 44 aset biner + SHA256
 DATA_SOURCES.md                sumber data live
 BACKUP-GITHUB.md               catatan cadangan branch ini
 ```
@@ -376,7 +445,8 @@ BACKUP-GITHUB.md               catatan cadangan branch ini
 - Banyak fitur live langka (gerhana, puncak hujan meteor, Hwangsa pekat,
   flypast jet Gwangbokjeol, ISS) hanya tampil pada kondisi aslinya dan
   belum semuanya terkonfirmasi tuntas di HP; kelancaran GPU v4.0.7, widget,
-  dan jalur cepat ramalan v4.0.8 dinilai dari uji di HP Wahyu.
+  jalur cepat ramalan v4.0.8, dan bentuk vector Namsan v4.0.11 dinilai
+  dari uji di HP Wahyu.
 - Adapter ber-key belum teruji live tanpa key pengguna — itu by design.
 - Aset biner dan keystore tidak ada di GitHub (lihat Status repo di atas).
 
