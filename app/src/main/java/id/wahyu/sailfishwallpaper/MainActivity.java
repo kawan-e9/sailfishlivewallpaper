@@ -4,18 +4,21 @@ import android.content.*;
 import android.graphics.*;
 import android.os.*;
 import android.view.*;
+import android.view.Choreographer;
 import android.widget.*;
 import java.util.*;
 
 /** Pratinjau + tombol pasang live wallpaper di sistem UI vivo.
  *  Tidak perlu jadi launcher: wallpaper hidup jalan di launcher bawaan. */
 public final class MainActivity extends Activity {
-    private PreviewView preview; private TextView info; private TextView phaseInfo; private TextView sliderLabel; private long lastTap=0;
+    private PreviewView preview; private TextView info; private TextView phaseInfo; private TextView livePanel; private TextView sliderLabel; private long lastTap=0;
     private double previewHour=-1; private SeekBar timeSlider; private boolean sliderFromUser=true;
     // ===== v2.0 simulasi pratinjau: negara, cuaca, fase bulan, gerak =====
     private String simCountry=null; private int simWeather=-999; private int simCloud=-999;
+    private boolean simKasagumo=false;
+    private boolean simAfterRain=false; // v3.4.8
     private double simTemp=0; private double simMoon=-1; private boolean simPlaying=false;
-    private int simPlane=0; private String lockCountry=null; private TextView guide;
+    private int simPlane=0; private String simSeason=null; private String lockCountry=null; private TextView guide;
     private TextView playButton; private final List<TextView> simChips=new ArrayList<>();
     private boolean simActive(){return simCountry!=null||simWeather!=-999||simMoon>=0||simPlane!=0;}
     private final Handler handler=new Handler(Looper.getMainLooper());
@@ -30,7 +33,7 @@ public final class MainActivity extends Activity {
         }
         if(preview!=null)preview.invalidate();
         if((tickCount++%20)==0){updateInfo(); Weather.refreshAsync(MainActivity.this,()->runOnUiThread(()->{updateInfo();preview.invalidate();}));}
-        handler.postDelayed(this,50); }};
+        Choreographer.getInstance().postFrameCallback(t->handler.post(this)); }}; // v3.0.7 pratinjau vsync
     private final class PreviewView extends View {
         private final SceneRenderer renderer=new SceneRenderer(MainActivity.this);
         private final List<SceneRenderer.Ripple> ripples=new ArrayList<>();
@@ -43,9 +46,11 @@ public final class MainActivity extends Activity {
         @Override protected void onDraw(Canvas c){
             long now=System.currentTimeMillis();
             ripples.removeIf(r->now-r.at>950);
-            renderer.setSimulation(simCountry,simWeather==-999?-999:simCloud,simMoon,simPlane);
+            renderer.setSimulation(simCountry,simWeather==-999?-999:simCloud,simMoon,simPlane,simSeason);
+            renderer.setSimKasagumo(simKasagumo);
+            renderer.setSimAfterRain(simAfterRain);
             int code=simWeather!=-999?simWeather:Weather.code(MainActivity.this);
-            double temp=simWeather!=-999?simTemp:Weather.temp(MainActivity.this);
+            double temp=Weather.temp(MainActivity.this); // suhu konsisten asli
             String place=simCountry!=null?Weather.landscapeLabel(simCountry)
                 :Weather.place(MainActivity.this);
             String mode=simActive()?"auto":Weather.mode(MainActivity.this);
@@ -54,40 +59,44 @@ public final class MainActivity extends Activity {
         @Override public boolean onTouchEvent(MotionEvent e){
             if(e.getActionMasked()==MotionEvent.ACTION_DOWN){
                 long t=System.currentTimeMillis();
-                if(t-lastTap<350){ previewHour=-1; if(timeSlider!=null)timeSlider.setProgress(0);
+                if(t-lastTap<350){ previewHour=-1; if(timeSlider!=null){
+                    Calendar cc=Calendar.getInstance();
+                    timeSlider.setProgress(cc.get(Calendar.HOUR_OF_DAY)*60+cc.get(Calendar.MINUTE)); }
                     updateInfo(); toast("Waktu asli"); }
                 lastTap=t;
             }
-            if(e.getActionMasked()==MotionEvent.ACTION_DOWN
-                    ||e.getActionMasked()==MotionEvent.ACTION_MOVE){
-                SceneRenderer.Ripple r=new SceneRenderer.Ripple();
-                r.x=e.getX(); r.y=e.getY(); r.at=System.currentTimeMillis();
-                ripples.add(r); while(ripples.size()>14)ripples.remove(0);
-                invalidate(); return true;
-            }
+            // v2.7.3: tanpa riak lingkaran sentuh di pratinjau
             return super.onTouchEvent(e);
         }
     }
     @Override protected void onCreate(Bundle b){
         super.onCreate(b);
+        LiveEngine.restoreSettingsIfNeeded(this); // v3.5.4 pengaturan tersimpan
         LinearLayout col=new LinearLayout(this); col.setOrientation(LinearLayout.VERTICAL);
         col.setBackgroundColor(0xFF03101F); col.setPadding(dp(22),dp(28),dp(22),dp(22));
-        TextView title=text("Sailfish Live Wallpaper v2.5",28,true); col.addView(title);
-        TextView sub=text("Lanskap khas penuh mengikuti negaramu, awan tipis "
-            +"elegan, bintang malam jelas bergeser mengikuti jam, burung "
-            +"pagi dan sore, kapal berlayar sangat pelan "
-            +"bolak-balik di lanskap berair (jung Ha Long, layar merah "
-            +"Hong Kong, kapal Singapura), pesawat asli di sekitarmu sesekali melintas "
-            +"(radar OpenSky), matahari tertutup saat mendung, bentuk "
-            +"bulan sesuai tanggal. Ada simulasi negara, cuaca, bulan, "
-            +"dan pesawat, plus kunci lanskap manual. Semuanya sangat "
-            +"perlahan dan berjalan di latar tanpa refresh. Sentuh "
-            +"untuk riak.",14,false);
+        TextView title=text("Sailfish Live Wallpaper v3.5.5",28,true); col.addView(title);
+        TextView sub=text("Tiga lanskap Sailfish OS: Korea, Jepang, Mercusuar. "
+            +"Ambience Water, Earth, Air, Fire, gradasi grain, siluet, "
+            +"lingkaran matahari dan bulan Sailfish, bintang malam jelas, "
+            +"cuaca asli, pesawat per negara lanskap, kapal sangat pelan, "
+            +"musim dan hari besar Korea/Jepang, panel koordinat astronomi. "
+            +"Simulasi dan kunci lanskap tiga ini.",14,false);
         sub.setPadding(0,dp(8),0,dp(14)); col.addView(sub);
+        TextView credits=text("Aset vektor lisensi terbuka: ranting sakura, "
+            +"Skytree, torii, magpie, bangau, camar, mercusuar, kapal & "
+            +"kuntum sakura & lentera batu CC0 (FreeSVG/OpenClipart); siluet "
+            +"Bukhansan digambar ulang dari referensi foto CC0 Jo Hanshin "
+            +"(Wikimedia Commons); Fuji "
+            +"Fluent Emoji MIT (Microsoft). Tokyo Tower & Namsan gambar sendiri. "
+            +"Detail: assets/sprites/LICENSES.txt.",12,false);
+        credits.setPadding(0,0,0,dp(10)); col.addView(credits);
         preview=new PreviewView(this);
         col.addView(preview,new LinearLayout.LayoutParams(-1,-2));
         info=text("",14,false); info.setPadding(0,dp(14),0,dp(8)); col.addView(info);
         phaseInfo=text("",14,true); phaseInfo.setPadding(0,dp(2),0,dp(6)); col.addView(phaseInfo);
+        TextView liveTitle=text("Panel status data live",16,true);
+        liveTitle.setPadding(0,dp(10),0,dp(2)); col.addView(liveTitle);
+        livePanel=text("",14,false); livePanel.setPadding(0,0,0,dp(8)); col.addView(livePanel);
         sliderLabel=text("Waktu pratinjau — geser untuk melihat jam lain · ketuk dua kali gambar untuk waktu asli",13,false);
         col.addView(sliderLabel);
         timeSlider=new SeekBar(this); timeSlider.setMax(1439);
@@ -108,25 +117,24 @@ public final class MainActivity extends Activity {
             +"Geser waktu atau putar geraknya, coba malam untuk bintang.",13,false);
         simNote.setPadding(0,0,0,dp(8)); col.addView(simNote);
         col.addView(text("Negara / lanskap",14,true));
-        col.addView(chipRow(new String[][]{
-            {"Asli",""},{"Korea","KR"},{"Jepang","JP"},{"Jateng","ID-JTG"},
-            {"Jakarta","ID-JKT"},{"Jabar","ID-JBR"},{"Yogya","ID-YGY"},
-            {"Jatim","ID-JTM"},{"Indonesia","ID"},{"Singapura","SG"},
-            {"Vietnam","VN"},{"Kamboja","KH"},{"Thailand","TH"},
-            {"Malaysia","MY"},{"Hong Kong","HK"},{"China","CN"},
-            {"Taiwan","TW"},{"Filipina","PH"},{"Mercusuar","OTHER"}},"country"));
+        col.addView(chipRow(new String[][]{{"Asli",""},{"Korea","KR"},{"Jepang","JP"},{"Mercusuar","OTHER"}},"country"));
         col.addView(text("Cuaca",14,true));
         col.addView(chipRow(new String[][]{
             {"Asli",""},{"Cerah","0:5:24"},{"Berawan","2:45:18"},
-            {"Mendung","3:92:14"},{"Gerimis","51:85:10"},{"Hujan","61:95:12"},
+            {"Mendung","3:92:14"},{"Kasagumo Fuji","2:65:18:1"},{"Embun pagi","2:40:18:0:1"},
+            {"Gerimis","51:85:10"},{"Hujan","61:95:12"},
             {"Salju","71:88:-1"},{"Kabut","45:90:6"},{"Badai","95:98:16"}},"weather"));
         col.addView(text("Bulan",14,true));
         col.addView(chipRow(new String[][]{
             {"Asli",""},{"Baru","0"},{"Sabit awal","0.12"},{"Kuartal","0.25"},
             {"Cembung","0.38"},{"Purnama terang","0.5"},{"Sabit akhir","0.88"}},"moon"));
+        col.addView(text("Musim",14,true));
+        col.addView(chipRow(new String[][]{
+            {"Asli",""},{"Semi","spring"},{"Panas","summer"},{"Gugur","autumn"},
+            {"Dingin","winter"},{"Hujan","rainy"},{"Kemarau","dry"}},"season"));
         col.addView(text("Pesawat melintas (radar asli OpenSky)",14,true));
         col.addView(chipRow(new String[][]{
-            {"Radar asli","0"},{"Simulasi melintas","1"},{"Tidak ada","2"}},"plane"));
+            {"Radar asli","0"},{"Simulasi melintas","1"},{"Tidak ada","2"},{"Roket & heli","3"}},"plane"));
         col.addView(text("Waktu & gerak asli",14,true));
         col.addView(chipRow(new String[][]{
             {"Fajar","6"},{"Pagi","9"},{"Siang","12"},{"Sore","16"},
@@ -144,9 +152,10 @@ public final class MainActivity extends Activity {
         });
         col.addView(playButton);
         col.addView(button("Reset simulasi & waktu asli",v->{
-            simCountry=null; simWeather=-999; simCloud=-999; simMoon=-1; simPlane=0;
+            simCountry=null; simWeather=-999; simCloud=-999; simMoon=-1; simPlane=0; simSeason=null; simKasagumo=false; simAfterRain=false;
             simPlaying=false; previewHour=-1;
-            if(timeSlider!=null)timeSlider.setProgress(0);
+            if(timeSlider!=null){ Calendar cc=Calendar.getInstance();
+                timeSlider.setProgress(cc.get(Calendar.HOUR_OF_DAY)*60+cc.get(Calendar.MINUTE)); }
             if(playButton!=null)playButton.setText("\u25b6 Putar gerak matahari \u00b7 bulan \u00b7 bintang");
             refreshSimChips(); preview.invalidate(); updateInfo();
             toast("Simulasi direset — kembali asli");
@@ -157,16 +166,24 @@ public final class MainActivity extends Activity {
         lockTitle.setPadding(0,dp(16),0,dp(4)); col.addView(lockTitle);
         TextView lockNote=text("Biasanya lanskap mengikuti GPS aslimu. "
             +"Kunci satu negara bila mau wallpaper selalu lanskap itu; "
-            +"cuaca, matahari, bulan, bintang, dan pesawat tetap asli "
+            +"cuaca, matahari, bulan, bintang asli; pesawat mengikuti negara lanskap "
             +"mengikuti tempatmu. Simulasi di atas tidak mengubah kunci ini.",13,false);
         lockNote.setPadding(0,0,0,dp(8)); col.addView(lockNote);
-        col.addView(chipRow(new String[][]{
-            {"GPS asli",""},{"Korea","KR"},{"Jepang","JP"},{"Jateng","ID-JTG"},
-            {"Jakarta","ID-JKT"},{"Jabar","ID-JBR"},{"Yogya","ID-YGY"},
-            {"Jatim","ID-JTM"},{"Indonesia","ID"},{"Singapura","SG"},
-            {"Vietnam","VN"},{"Kamboja","KH"},{"Thailand","TH"},
-            {"Malaysia","MY"},{"Hong Kong","HK"},{"China","CN"},
-            {"Taiwan","TW"},{"Filipina","PH"},{"Mercusuar","OTHER"}},"lock"));
+        col.addView(chipRow(new String[][]{{"GPS asli",""},{"Korea","KR"},{"Jepang","JP"},{"Mercusuar","OTHER"}},"lock"));
+        final TextView dimLabel=text("Peneduh keterbacaan ikon: "
+            +Weather.dimPercent(this)+"%",14,true);
+        dimLabel.setPadding(0,dp(10),0,dp(4)); col.addView(dimLabel);
+        SeekBar dimSlider=new SeekBar(this); dimSlider.setMax(25);
+        dimSlider.setProgress(Weather.dimPercent(this));
+        dimSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            public void onProgressChanged(SeekBar sb,int prog,boolean fromUser){
+                if(fromUser){ Weather.setDimPercent(MainActivity.this,prog);
+                    dimLabel.setText("Peneduh keterbacaan ikon: "+prog+"%");
+                    preview.invalidate(); } }
+            public void onStartTrackingTouch(SeekBar sb){}
+            public void onStopTrackingTouch(SeekBar sb){}
+        });
+        col.addView(dimSlider);
         TextView pick=text("Ambience",14,true);
         pick.setPadding(0,dp(6),0,dp(6)); col.addView(pick);
         String[][] modes={{"Hidup Otomatis — satu gambar, matahari & bulan berjalan","auto"},
@@ -176,20 +193,18 @@ public final class MainActivity extends Activity {
             {"Earth Pagi","element-earth-pagi.jpg"},
             {"Air Senja","element-air-senja.jpg"},
             {"Fire Malam","element-fire-malam.jpg"},
-            {"Aurora","aurora.jpg"},{"Baltic Sunset","baltic-sunset.jpg"},
-            {"Sailfish Deep","sailfish-deep.jpg"},{"Midnight Fjord","midnight-fjord.jpg"},
-            {"Indigo Rain","indigo-rain.jpg"},{"Snow Light","snow-light.jpg"},
-            {"Lagoon","lagoon.jpg"},{"Nordic Pine","nordic-pine.jpg"},
-            {"Ocean Glass","ocean-glass.jpg"},{"Violet Mist","violet-mist.jpg"},
-            {"Amber Dusk","amber-dusk.jpg"},{"Ember Night","ember-night.jpg"},
-            {"Copper Night","copper-night.jpg"},{"Mint Frost","mint-frost.jpg"},
-            {"Baltic Ice","baltic-ice.jpg"},{"Graphite","graphite.jpg"}};
+            }; // v3.4.9 variasi ambience tambahan dibuang semua
+        final List<TextView> modeButtons=new ArrayList<>();
         for(String[] md:modes){
-            final String file=md[1];
-            col.addView(button((Weather.mode(this).equals(file)?"● ":"○ ")+md[0],v->{
+            final String file=md[1], label=md[0];
+            TextView mb=button((Weather.mode(this).equals(file)?"● ":"○ ")+label,v->{
                 Weather.setMode(MainActivity.this,file); preview.invalidate();
-                toast("Ambience: "+md[0]); recreate();
-            }));
+                for(int i=0;i<modes.length;i++)
+                    modeButtons.get(i).setText(
+                        (modes[i][1].equals(file)?"● ":"○ ")+modes[i][0]);
+                toast("Ambience: "+label);
+            });
+            modeButtons.add(mb); col.addView(mb);
         }
         col.addView(button("Pasang jadi wallpaper hidup",v->{
             Intent i=new Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER);
@@ -206,7 +221,7 @@ public final class MainActivity extends Activity {
             catch(Throwable t){ toast("Buka Pengaturan vivo → Wallpaper → Wallpaper hidup"); }
         }));
         col.addView(button("Perbarui lokasi & cuaca",v->{
-            getSharedPreferences("sailfish_wallpaper",MODE_PRIVATE).edit().putLong("at",0).putLong("flightTryAt",0).apply();
+            getSharedPreferences("sailfish_wallpaper",MODE_PRIVATE).edit().putLong("at",0).putLong("weatherTryAt",0).putLong("flightTryAt",0).apply();
             Weather.refreshAsync(this,()->runOnUiThread(()->{updateInfo();preview.invalidate();
                 toast("Cuaca & radar pesawat diperbarui");}));
             toast("Memuat lokasi & cuaca setempat…");
@@ -233,7 +248,7 @@ public final class MainActivity extends Activity {
             toast("Update latar belakang aktif");
         }));
         TextView tahap=text("Tahap 1-5 aktif: langit & fase bulan asli, "
-            +"cuaca slow Open-Meteo, lanskap 16 wilayah + kunci manual, "
+            +"cuaca slow Open-Meteo, 3 lanskap Korea/Jepang/Mercusuar + kunci manual, "
             +"radar pesawat OpenSky, izin & jalan latar tanpa refresh.",13,false);
         tahap.setPadding(0,dp(14),0,0); col.addView(tahap);
         TextView guideTitle=text("Panduan latar OriginOS (vivo)",16,true);
@@ -263,9 +278,9 @@ public final class MainActivity extends Activity {
             }catch(Throwable t){ openAppSettings(); }
         }));
         col.addView(button("3 · Auto-start / jalan di latar (vivo)",v->openAutoStart()));
-        col.addView(button("4 · Alarm tepat tiap menit",v->{
+        col.addView(button("4 · Update latar tiap 15 menit",v->{
             LiveScheduler.schedule(this);
-            if(LiveScheduler.exactAlarmAllowed(this))toast("Alarm tepat sudah aktif \u2713");
+            if(LiveScheduler.exactAlarmAllowed(this))toast("Update latar 15 menit aktif \u2713");
             else try{ startActivity(new Intent(
                     android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
                     android.net.Uri.parse("package:"+getPackageName())));
@@ -326,7 +341,14 @@ public final class MainActivity extends Activity {
             Weather.hasFix(this)?"":" · lokasi cadangan")
             +(Weather.cloudCover(this)>=0
                 ?"\nAwan "+Weather.cloudCover(this)+"% · cuaca "+Weather.weatherSource(this)
-                :""));
+                :"")
+            +"\nAngin "+Math.round(Weather.windSpeed(this))+" km/jam"
+            +(Weather.uvIndex(this)>=0?" · UV "+Math.round(Weather.uvIndex(this)):"")
+            +(Weather.aqi(this)>=0?" · AQI "+Weather.aqi(this):"")
+            +(Weather.rainNextHour(this)>0.05
+                ?" · hujan 1 jam "+String.format(Locale.ROOT,"%.1f",Weather.rainNextHour(this))+" mm":"")
+            +"\n"+GeoAstro.panel(System.currentTimeMillis(),cal,lat,lon));
+        if(livePanel!=null)livePanel.setText(LiveEngine.statusPanel(this));
         if(phaseInfo!=null){
             double hour=previewHour>=0?previewHour:
                 cal.get(Calendar.HOUR_OF_DAY)+cal.get(Calendar.MINUTE)/60.0;
@@ -357,7 +379,7 @@ public final class MainActivity extends Activity {
             +(batt?"\u2713":"\u25cb")+" Baterai tanpa batas (OriginOS tidak menghentikan)\n"
             +"\u25cb Auto-start / Background Running di pengaturan vivo\n"
             +(LiveScheduler.exactAlarmAllowed(this)?"\u2713":"\u25cb")
-            +" Alarm tepat (siklus segar tiap menit, pola Bus Radar)";
+            +" Update latar 15 menit (tanpa alarm tepat, hemat baterai)";
     }
     private void openAppSettings(){
         try{ startActivity(new Intent(
@@ -414,11 +436,13 @@ public final class MainActivity extends Activity {
                 toast(value.isEmpty()?"Negara asli":"Simulasi: "+label);
                 break;
             case "weather":
-                if(value.isEmpty()){ simWeather=-999; simCloud=-999; }
+                if(value.isEmpty()){ simWeather=-999; simCloud=-999; simKasagumo=false; simAfterRain=false; }
                 else{
                     String[] f=value.split(":");
                     simWeather=Integer.parseInt(f[0]);
                     simCloud=Integer.parseInt(f[1]);
+                    simKasagumo=f.length>3&&f[3].equals("1");
+                    simAfterRain=f.length>4&&f[4].equals("1");
                     simTemp=Double.parseDouble(f[2]);
                 }
                 toast(value.isEmpty()?"Cuaca asli":"Simulasi cuaca: "+label);
@@ -426,6 +450,10 @@ public final class MainActivity extends Activity {
             case "moon":
                 simMoon=value.isEmpty()?-1:Double.parseDouble(value);
                 toast(value.isEmpty()?"Fase bulan asli":"Simulasi bulan: "+label);
+                break;
+            case "season":
+                simSeason=value.isEmpty()?null:value;
+                toast(value.isEmpty()?"Musim asli":"Simulasi musim: "+label);
                 break;
             case "plane":
                 simPlane=Integer.parseInt(value);
@@ -458,6 +486,7 @@ public final class MainActivity extends Activity {
                     :value.startsWith(simWeather+":"); break;
                 case "moon": sel=simMoon<0?value.isEmpty()
                     :!value.isEmpty()&&Math.abs(Double.parseDouble(value)-simMoon)<0.001; break;
+                case "season": sel=value.equals(simSeason==null?"":simSeason); break;
                 case "plane": sel=value.equals(String.valueOf(simPlane)); break;
                 case "lock": sel=value.equals(lockCountry==null?"":lockCountry); break;
                 default: sel=false;
