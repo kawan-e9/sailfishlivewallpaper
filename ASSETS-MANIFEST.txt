@@ -1,0 +1,50 @@
+# Aset biner Sailfish v4.0.8 (tidak ikut snapshot teks GitHub)
+# Aset maksimal: ambience 2160x4800 WebP lossless, landscape PNG lossless, sprite 2x.
+# Semua aset benar dipakai renderer, tanpa padding.
+# path	byte	sha256
+app/src/main/assets/ambiences/element-air-senja.webp	9204620	d43043cf9b785c9d68004501caf0db044350bb1e62f696769d1bdce043233d67
+app/src/main/assets/ambiences/element-air.webp	6477856	6c1b80070a2a8968a808058e0a44f8b89858cec286c60dd89b83a1a10342e809
+app/src/main/assets/ambiences/element-earth-pagi.webp	8005464	3df203e4be663dcc2da189d6766ddc4415636fe4da0814019b963c13d8a5aa79
+app/src/main/assets/ambiences/element-earth.webp	5905924	5ead4dc261dc9fdaf6bb325a6730ebf55c4b605ca3fb080565b21953fe4a1217
+app/src/main/assets/ambiences/element-fire-malam.webp	7062438	79bb7cb5b67ab4780af75c3b46ed4f02582cc2918e90aafd4cad2796ac402412
+app/src/main/assets/ambiences/element-fire.webp	6049708	3cfc90ed2367699b4cf8136c4df1a80ff71046b931537b1adea5f193e53f1c7b
+app/src/main/assets/ambiences/element-water-senja.webp	8950438	8e4b7199e992cffa55d78564b10cda89b9836c19dbc4835a01a97703435e00e7
+app/src/main/assets/ambiences/element-water.webp	6608444	333ce03128e35c5683ba31aeacdbbc8eb2e8895eea2292b4e7370962b1ff9d52
+app/src/main/assets/landscapes/JP-lamps.png	42293	17be46de85ca17aae4cefeb1a4521706f5073b8aa11e60d56590dae9b6a6bd0c
+app/src/main/assets/landscapes/JP.png	786036	42d70c0bc30d31d39707fb908a445b78879914f66b5133647086ff4dabf43d5c
+app/src/main/assets/landscapes/KR-lamps.png	183295	6b1a68fee35771a1565e9eb40815e5c5ccf757211e557d4b2631f151776b251c
+app/src/main/assets/landscapes/KR.png	3100085	33175ccca3f33dce9a67802afff37d6596507582829c1f057f3a4d7b776f4e10
+app/src/main/assets/scene-foreground.png	570501	389830acb3dbb3dcbd6930bd4c3e6d7b59826593b71d27cce5c22abc335f84a4
+app/src/main/assets/sprites/blekok-fly-0.png	92044	6e9c2f1962ecd961be983063351c44b5fb11fb866414ff4bbfdddbe671b7c978
+app/src/main/assets/sprites/blekok-fly-1.png	115107	ce9be63334e78cc1bdd844267ac9a778af3ec30ee31b4403fd1528e7c198a14f
+app/src/main/assets/sprites/blekok-fly-2.png	115107	ce9be63334e78cc1bdd844267ac9a778af3ec30ee31b4403fd1528e7c198a14f
+app/src/main/assets/sprites/blekok-fly-3.png	92399	4f067f948b43ddc57e7720609eb8312d5859896c2a5515d3dc3b96dd5c67797c
+app/src/main/assets/sprites/blekok-fly-4.png	88208	1b1be59b532981f2d4f11b9ee6f10dbb023400d0cae9916b812b12ad1d4777dc
+app/src/main/assets/sprites/blekok-fly-5.png	88208	1b1be59b532981f2d4f11b9ee6f10dbb023400d0cae9916b812b12ad1d4777dc
+app/src/main/assets/sprites/branch-autumn.png	2011387	5dd73118dfbd639dad8a2c3fa881bc7cb13c750cbb3ecf7c15646c647805e6d7
+app/src/main/assets/sprites/branch-summer.png	3144823	ff26b26d2c8542e1b5683cabcc63576c0105bfd14a2dcf1ae53bcdf5fe2f01e8
+app/src/main/assets/sprites/branch-winter.png	2125639	5c6bd67a88a47ce32ecce4e5baba6d7b0b5970a8a7ab8a8b46987f2d59b6bf09
+app/src/main/assets/sprites/branch.png	2478334	511fcc51bebfcf6096c602bc34714dc931add5fb6ae1dfdfe2a91094774306be
+app/src/main/assets/sprites/gull.png	82074	da883b60ff161421ec055525b83fab8ff514aae1d3bb8524d8fa86605f6cb122
+app/src/main/assets/sprites/magpie-fly-0.png	108166	cc100303fa79df57ad256e7f59ccbfee3028cf61ac31566ecface39ce820321b
+app/src/main/assets/sprites/magpie-fly-1.png	143550	69cbd5c01744e714dd4713ea3fb90136289126123bef6207ed4a3308ca4745ab
+app/src/main/assets/sprites/magpie-fly-10.png	120746	7610bae05cedbe8426e9e6a79c5b05d56a7c6477a7fb90b79c886611fb43d767
+app/src/main/assets/sprites/magpie-fly-11.png	131921	c293f9208f8e664deb8f6cda3188b29d7f8511a588832bb8026b2623bd98994e
+app/src/main/assets/sprites/magpie-fly-2.png	135972	f42bf2b397b358ea9aae1449f5beb9456256a72f5f98a00c06b0501b7d98e36a
+app/src/main/assets/sprites/magpie-fly-3.png	135972	f42bf2b397b358ea9aae1449f5beb9456256a72f5f98a00c06b0501b7d98e36a
+app/src/main/assets/sprites/magpie-fly-4.png	135972	f42bf2b397b358ea9aae1449f5beb9456256a72f5f98a00c06b0501b7d98e36a
+app/src/main/assets/sprites/magpie-fly-5.png	143664	c14999b915908cb71ef81dc7d479edf697a1966adcdd58278a54329738028f9a
+app/src/main/assets/sprites/magpie-fly-6.png	107980	b74475b53fc5b67f7a8d2c2e89c2d58441bb91e60e1941b9f96ee50a12c79135
+app/src/main/assets/sprites/magpie-fly-7.png	132052	7aebd5cdf72ae15570d72020026a02779db9ff2acce06ae0a175f467e6e05b49
+app/src/main/assets/sprites/magpie-fly-8.png	120746	7610bae05cedbe8426e9e6a79c5b05d56a7c6477a7fb90b79c886611fb43d767
+app/src/main/assets/sprites/magpie-fly-9.png	120746	7610bae05cedbe8426e9e6a79c5b05d56a7c6477a7fb90b79c886611fb43d767
+app/src/main/assets/sprites/magpie.png	186271	e10de3381fa01927ed1ebc59534aac18c3d4b3be22a895f8d733689cf5d64500
+app/src/main/assets/sprites/sailboat.png	293211	4a1756d9b36d203c0c9cb5b083cbf2684510f3cffd859bd36b4b5604e9920cc3
+app/src/main/assets/sprites/sakura.png	99600	cf1e715d3cd9f53fa0e96fd219b002e1ac8cb0201ad0c69c9b321add98be330e
+app/src/main/assets/sprites/toro-foreground.png	358363	a413409983976b15772e271b25ef2e94a2da20351f3e88a074a272ae63f6daf0
+app/src/main/assets/sprites/tree-autumn.png	1400240	69f2c59ab61724d11b4262cc91a624dfe0b63c38c6d8d27ad8f781c98f1094ff
+app/src/main/assets/sprites/tree-spring.png	1368292	ff1111ebb6438b34fa70e7f6c8255485ba036245a7a0ba083a9f1f5394b1f46b
+app/src/main/assets/sprites/tree-summer.png	1295559	fa06ee6ef1d252c0650a40026435ec6c77f9f829e6fd86beef225931740bc880
+app/src/main/assets/sprites/tree-winter.png	1092898	c5cac73b6f45501c081bf7e808e6b5067e01a7762bc37ebba673f2eb0c314ddb
+app/src/main/res/drawable-nodpi/ic_launcher_foreground.png	90665	606baab433989bfebcb5468edd2c67428e5868686a3e40b2134b60d0961333ff
+# total 45 aset biner, 81103018 byte

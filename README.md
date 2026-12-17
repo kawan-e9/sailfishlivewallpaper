@@ -1,227 +1,1709 @@
+## v4.0.8 — ramalan tidak lama mengambil data
+
+- Penyebab: `forecastCsv406` hanya ditulis `fetchOpenMeteo`, tapi tombol
+  putar ramalan memanggil `refreshAsync` yang ter-throttle TTL cuaca
+  10 menit/backoff. Cuaca segar tapi csv kosong (baru update dari
+  <v4.0.6 / fallback MET Norway) = refresh tidak mengambil apa-apa,
+  callback tidak memulai putaran, toast "mengambil data dulu" berulang
+  sampai TTL lewat. `forecast_days=1` juga membuat csv pendek malam hari.
+- `Weather.ensureForecast408`: permintaan hourly ringan khusus ramalan
+  (3 variabel, 2 hari) bypass throttle cuaca, single-flight, callback
+  selalu dipanggil, anti-spam gagal 15 detik. Data datang = putaran
+  langsung mulai sendiri; gagal = pesan periksa internet + ketuk lagi.
+- Prefetch ramalan saat aplikasi dibuka; ramalan basi >3 jam tetap
+  diputar seketika sambil disegarkan di latar. Fetch utama
+  `forecast_days=2` supaya csv selalu 25 baris.
+
 # Sailfish Live Wallpaper
 
-Live wallpaper Android terinspirasi **Sailfish OS Ambience**: satu
-pemandangan flat yang hidup mengikuti tempat, waktu, cuaca, dan musim
-pengguna — bukan sekadar gambar yang berganti. Matahari terbit dan
-tenggelam mengikuti jam setempat, malam digantikan bulan yang bentuknya
-mengikuti fase aslinya, bintang bergeser mengikuti langit, lampu gedung
-menyala saat senja, dan kapal berlayar sangat pelan di lanskap berair.
+## v4.0.7 (versionCode 138)
 
-Versi saat ini: **v2.5** (versionCode 16) · package
-`id.wahyu.sailfishwallpaper` · minSdk 26 · targetSdk 34 · Java murni
-tanpa dependensi eksternal.
+Mesin lancar tidak patah-patah + fitur widget, dari
+v4.0.6 (preview dulu, cocok lanjut; visual scene tidak
+diubah). Penyebab patah di wallpaper terpasang:
+lockCanvas() canvas SOFTWARE CPU full-screen, sedangkan
+pratinjau aplikasi sudah GPU. Perbaikan: canvas
+hardware GPU (lockHardwareCanvas, fallback software
+permanen bila gagal), thread render khusus (frame loop
+tidak lagi berebut main thread/UI/GC), pacing adaptif
+60<->30 fps RATA dari EMA waktu draw (30 rata lebih
+mulus daripada 60 tidak teratur; baterai hemat tetap
+membatasi), sprite fase bulan ter-cache (saveLayer +
+blur terminator per frame dibuang, blur dirender sekali
+di sprite jadi terminator tetap halus di GPU), alokasi
+gradien/path/RectF per frame dipotong, warna langit
+terkuantisasi supaya cache shader kepakai. Widget layar
+utama baru: TextClock jam+tanggal hidup, tempat + suhu
++ kondisi cuaca live, lanskap + musim + hari besar /
+fase bulan scene, ketuk buka aplikasi; update dari
+refresh cuaca + tick 15 menit + periode sistem 30
+menit, throttle 60 detik. Pasang widget: tekan lama
+layar utama -> Widget -> Sailfish Live Wallpaper.
 
-> Proyek pribadi untuk pemakaian sendiri. Terinspirasi bahasa desain
-> Sailfish OS (Ambience, pulley, tipografi ringan); bukan produk Jolla
-> dan tidak memakai aset proprietary Sailfish UI/Silica.
+## v4.0.6 (versionCode 137)
 
----
+Paket lanjutan dari v4.0.5 (preview dulu, cocok lanjut):
+fenologi suhu (semi hangat mekar lebih awal, gugur hangat
+tertunda, maks +-7 hari dari anomali suhu rata-rata
+hourly; simulasi bulan/musim persis pilihan), putar
+ramalan cuaca asli 24 jam dalam 60 detik dari hourly
+Open-Meteo tersimpan (kode/awan/suhu terinterpolasi, jam
+pratinjau ikut maju; belum ada data = ambil dulu),
+hujan meteor tanggal puncak asli (Perseid 12 Agu,
+Geminid 14 Des, Quadrantid, Lyrid, Eta Aquariid,
+Orionid, Leonid, Ursid; siklus ~70 detik di puncak vs
+~7 menit malam biasa), hari libur bertahap (motif
+pendahulu lampion dipasang 2 hari sebelum 35% -> 1 hari
+65% -> hari H penuh -> 1 hari sesudah dibongkar 45%,
+hari tetap-tanggal KR/JP), binatang ekologi (capung
+pagi dingin tidak keluar, siang terik berteduh,
+layang-layang gerbang suhu, aktivitas fajar/senja,
+fatamorgana panas samar >31C), METAR jadi visual
+(visibilitas/cover/wx RKSI/RJTT silang-periksa kabut
+scene, METAR segar <90 menit), pesawat kedua lebih
+jauh/kecil dengan heading/ketinggian asli + skala
+ketinggian pesawat utama, rasi sidereal alt/az asli
+(Cassiopeia, Segitiga Musim Panas, Gemini, Leo selain
+Biduk/Orion), sentuhan halus berdenyut (ketuk magpie
+lompat kecil, Namsan denyut warna AQI, lentera batu/
+lampion/mercusuar pendaran hangat, air glitter
+mengumpul, langit kilau sesaat; tanpa parallax/kartu
+info/lingkaran riak). Salju Fuji musiman dan slider
+salju/Hwangsa TIDAK dimasukkan (Wahyu menolak), aurora/
+pasang surut tetap tidak dikembalikan. Aset identik
+v4.0.5, gunung tidak disentuh.
 
-## Fitur lengkap
+## v4.0.3 (versionCode 134)
 
-### Langit hidup mengikuti waktu setempat
-- **Matahari berjalan** di busur terbit–terbenam lokasi pengguna:
-  pagi muncul sedikit di balik bukit dengan cahaya oranye, naik perlahan,
-  siang tinggi kuning pucat, sore turun, senja tenggelam di balik
-  landmark. Pantulan di air mengikuti posisinya.
-- **Warna hari berubah halus**: fajar hangat, pagi warna pagi, siang
-  cerah, sore menghangat, senja ungu-amber, malam pekat (tidak pucat).
-  Perpindahan warna mengikuti elevasi matahari asli, bukan jadwal kaku.
-- **Bulan berjalan semalaman** menggantikan matahari, dengan **fase asli**
-  (baru, sabit awal, kuartal pertama, cembung awal, purnama, cembung
-  akhir, kuartal akhir, sabit akhir) dihitung offline dari jangkar bulan
-  baru 6 Jan 2000 18:14 UTC + bulan sinodis rata-rata 29,53058867 hari
-  (Meeus, *Astronomical Algorithms*), lengkap dengan persen terang.
-- **Bintang katalog nyata** (subset Yale Bright Star Catalogue: RA,
-  deklinasi, magnitudo, warna) diproyeksikan dengan Local Sidereal Time
-  + lintang/bujur pengguna, sehingga rasi bergeser timur→barat
-  15° per jam seperti langit asli; kelip sangat pelan, Bima Sakti tipis,
-  garis rasi Biduk & Orion, paralaks mengikuti geseran layar.
-- **Burung** 5–7 ekor formasi V melintas sangat pelan 2–3 menit, pagi
-  keluar dan sore pulang (jendela 06:00–08:30 & 16:30–18:30 digabung
-  jendela terbit/terbenam asli); hilang saat hujan deras/badai.
-- **Radar pesawat OpenSky (ADS-B)**: pesawat mengudara terdekat dalam
-  ±40 km (ketinggian >1.500 m, ada callsign) sesekali melintas
-  ±35 detik tiap ±2,5 menit, arah sesuai kompas aslinya, posisi vertikal
-  sesuai altitude, contrail tipis memudar, malam strobe merah berkedip
-  pelan; disembunyikan saat hujan deras/badai atau tidak ada pesawat.
-  Callsign tampil di info pratinjau (✈ …).
+Azimuth asli saja (permintaan Wahyu 2026-12-18
+00:48 KST, sesudah menolak audit besar: aurora dan
+pasang surut aneh, Korea jarang gerhana, sementara
+pakai v4.0.1; v4.0.2 dianggap belum dibuat, basis
+salinan bersih v4.0.1). Posisi matahari dan bulan
+sekarang dari alt/az efemeris asli (NOAA/Meeus yang
+sudah ada untuk panel) di koordinat scene: Korea
+Seoul, Jepang Tokyo, Mercusuar lokasi asli. Dulu
+busur jam tetap (terbit selalu x=0,13, puncak selalu
+y=0,16, tenggelam selalu x=0,87); sekarang titik
+terbit/tenggelam bergeser musim (Seoul musim panas
+terbit az~62 jauh kiri tenggelam az~297 jauh kanan,
+musim dingin terbit az~122 tenggelam az~238 lebih
+ke tengah) dan ketinggian tengah hari ikut asli
+(panas alt~76 tinggi, dingin alt~29 rendah). Bulan
+di posisi aslinya: sabit muda rendah di barat,
+purnama tinggi tengah malam, di bawah cakrawala
+tidak digambar; jeda senja lama dipertahankan
+(matahari/bulan bergantian, tidak pernah bareng).
+Chip fase bulan simulasi tetap memaksa bulan
+terlihat di pratinjau dengan azimuth asli; slider
+bulan/chip musim menggeser tanggal efemeris ke
+tanggal wakilnya supaya azimuth musim pilihan bisa
+dibandingkan, putar tahun tidak menggeser tanggal
+efemeris. Tanpa fitur lain. Aset identik v4.0.1,
+gunung tidak disentuh. Uji 486 pemeriksaan.
 
-### Cuaca & musim live (tanpa refresh manual)
-- Cuaca lokasi saat ini dari **Open-Meteo** (`cloud_cover`): tutupan
-  awan >75% menyembunyikan matahari/bulan tinggal pendaran di balik
-  awan; di bawahnya visibilitas diskalakan. Cadangan **MET Norway**
-  Locationforecast 2.0 bila Open-Meteo gagal/timeout.
-- Efek cuaca sangat slow: gerimis/hujan tipis 25–28 garis opasitas
-  ~30%, salju 28 butir jatuh pelan + tanah bersalju, kabut, awan helai
-  tipis melayang per menit, suhu ≤0°C memberi nuansa salju dingin samar.
-- **Musim mengikuti belahan bumi & lintang**: semi kelopak, panas motes,
-  gugur daun, dingin salju; tropis perkiraan hujan/kemarau.
-- Jalan di latar belakang pola *Eumseong Bus Radar*: alarm tepat tiap
-  menit + heartbeat + JobScheduler persisten 15 menit, boot/quickboot/
-  update aplikasi menghidupkan lagi jadwal; cuaca & lokasi menyegar
-  sendiri tiap ±10 menit. Render 30 FPS hanya saat terlihat, 0 FPS
-  saat layar mati/tertutup; thread render tidak melakukan HTTP/GPS.
-- Sentuh untuk riak air + paralaks; onboarding izin OriginOS/vivo
-  berstatus ✓/○: lokasi selalu, baterai tanpa batas, auto-start/
-  background running, alarm tepat, lalu terapkan jadi wallpaper hidup.
+## v4.0.1 (versionCode 132)
 
-### Lampu gedung live
-Tiap lanskap punya lapisan lampu terpisah (`landscapes/KEY-lamps.webp`):
-**siang cerah lampu mati** (jendela kaca pucat), **senja menyala
-bertahap** mengikuti elevasi matahari setempat, **malam menyala penuh**
-(jendela gedung, hanok, pagoda, lampu jalan, Supertree, Menara Namsan),
-fajar padam lagi. Lentera kapal malam menyala seirama lampu gedung.
+Putar perpindahan musim 1 tahun (permintaan Wahyu
+2026-12-18 00:31 KST: simulasi gugur -> dingin -> kuncup
+-> semi -> tumbuh yang langsung jalan seperti simulasi
+1 hari). Tombol baru di panel simulasi grup Musim &
+bulan, di bawah slider bulan: "Putar perpindahan musim
+1 tahun (60 detik)". Satu tahun penuh diputar 60 detik
+(sama seperti putar gerak 1 hari = 60 detik), tanggal
+fenologi pecahan maju kontinu ~6,08 hari/detik sehingga
+crossfade daun mengalir, bukan lompat antar chip bulan.
+Mulai dari puncak gugur 28 Okt (atau tengah bulan yang
+sedang dipilih bila chip/slider bulan aktif): puncak
+gugur rimbun -> akhir Nov berguguran deras -> Desember-
+Januari ranting gundul dingin -> Februari kuncup keluar
+-> April mekar semi -> Mei kelopak gugur + daun muda
+tumbuh -> Juli-Agustus rimbun puncak panas -> September
+menipis menguning -> Oktober puncak gugur lagi, berputar
+terus sampai dijeda. Ketuk lagi = jeda di tanggal itu
+(tombol menampilkan tanggal), ketuk lagi = lanjut dari
+tanggal yang sama. Label "Putar musim: 28 Okt - ...",
+slider bulan, chip vegetasi/musim, label musim di
+pratinjau, dan status simulasi ikut bergerak sinkron.
+Pilihan manual (chip musim, chip/slider bulan, Reset)
+menghentikan putaran dan menang. Hanya pratinjau di
+aplikasi; wallpaper tetap tanggal asli. Aset identik
+v4.0.0, gunung tidak disentuh. Uji 466 pemeriksaan.
 
-### Kapal berlayar sangat pelan
-Di lanskap berair kapal bolak-balik 260–380 detik, berbalik halus di
-ujung, bobbing & miring ombak kecil, wake garis-V, pantulan samar:
-jung layar krem Ha Long, **jung layar merah khas Victoria Harbour**,
-kapal atap kanopi Singapura, perahu danau Jepang/Korea, longtail
-Thailand, perahu dayung moat Angkor, perahu mercusuar. Hujan
-deras/badai kapal berlindung.
+## v4.0.0 (versionCode 131)
 
-### Lanskap mengikuti lokasi + kunci manual + simulasi
-- Lanskap khas negara/wilayah terdeteksi dari geocoder + bounding box
-  offline; di luar daftar dipakai mercusuar Sailfish. **Kunci lanskap
-  manual** tersedia: cuaca, matahari, bulan, bintang, dan pesawat tetap
-  asli mengikuti tempat pengguna.
-- **Simulasi pratinjau**: chip negara/lanskap, cuaca (cerah, berawan,
-  mendung, gerimis, hujan, salju, kabut, badai), bulan (baru sampai
-  purnama terang), waktu (fajar–tengah malam), pesawat (radar asli /
-  simulasi melintas / tidak ada), slider waktu pratinjau, dan tombol
-  ▶ putar gerak matahari · bulan · bintang mengikuti pergerakan asli
-  (1 hari = 60 detik). Simulasi hanya pratinjau — wallpaper tetap
-  mengikuti lokasi, cuaca, dan fase bulan asli.
-- Galeri 24 Ambience (Water, Earth, Air, Fire + varian) dan mode
-  Hidup Otomatis.
+Suplemen ultra-detail prioritas cuaca, smoothing, dan
+performa (Bagian D/E/F) dibaca dan diterapkan semuanya,
+plus Hwangsa Baram (debu kuning) yang dirujuk suplemen
+dari dokumen sebelumnya tapi belum pernah ada di kode.
+Matriks prioritas dihitung sekali per frame sebelum
+gambar: hujan membilas Hwangsa (penuh <=0,25, ditekan
+linear 0,25-0,70, mati >=0,70/badai>=0,45); badai/hujan
+deras burung, magpie, pesawat radar, dan kapal
+berlindung, jet Gwangbokjeol ditahan saat badai asli tapi
+preset simulasi paksa tampil; mendung hitam/badai
+matahari-bulan redup ke 0,08 dan Hwangsa pekat membuat
+cakram kusam #E6B87A + dust halo; lampu gedung/jalur/
+lampion/Namsan menyala otomatis siang mendung hitam
+(0,45-0,70), badai (0,70), Hwangsa pekat (0,32).
+WeatherSmoother interpolasi per-frame berbasis dt
+(cuaca ~2 dtk, angin ~2,5-3 dtk, cahaya ~1,5 dtk;
+simulasi lebih cepat supaya chip langsung terasa),
+Reset simulasi seketika ke data asli. Hwangsa live dari
+PM10 Seoul/lokal Open-Meteo Air Quality (cadangan
+PM2.5/AQI), chip simulasi Hwangsa, kabut debu kekuningan
++ partikel debu maks 60 ikut angin. Pengaman performa:
+hujan maks 95 garis (dulu 360), riak maks 12, tetesan
+ranting maks 6 (baru, saat/setelah hujan), kilat petir
+pindah ke balik gunung alpha maks 38%, cooldown jeda
+>=15 dtk, tunda 5 dtk sesudah layar nyala. Badge panel
+MODE SIMULASI AKTIF / DATA CUACA ASLI. Simulasi pesawat
+melintas tetap tampil saat badai untuk diuji (keputusan
+v3.9.3). Aset identik v3.9.9, gunung tidak disentuh.
+Uji 445 pemeriksaan.
 
----
+## v3.9.9 (versionCode 130)
 
-## Lanskap per negara / kota
+Master polish Korea spesifikasi Wahyu + Modul 5 salju
+interaktif intensitas akumulasi. Salju: intensitas jatuh
+per kode WMO dan tumpukan kontinu 0..1 di atap apartemen,
+pelataran Namsan, tepi jalur, pucuk pinus, tanah (Jepang:
+kasagi torii) yang menebal selama salju turun di suhu beku
+(deras ~16 dtk konstanta waktu, ringan lebih lambat),
+bertahan sesudah salju berhenti selama beku (termasuk
+selama layar mati, dt dibatasi 6 jam), mencair bertahap
+saat suhu naik/hujan; salju deras ada hembusan menyapu.
+Ranting Korea tetap tanpa salju (koreksi v3.8.4). Scrim
+bawah halus untuk teks info. Bulan: perak hangat tinggi,
+keemasan pucat dekat horizon, Harvest Moon Chuseok 1,22x
+emas #F7D78C. Bangpaeyeon Seollal siang cerah 09-17
+(2 layang-layang perisai berlubang tengah, ekor pita,
+tali ke pelataran). Eoksae ilalang perak tepi foreground
+puncak gugur. Dancheong emas pudar Hangeul malam di
+bingkai pelataran. Dongji pendaran oranye hangat ekstra
+jendela/jalur. Menu simulasi dikelompokkan 4 grup
+bernomor. Koreksi terakhir dipertahankan: lampion kotak
+Seollal tetap digantung dahan kiri atas (bukan di jalur),
+jet Gwangbokjeol 3 mungil + komersil di-skip, gunung
+tidak disentuh. Aset identik v3.9.8. Uji 432 pemeriksaan.
 
-Bangunan flat landmark detail dengan sentuhan Sailfish, proporsional,
-dirender resolusi tinggi 2160×4800 (`art-src/make-landscapes-v25.py`).
+## v3.9.8 (versionCode 129)
 
-| Kode | Wilayah | Isi lanskap |
-|---|---|---|
-| KR | Korea Selatan — Seoul | Gwanghwamun + desa hanok menapak tanah + Menara Namsan berbadan menara di bukit, pinus Korea, perahu danau; lampu hanok & Namsan malam |
-| JP | Jepang — Tokyo | Gunung Fuji bertudung salju, Tokyo Skytree, torii di air, pagoda menapak, sakura di darat tepi danau + kelopak berserakan, jalan sakura; perahu layar danau |
-| CN | China | Tembok Besar detail mengalir mengikuti punggung bukit berkabut, menara jaga besar beratap melengkung + bendera, pegunungan berlapis |
-| HK | Hong Kong | Victoria Harbour, skyline + Bank of China, bukit hijau, **jung layar merah berlayar pelan**; jendela gedung menyala malam |
-| TW | Taiwan — Taipei | Taipei 101 delapan ruas + menara jarum, skyline kota, pegunungan pastel berlapis |
-| SG | Singapura | Marina Bay Sands tiga menara + skypark kapal, Supertree, ArtScience Museum, kapal kanopi berlayar; lampu siang mati, malam menyala penuh |
-| MY | Malaysia — Kuala Lumpur | Menara Kembar Petronas + skybridge, skyline senja, pantulan air |
-| TH | Thailand — Bangkok | Wat Arun utuh di tepi Chao Phraya, stupa berlapis, longtail berporos panjang berlayar pelan |
-| KH | Kamboja — Siem Reap | Angkor Wat lima menara lotus, moat dengan pantulan, pohon palem gula, perahu dayung |
-| VN | Vietnam — Ha Long | Karst batu kapur bervegetasi di teluk, jung layar krem berlayar sangat pelan |
-| PH | Filipina — Albay | Gunung Mayon kerucut sempurna, Chocolate Hills, kelapa pelepah rimbun |
-| ID-JTG | Indonesia — Jawa Tengah | Borobudur berundak menapak + stupa lonceng duduk di undakan, Prambanan kecil, sawah terasering, Merapi jauh |
-| ID-JKT | Indonesia — Jakarta | Monas + lidah api emas, Patung Dirgantara/Pancoran, skyline + kereta layang |
-| ID-JBR | Indonesia — Jawa Barat (Bandung) | Gedung Sate beratap tusuk sate, kebun teh berundak |
-| ID-YGY | Indonesia — Yogyakarta | Tugu Yogyakarta, lampu jalan Malioboro, bangku & penunjuk arah, skyline hangat |
-| ID-JTM | Indonesia — Jawa Timur (Surabaya) | Patung Suro-Boyo hiu-buaya, Tugu Pahlawan, Bromo + Semeru |
-| ID | Indonesia (umum) | Gunung api, kelapa rimbun, joglo |
-| OTHER | Di luar daftar | Mercusuar Sailfish di tepi danau, hutan pinus, perahu layar |
+Dua koreksi Wahyu dari screenshot HP v3.9.7. (1) Bug jet
+Gwangbokjeol: formasi 5 jet kegedean (tiap jet ~11,6%
+lebar layar, lebih besar dari pesawat komersil) + bendera
+34% lebar mendominasi langit sampai terlihat menabrak
+pesawat komersil yang lewat. Sekarang cukup 3 jet mungil
+(pemimpin + 2 sayap, panjang badan ~6% lebar), bendera
+ramping 19% lebar, jejak asap lebih tipis/pendek, dan
+pesawat komersil DI-SKIP khusus jendela flypast: wallpaper
+asli 15 Agustus 09.59-10.03 waktu Seoul, simulasi chip
+Gwangbokjeol selama jam pratinjau di sekitar 10.00
+(berlaku radar asli maupun simulasi melintas). Di luar
+jendela itu pesawat komersil jalan seperti biasa.
+(2) Lampion Seollal: tiga lampion kotak bertiang di jalan
+setapak kegedean tidak proporsional seperti gondola,
+sekarang diperkecil (badan ~4,4% lebar layar) dan
+DIGANTUNG di dahan kiri atas dengan tali dari ranting
+(ikut goyangan dahan + ayunan pendulum angin, fase beda
+tiap lampion, menghindari magpie hinggap dan bokjumeoni),
+keluar cahaya hangat dari badan hanji (pendaran berlapis
++ inti berkelip tertiup angin, makin terasa senja/malam).
+Bokjumeoni tetap. Aset file identik v3.9.7. Uji otomatis
+bertambah (jet 3 mungil + skip komersil).
 
-Catatan wilayah: Yogyakarta (DIY) dipisah dari Jawa Tengah (Borobudur);
-negara spesifik (MY/PH/TH) didahulukan dari kotak Indonesia umum agar
-Kuala Lumpur tidak terbaca Indonesia.
+## v3.9.7 (versionCode 128)
 
----
+Tiga koreksi Wahyu dari screenshot HP. (1) Daun Oktober:
+akhir Oktober sampai pertengahan November sekarang PUNCAK
+musim gugur yang sedang cantik-cantiknya -- warna gugur
+penuh pertengahan Okt bertahan sampai pertengahan Nov,
+lapisan daun merah maple/oranye/emas ginkgo berlapis rimbun
+(autumnPeakFactor) + tajuk membesar, daun jatuh sedikit
+saja; guguran deras baru sesudah pertengahan Nov, gundul
+Desember. Label slider bulan Okt/Nov disesuaikan.
+(2) Lampion Seollal diganti yang KOTAK khas Cheongwadae
+Sarangchae, tepat 3 buah di tikungan jalan setapak: badan
+kotak kertas hanji krem berbingkai kayu berkisi, atap
+penutup, rumbai merah-emas, digantung dari lengan tiang
+kayu dan bergoyang dikit kena angin live (rotasi di titik
+gantung, miring mengikuti arah angin, fase beda tiap
+lampion) + cahaya hangat berkelip. Cheongsachorong bulat
+di Seollal dibuang (Chuseok tetap 3 cheongsachorong).
+(3) Menu tidak kepanjangan lagi: bar navigasi melayang
+tetap di bawah layar (Atas / Simulasi / Bawah), sekali
+ketuk langsung melompat ke panel simulasi dari posisi
+scroll mana pun. (4) Spesifikasi Wahyu: Gwangbokjeol
+15 Agustus jam 10.00 flypast 5 jet tempur formasi V
+melintas di langit Namsan, jet pemimpin menarik bendera
+Korea (Taegeukgi) besar berkibar angin, jejak asap warna
+taegeuk merah/biru/putih; wallpaper asli melintas
+10.00-10.02 waktu Seoul (badai/hujan deras = batal),
+chip simulasi Gwangbokjeol menggeser jam pratinjau ke
+10.00 dan flypast berputar supaya bisa dilihat berulang.
+Aset file identik v3.9.6. Uji otomatis bertambah (puncak
+gugur + goyangan lampion + jadwal flypast).
 
-## Bedanya dengan wallpaper sejenis di Play Store
+## v3.9.6 (versionCode 127)
 
-Dicek 16 Desember 2026. Wallpaper live cuaca/waktu memang sudah ada,
-dan beberapa cukup dekat:
+Rombak efek salju, gerimis, hujan, badai jadi natural atas
+koreksi Wahyu (video HP: salju seperti kunang-kunang, hujan
+tidak natural, badai kurang gloomy). Salju: sprite serpihan
+lembut gradasi radial gumpalan tak beraturan, 3 lapisan
+kedalaman, matte kelabu-putih alpha rendah, flutter +
+hembusan, selubung whiteout — bukan lingkaran putih terang
+bertepi keras. Gerimis: tetes sangat halus hampir tegak +
+selubung kabut lembap. Hujan: garis gerak sejajar vektor
+kecepatan miring angin+hembusan, panjang/alpha per kedalaman,
+rain shaft menyapu, kepala tetes dekat lebih terang, cipratan
+hanya di permukaan air. Badai: langit slate gelap mendung
+banget walau siang, dek awan gelap rendah bergerak cepat,
+lanskap ikut muram (lampu kota makin kontras), bintang hilang
+total saat presipitasi, kelep guntur difus tak beraturan
+(slot hash: kadang jeda, kedip ganda/tripel, posisi/kuat
+bervariasi; bukan periodik 5 detik) menerangi perut awan +
+lanskap sesaat. Intensitas per kode WMO; chip simulasi
+kode ringan dinaikkan supaya terasa. Uji otomatis 387
+pemeriksaan, 0 gagal.
 
-- [CycleScreen](https://play.google.com/store/apps/details?id=com.cyclescreen.app)
-  — pegunungan low-poly yang digambar sendiri, matahari/bulan fase asli,
-  cuaca live, musim, sesekali pesawat/bintang jatuh; lanskapnya satu
-  pegunungan generik, bukan landmark negara tempat pengguna berada.
-- [Weatherd](https://play.google.com/store/apps/details?id=xyz.attacktive.weatherd)
-  — adegan prosedural dari cuaca asli, fase bulan, burung, pesawat jauh;
-  tanpa lanskap landmark per negara dan tanpa kapal/lampu gedung.
-- [Weather Live Wallpaper](https://play.google.com/store/apps/details?id=ru.bastion7.livewallpapers&hl=en)
-  — koleksi adegan realistis (London, Paris dengan kapal kecil dan lampu
-  menyala malam, mercusuar, pondok) yang dipilih manual; bukan lanskap
-  yang berganti sendiri mengikuti negara pengguna, dan gayanya realistis,
-  bukan flat Sailfish.
-- [Sky Live](https://play.google.com/store/apps/details?id=com.ejs.realtimewallpaper&hl=en_IN)
-  — fokus astronomi: posisi matahari/bulan, fase, gerhana; tanpa cuaca
-  live, kapal, dan landmark setempat.
+## v3.9.5 (versionCode 126)
 
-Yang belum ditemukan dalam pengecekan itu adalah gabungannya dalam satu
-wallpaper: **lanskap flat landmark yang berganti sendiri mengikuti
-negara/wilayah pengguna** (17 lanskap Asia, termasuk lima wilayah
-Indonesia), **lampu gedung live** siang mati–malam menyala, **kapal
-berlayar pelan**, **bintang katalog nyata** bergeser dengan sidereal
-time, **radar pesawat ADS-B asli** (bukan pesawat hiasan), burung
-pagi/sore, cuaca + musim setempat, dan simulasi negara/cuaca/bulan/
-waktu — semuanya dalam bahasa desain Sailfish Ambience. Itu celah yang
-diisi proyek ini; klaimnya sebatas hasil pengecekan tanggal di atas,
-bukan jaminan tidak ada aplikasi lain di seluruh Play Store.
+Koreksi Wahyu dari preview v3.9.4: garis rim kiri/kanan
+menara Namsan DIBUANG seluruhnya (mengganggu estetika) —
+bulan melewati Namsan tampil apa adanya, cakram tertutup
+menara, lampu dek tetap warna AQI Seoul tanpa garis
+tambahan. Warna bulan dibetulkan: ivory hangat pucat
+dengan bercak maria samar asimetris di bagian terang,
+glow/halo/pantulan ikut hangat dan lebih lembut (dulu
+putih-biru dingin, di preview terlihat lingkaran
+konsentris seperti target). Daun puncak panas dibuat
+rimbun dan beda September: jendela fenologi digeser
+(dulu pertengahan September masih 86% sprite panas),
+LiveLogic.lushFactor/yellowingFactor/canopyScale —
+Jul-Agu tajuk/ranting membesar + lapisan daun hijau
+pekat per helai mengisi celah, September daun menipis
+menguning kuning-olive + mulai berguguran, Oktober
+warna gugur jelas. Berlaku ranting Korea + pohon Jepang.
+Panel simulasi: chip eksplisit "Simulasi vegetasi
+12 bulan" Asli/Jan-Des tersinkron slider bulan + label
+fase + chip musim/hari libur/reset. 381 pemeriksaan, 0 gagal.
 
----
 
-## Struktur proyek
+## v3.9.4 (versionCode 125)
 
-```
-app/src/main/java/id/wahyu/sailfishwallpaper/
-  MainActivity.java            pratinjau, simulasi, galeri Ambience, onboarding izin
-  SailfishWallpaperService.java engine live wallpaper
-  SceneRenderer.java           renderer langit, lanskap, lampu, kapal, cuaca
-  Weather.java                 Open-Meteo + MET Norway + OpenSky, lokasi, fase bulan
-  LiveScheduler.java           alarm menit + heartbeat + JobScheduler
-  LiveTickReceiver.java        boot/quickboot/update/jam/zona
-  LiveJobService.java          job persisten latar belakang
-app/src/main/AndroidManifest.xml
-app/src/main/res/              strings, styles, wallpaper.xml, ikon adaptif
-app/src/main/assets/           ambiences/, landscapes/ (+ -lamps), scene-foreground
-art-src/                       generator aset (Python): landscapes v2.5, scene, preview
-build-apk.sh                   build manual aapt2/javac/d8/zipalign/apksigner
-CHANGELOG.md                   riwayat versi v1.0–v2.5
-```
+Audit bug video Wahyu (v3.9.2 di HP) + pencahayaan bulan
+melewati Namsan + daun interaktif per bulan. Fenologi kontinu
+per tanggal scene Korea/Jepang (LiveLogic.phenology): kuncup
+kecil Feb-Mar, mekar akhir Mar-Apr, kelopak gugur Apr-Mei,
+daun muda Mei-Jun, hijau pekat + bintik cahaya puncak panas
+Jul-Agu, warna gugur sedikit demi sedikit Sep-Nov, daun
+berguguran Nov-Des, gundul Des-Feb; crossfade sprite ranting
+Korea + pohon Jepang berbobot tanggal, tidak lompat di batas
+musim. Panel simulasi: slider bulan daun 1-12 berlabel fase,
+chip musim menyelaraskan slider, chip hari libur memakai
+bulan khasnya (Seollal Februari gundul+kuncup, bukan sakura
+mekar penuh). Bulan melewati Namsan: rim light biru-putih di
+sisi tiang/dek/antena yang menghadap bulan, spill glow saat
+cakram tepat di belakang menara, pendaran dek menguat
+sebanding terang bulan, warna lampu dek tetap AQI Seoul,
+cakram tetap tertutup menara. Bug video lain: label musim
+info mengikuti simulasi/slider (dulu tetap "Musim dingin"
+padahal ranting gugur/semi tampil), matahari siang berawan
+lebih hangat/jenuh (dulu pucat kelabu seperti bulan), pinus
+Natal diperkecil digeser tepi danau + deterministik tanpa
+Random per frame, simulasi cuaca otoritatif di renderer
+(chip Salju/Hujan/Kabut/Badai menang atas cuaca asli, hari
+libur tidak menimpa pilihan cuaca pengguna, salju simulasi
+130 butir lebih jelas).
 
-Aset gambar biner besar (ambience, lanskap 2160×4800, lapisan lampu,
-APK ±95 MB) tidak ikut snapshot teks GitHub; aset lanskap dapat
-dirender ulang dari `art-src/make-landscapes-v25.py`, dan APK final
-dibagikan terpisah sebagai ZIP. Keystore dan password tanda tangan
-**tidak** ada di repo ini (lihat `.gitignore`).
 
-## Build
+## v3.9.3 (versionCode 124)
 
-Butuh JDK + Android build-tools (aapt2, d8, zipalign, apksigner) dan
-`android.jar` platform 35; sesuaikan `TOOLCHAIN_ROOT` di `build-apk.sh`.
+Audit bug simulasi cuaca (video HP Wahyu: chip Salju/Hujan/
+Kabut/Badai dipilih tapi tidak keluar) + pegunungan Korea
+asimetris gaya 일월오봉도 (lima puncak, tengah tertinggi,
+pendamping kiri/kanan tidak sama tinggi, guratan kontur
+Joseon, kabut antar-puncak; apartemen/pinus/Namsan/hutan/
+jalan/danau persis). Penyebab utama presipitasi membeku:
+posisi hujan/salju dihitung nowMs*float dalam float32,
+epoch ms membuat ulp ribuan px sehingga butir diam puluhan
+detik lalu meloncat — sekarang LiveLogic.fallPos double.
+Salju 95 butir lebih besar/jelas, hujan lebih rapat/jelas,
+kabut pita+wisp lebih tebal, kelep badai siklus 5 dtk,
+transisi smoothing simulasi 0,35 dtk (cuaca asli tetap
+2,5 dtk), simTemp chip dipakai. Bug pilihan lain: chip
+Kasagumo memaksa Jepang+semi, Salju menang atas musim semi,
+Embun pagi jam fajar, pesawat simulasi langsung tampil
+(tidak menunggu siklus), roket/heli simulasi tidak dimatikan
+chip cuaca, lapisan awan ikut chip bukan live, kabut gunung
+tidak dikontaminasi visibilitas live saat simulasi, musim/
+jam/putar tidak ditelan ambience, chip bulan menggeser ke
+malam, musim hujan terasa hujan, hari libur pratinjau cuaca
+cerah + flag bocor dibersihkan (Tsukimi purnama tidak
+menempel), Milky Way Chilseok/Tanabata cast int diperbaiki,
+highlight chip cuaca persis (Kasagumo/Embun tidak lagi
+terbaca Berawan), slider waktu init jam sekarang, ketuk dua
+kali + chip jam menghentikan putar gerak.
 
-```bash
-export KEYSTORE=/path/ke/keystore-anda.keystore
-export KEYSTORE_PASSWORD_FILE=/path/ke/file-password
-./build-apk.sh
-```
+## v3.9.2 (versionCode 123)
 
-Hasil: `dist/Sailfish-Live-Wallpaper-v2.5.apk`. Tanpa keystore sendiri,
-ganti langkah `apksigner` dengan kunci debug untuk uji lokal.
+Roket Korea meluncur dari belakang pegunungan + pegunungan
+Korea render baru (video HP Wahyu: roket aneh mulai di gedung
+dasar Namsan miring menyilang; pegunungan lama deretan puncak
+runcing seragam). Pegunungan umum berlapis 4 lapis massif
+lebar berundulasi (jauh pucat, tengah, dekat, kaki semak),
+faset lereng, kabut antar-lapis, grain ambience — di aset
+KR.png 2160x4800 lossless; apartemen/pinus/Namsan/hutan/
+jalan/danau dipertahankan persis, kabut gunung hidup tetap.
+Roket scene Korea digambar sebelum bitmap lanskap: pendaran +
+kolom asap samar muncul di celah punggungan, hidung menyusul
+di atas gunung, naik hampir vertikal lalu melengkung halus
+maks miring 20 derajat, asap tertiup angin; interval sama
+(sekali per 2 jam, simulasi 18 dtk), heli tetap di depan
+langit, roket Jepang/Mercusuar tidak berubah. Logika lintasan
+murni LiveLogic + uji otomatis. Pesawat & magpie smooth:
+fase lintasan pesawat berjangkar siklus jam dinding stabil +
+data radar di-snapshot sekali per lintasan lalu dikunci (dulu
+refresh data membuat pesawat teleport dan heading/altitude/
+callsign berubah di tengah lintasan), drift vertikal sangat
+halus; kepakan magpie crossfade dua frame berurutan berbobot
+fase kontinu (dulu berganti diskret tiap 70 ms), crossfade
+hinggap-terbang lepas landas/mendarat, ukuran membesar/
+mengecil bertahap, hop sin kuadrat tanpa sentakan.
 
-## Izin
+## v3.9.1 (versionCode 122)
 
-Live wallpaper, internet, lokasi kasar/presisi/latar (untuk cuaca,
-matahari, lanskap setempat), boot completed, baterai tanpa batas
-(opsional, agar update latar tidak dimatikan OriginOS), alarm tepat,
-notifikasi/getar seperlunya. Koordinat pesawat dibulatkan; tidak ada
-akun, iklan, atau pelacakan.
+Audit aset maksimal memori + hari libur Jepang live (visual
+hampir persis v3.9.0, Hinomaru digeser dari tiang koinobori).
+Memori: prewarm dulu menahan ~194 MiB staging per renderer
+(20 aset ukuran default sebelum surface diketahui, tanpa cap);
+sekarang menunggu ukuran surface nyata, prioritas scene aktif,
+cap staging 40-72 MiB, orphan/generasi basi dibuang atomik.
+Decode langsung ke lebar target (ImageDecoder API 28+,
+density-scaling fallback) — puncak transient 57 MiB per aset
+full-screen hilang; needW sprite per lebar tampil (frame
+magpie-fly 5,7 MiB -> ~0,4 MiB, set frame muat LRU 40 MiB);
+invalidasi bucket lebar+tinggi lengkap (sprite/missing/
+antrean), cache ambience cap 2 access-order, release()/
+onTrimMemory, OOM retry separuh lebar bukan missing permanen.
+Jepang live: furikae kyujitsu + kokumin no kyujitsu dihitung
+kalender (6 Mei 2026 Kenpo Kinenbi, 22 Sep 2026 Kokumin no
+Kyujitsu motif higanbana+chochin, 22 Mar 2027 Shunbun);
+hanabi Shogatsu 00.00-01.00 tidak terpotong di puncak;
+Golden Week dipisah Kenpo Kinenbi/Midori no Hi/Kodomo no Hi
+(greeting pesawat tidak lagi Hari Anak pada 3-4 Mei);
+resolveHolidayName satu aturan renderer+panel; fetch Nager
+saring types Public + prioritas nama dikenal + tahun scene;
+Setsubun 2029 2 Feb; greeting penuh maks 6 aksara; gerbang
+basah termasuk salju; state simulasi panel dibersihkan
+(Asli memulihkan, Tsukimi bulan purnama, callsign JAL516).
+Aset file identik byte-per-byte v3.9.0. 346 pemeriksaan, 0 gagal.
 
-## Sumber data
+## v3.9.0 (versionCode 121)
 
-- Cuaca & terbit/terbenam: [Open-Meteo](https://open-meteo.com/),
-  cadangan [MET Norway](https://api.met.no/).
-- Pesawat: [OpenSky Network](https://opensky-network.org/) ADS-B.
-- Fase bulan: algoritme Meeus offline. Bintang: subset Yale BSC.
+Hari libur Jepang interaktif + prewarm bitmap + drawWisp hemat +
+aset maksimal tidak pecah (pilihan Wahyu 2026-12-17). Jepang:
+nasional (Shogatsu, Seijin, Kenkoku Kinen, Tenno Tanjobi,
+Shunbun, Showa, Golden Week koinobori, Umi, Yama, Keiro, Shubun,
+Supotsu, Bunka, Kinro Kansha) + tradisional (Omisoka, Setsubun,
+Hinamatsuri, Hanami, Tanabata, Obon toro nagashi, Tsukimi,
+Shichi-Go-San, Natal illumination) — motif kecil foreground tepi
+danau/lentera batu/sakura, ikut angin live/jam Tokyo/cuaca,
+Hinomaru hanya hari nasional, nama pendek kanji/kana di bawah
+kode penerbangan pesawat, chip simulasi panel. Tali lampion
+melintang langit lama dibuang; Fuji/torii/kasagumo tidak
+disentuh. Prewarm bitmap: decode lanskap/lampu/foreground/
+sprite musim/ambience di thread latar ke staging, diadopsi
+thread gambar — ketuk chip tidak freeze decode sinkron.
+drawWisp hemat: 4 tekstur helai patah-patah pre-render, per
+frame 1 drawBitmap bertint (dulu ~40 drawLine ber-blur/helai).
+Aset maksimal (boleh 50-100 MB asal benar dipakai): ambience
+2160x4800 WebP lossless, landscape/lamps/foreground 2160x4800
+PNG lossless, sprite 2x PNG; total aset 80.007.233 byte, semua
+dipakai renderer tanpa padding. Decode diskalakan persis lebar
+layar supaya tajam tidak pecah tapi memori bitmap sebatas
+layar. 330 pemeriksaan otomatis, 0 gagal.
 
-## Riwayat singkat
+## v3.8.7 (versionCode 120)
 
-v1.x ambience empat elemen + lokasi/cuaca setempat → v2.0 lanskap
-17 negara + simulasi → v2.1 radar pesawat + kunci lanskap → v2.2
-spesifikasi tahap 1–5 → v2.4 flat Sailfish diperhalus + lampu live →
-**v2.5 bangunan ala referensi flat landmark + kapal berlayar pelan**.
-Detail per versi di [CHANGELOG.md](CHANGELOG.md).
+Audit develop dua jalur (visual persis v3.8.6). Renderer/panel:
+pacing accumulator wallpaper rata 60 fps di layar 60/90/120/144/
+165 Hz (dulu 90 Hz jatuh 45 fps, 144 Hz ~72 fps boros), EMA
+vsync tidak dicemari frame panjang, tick pratinjau hemat (cek
+jatuh tempo dari frameTimeNanos dulu, visibilitas maks 30x/dtk),
+slider waktu maks 20 fps selama drag + panel hanya saat jari
+lepas + gerak putar tidak melawan thumb, nilai peneduh di-flush
+di onPause, array konstan/scratch posisi/filter musim cache
+(mengurangi alokasi per frame), guard NaN/ukuran surface nol,
+tanpa frame dobel saat surface berubah, toggle visibilitas
+tidak memukul IPC beruntun. Live/latar: offline tidak lagi
+menghukum backoff/circuit breaker/throttle (cek konektivitas
+INTERNET sebelum refresh), anggaran 75 dtk aux+pesawat supaya
+single-flight tidak diambil alih di tengah rantai sah, aux+ISS
+keluar gerbang cuaca/backoff (TTL ISS 5 mnt ditegakkan, throttle
+sun-fallback 6 jam, retry aux gagal ~10 mnt), jeda 429 OpenSky
+tidak memblokir fallback pesawat, MET Norway lewat saveWeather
++ sentinel lengkap (field basi tidak tampil sebagai kini),
+validasi respons kosong Open-Meteo/MET/ISS, ganti API key/proxy
+mereset throttle+breaker, proxy fragment ditolak/skema huruf
+besar diterima, sentinel embun tidak jadi -80, cache lastGood
+tidak memulihkan cuaca kota lama, cadangan pengaturan atomik,
+alarm/job hanya distempel bila benar terpasang + job hilang
+dipasang ulang, onStopJob cek kepemilikan, callsign dibersihkan,
+nama hari libur di-strip, kunci lanskap mereset gerbang pesawat.
+319 pemeriksaan otomatis, 0 gagal.
+
+## v3.8.6 (versionCode 119)
+
+Koreksi Wahyu dari preview v3.8.5: kartu/inset ucapan dibuang
+(inset zoom di lembar preview gerak; di wallpaper memang tidak
+ada kartu), ucapan hari libur BUKAN kalimat panjang — cukup
+nama pendek harinya dalam huruf Korea (크리스마스날, 광복절,
+추석, 설날, dst untuk semua hari nasional + tradisional),
+font + warna PUDAR disesuaikan tulisan penerbangan (ukuran
+sama persis kode penerbangan, putih pudar alpha rendah, di
+bawah asap + kode penerbangan mengikuti pesawat). Hanabi
+kembang api jam 00.00 dibetulkan lebih estetik: peony merah
+bola bersih jari-jari seragam, jejak garis halus bergradasi
+memudar ke ekor, ujung kecil sewarna, glow tipis, senrin
+kecil rapi, willow emas menjuntai lembut, ledakan pastel
+kanan, ledakan biasa memakai cangkang estetik yang sama.
+Sisanya persis v3.8.5.
+
+## v3.8.4 — audit develop + koreksi Natal + tambahan Wahyu
+
+Audit hot path renderer (visual persis v3.8.3 kecuali Natal):
+nama hari libur di-cache (dulu 2 Calendar + split daftar setahun
+tiap frame), blur helai awan/kabut di-cache terkuantisasi (dulu
+BlurMaskFilter baru puluhan/frame), angin/negara/awan dibaca
+sekali per frame (dulu baca SharedPreferences di dalam loop
+bintang/hujan), seasonFilter tidak dialokasi di mode auto,
+gradien grain/vignette di-cache, sanitasi NaN di titik baca
+(lat/lon/angin/suhu; NaN dulu merusak smoothing permanen),
+cache bitmap dibuang saat ukuran surface berubah (dulu buram
+sampai restart), sprite LRU berbatas 24 MB, seed pesawat
+Integer.MIN_VALUE aman, DMS detik 60 carry, panjang siang
+bukan "12j 60m", plus code/kompas/UTM/label ISS anti-NaN.
+Koreksi Natal dari screenshot HP Wahyu: lampion jalan dibuang
+di Natal (cukup pinus lampu), Sinterklas MALAM saja tidak
+sampai pagi (simulasi digeser ke pagi pun tidak tampil,
+LiveLogic.santaVisible nightF>0,45), bentuk rusa digambar
+ulang (badan meruncing, leher/kepala wedge bermoncong,
+telinga/mata, tanduk bercabang krem kecokelatan, kaki dua
+ruas berderap berkuku) dan Sinterklas diperbaiki (perut
+bulat, janggut penuh, topi terkulai, lengan ke tali kekang).
+Audit live/latar: backoff 429 OpenSky benar-benar jeda 25 mnt
+(dulu timestamp masa depan justru memicu pukul API tiap menit),
+kasagumo Fuji tidak lagi ditimpa cuaca lokal, pasang ulang
+wallpaper memasang lagi alarm/job, gagal hari libur/geocoder
+retry 30 mnt (bukan kunci 7 hari/6 jam), throttle provider
+ber-key anti jam mundur, httpGet deadline total 15 dtk anti
+slow-drip, OpenSky kosong tidak menghapus pesawat fallback,
+snapshot last-good hanya data baru + sanitasi sesudah restore,
+layar mati tidak bangun jaringan demi pesawat, field basi
+provider fallback direset.
+Tambahan Wahyu: salju ranting dibuang; kembang api interval
+23.00 31 Des-01.00 1 Jan dengan hanabi BESAR tepat 00.00
+(dua cincin + willow emas + pantulan danau); ucapan hari
+libur Korea huruf Hangul di bawah asap/kode penerbangan
+pesawat yang lewat; Chuseok dua tupai di ranting magpie
+membawa buah ek + kenari, ikut goyang ranting, mengunyah
+berkala. Uji otomatis 298 pemeriksaan. Aset identik.
+
+## v3.8.3 — hari libur nasional + tradisional Korea interaktif
+
+Semua yang dibahas Wahyu diterapkan, interaktif bukan tempelan:
+bendera Taegeukgi tiang tinggi teras Namsan (plinth batu, finial
+emas, pot mugunghwa) untuk Samiljeol, Hyeonchungil setengah
+tiang, Gwangbokjeol, Gaecheonjeol, Hangeulnal dikibarkan +
+huruf Hangeul melayang; kain mesh mengikuti kecepatan+arah
+angin live — tenang jatuh rapat tiang seperti referensi foto
+Wahyu (lambang terlipat terklip siluet, tidak keluar kain,
+lipatan putih kiri tiang hanya saat benar-benar tenang), sepoi
+terangkat pelan, berangin berkibar. Seollal lentera
+cheongsachorong + bokjumeoni, Chuseok lentera hangat, Hari
+Buddha lentera teratai jalan+danau mengapung riak, Hari Anak
+layang-layang ikut angin, Tahun Baru lentera + matahari terbit,
+Natal pinus lampu hangat + Sinterklas kereta rusa proporsional
+sesekali malam Natal dengan bekas jejak kilau memudar lalu
+hilang, tanpa gereja. Malam tahun baru kembang api dinyalakan
+SEBELUM jam 12 malam (23.00 pertama, makin ramai, 23.59 puncak):
+roket naik tepi danau, partikel jatuh gravitasi, asap helai
+tertiup angin, pantulan danau. Tradisional: Ipchun bunga plum,
+Daeboreum api daljip condong angin, Samjinnal burung kembali,
+Hansik forsythia, Dano iris changpo, Yudu kunang-kunang,
+Chilseok Bima Sakti + sepasang magpie terbang, Baekjung
+teratai danau, Jungyangjeol krisan, Dongji lentera merah malam
+terpanjang. Kalender Asia/Seoul, live Nager.Date didahulukan,
+tabel cadangan 2026-2028, panel nama hari besar, chip simulasi
+"Hari libur Korea" di panel (pratinjau saja, musim/jam khas
+hari itu). Jepang/Mercusuar tidak berubah, aset tidak disentuh.
+Tanpa push GitHub baru.
+versionCode 116, versionName 3.8.3.
+
+## v3.8.2 — roket kecil rapi; capung & layang-layang dibetulkan
+
+Wahyu (screenshot preview lengkap pesawat/roket/heli): roketnya
+aneh, yang putih kegedean. Yang putih itu jejak asapnya:
+kepulan bertumpuk jadi gumpalan solid lebih besar dari badan
+roket, dan badannya sendiri besar. Perbaikan: roket
+diperkecil (skala 3,0% lebar layar, sebanding pesawat flat),
+asap kepulan kecil keabu-abuan sangat samar dan pendek di
+belakang ekor saja, api dipendekkan, sirip dirapikan. Ukuran
+roket/asap jadi logika murni LiveLogic + uji otomatis.
+Sekalian bug audit: drawSkyVehicles tidak pernah dipanggil
+dari render dan baris pertamanya rekursi ke dirinya sendiri,
+jadi roket/heli sesekali sebenarnya tidak pernah keluar di
+wallpaper asli — sekarang dipanggil sesudah pesawat, roket
+sekali per 2 jam dan heli bergantian seperti semula, simulasi
+"Roket & heli" eksklusif tanpa pesawat radar menumpuk.
+Lanjutan Wahyu: capung terbang aneh dan layang-layang seperti
+kelelawar. Layang-layang digambar ulang profil samping (badan
+ramping berkepala/paruh, tenggorokan karat, perut putih, sayap
+sabit menyapu ke belakang, ekor dua streamer), bukan dua sayap
+simetris dari atas. Capung sayapnya sempit tembus cahaya
+berurat, badannya mengikuti arah gerak sebenarnya, patrol
+hover pelan dan dart pendek halus. Visual lain persis v3.8.1,
+aset tidak disentuh.
+Tanpa push GitHub baru.
+versionCode 115, versionName 3.8.2.
+
+## v3.8.1 — panel tidak ngelag, slider peneduh tanpa delay
+
+Wahyu (screenshot v3.8.0): memilih di panel agak ngelag/lemot,
+peneduh keterbacaan ikon digeser delay banget, padahal RAM
+16 GB. Penyebabnya main thread jenuh, bukan RAM: pratinjau
+render scene penuh tiap vsync (120x/detik di layar 120 Hz),
+slider peneduh menulis file cadangan sinkron + render pratinjau
+tiap tick geseran, updateInfo penuh + toast antre tiap ketuk
+chip. Perbaikan: pratinjau maks 30 fps berbasis jam dan
+berhenti saat scroll/geser slider/lewat layar; panel 1x/detik,
+panel live 5 dtk, panduan 10 dtk, cek refresh 30 dtk berbasis
+jam; gerak putar delta waktu asli (1 hari = 60 detik); slider
+peneduh label langsung, simpan dikoalesi 250 ms/jari lepas;
+cadangan pengaturan async terkoalesi; ketuk chip updateInfo
+dikoalesi 120 ms tanpa toast antre; ambience hanya teks yang
+berubah. Visual scene persis v3.8.0, aset tidak disentuh.
+Tanpa push GitHub baru.
+versionCode 114, versionName 3.8.1.
+
+## v3.8.0 — audit perbaikan Korea/Jepang/Mercusuar/live/panel/latar
+
+Wahyu memilih "Buatkan audit perbaikan itu". Visual scene persis
+v3.7.9 (gunung Korea berkabut dipoles, Fuji referensi + torii,
+efek gunung mercusuar, lentera kasuga, panel rapi + scroll
+mulus, latar belakang joss — semua tetap; aset KR/JP/mercusuar
+tidak disentuh). Yang diperbaiki hasil audit:
+- Korea: gradien kabut gunung di-cache (dulu shader+array baru
+  tiap frame); deteksi scene dari koordinat diperketat.
+- Jepang: alpha kasagumo satu sumber LiveLogic untuk renderer
+  DAN panel (semi/gugur penuh, panas tipis, dingin/salju tidak
+  tampil — panel tidak lagi bilang tampil saat visual sembunyi);
+  path/blur lensa kasagumo + RectF lentera dipakai ulang.
+- Mercusuar: sorot 26 lapis tidak lagi membuat 26 Path +
+  26 LinearGradient tiap frame (path/blur/gradien di-cache,
+  alpha lapisan lewat paint alpha, visual sama).
+- Live: throttle kasagumo/AQI Seoul/JMA/METAR/Kp/hari libur/
+  geocoder/lokasi tidak terkunci timestamp masa depan (jam HP
+  mundur/zona berubah); deteksi KR/JP/OTHER tanpa kode geocoder
+  diperketat (Fukuoka bukan Korea, Vladivostok/Taipei/Shanghai
+  bukan Jepang, Seoul/Tokyo/Sapporo/Fukuoka/Naha benar); alpha
+  kasagumo lokal hilang saat salju; sanitasi pm25, angin
+  80/120 m, tekanan, heading/altitude pesawat, kode cuaca, Kp.
+- Panel: label umur data masa depan jujur "basi (jam berubah)"
+  (dulu jutaan jam), lapisan awan/embun tanpa data tidak
+  ditampilkan 0%/-99, visibilitas 0 km kabut pekat ditampilkan,
+  baris audit v3.8.0 di grup Scene.
+- Aset: 3 sprite pesawat CC0 lama tak terpakai (sejak pesawat
+  flat Sailfish) dibuang dari APK; ASSETS-MANIFEST diregenerasi
+  v3.8.0 (sebelumnya basi sejak v3.6.5). Tanpa push GitHub baru.
+versionCode 113, versionName 3.8.0.
+
+## v3.7.9 — gunung Korea dipoles dikit lagi
+
+Wahyu: "Oke joss gunungnya di scene korea dipoles dikit lagi."
+Polesan hanya di gunung Korea (aset KR.webp, prosedural
+orisinal): siluet punggungan kini kurva Catmull-Rom mulus
+bukan segmen lurus patah-patah, puncak membulat alami lereng
+cekung, tinggi puncak lebih asimetris dengan dua puncak
+dominan lapis depan dan lembah beda-beda dalam, lapis keempat
+paling jauh sangat pucat untuk kedalaman, faset lereng kiri
+terang/kanan gelap lebih lembut + garis sorot tipis mengikuti
+punggungan, guratan cuci melengkung samar + bintik tekstur
+kertas sangat tipis, pita kabut antar-lapis bergradasi dan
+kaki gunung memudar lebih panjang hilang ke kabut. Rumpun
+pinus lereng dicoba lagi lalu dibuang (sebagian tertutup
+apartemen, sisanya terbaca nangkring di atap). Hanya
+gunungnya: apartemen v3.6.4 tanpa balkon/AC, asap pemanas,
+lampu apartemen satu-satu, Namsan, hutan, jalan S + lampu
+tikungan, danau — semua persis v3.7.8 (terverifikasi piksel
+di luar sabuk gunung tidak berubah). Efek kabut gunung saat
+berkabut (v3.7.8), musim dingin kelabu-biru, dingin cerah
+tanpa awan, panel rapi + scroll mulus, latar belakang joss,
+Fuji referensi + torii, mercusuar, lentera kasuga, kalender
+per scene, fallback berlapis, izin vivo/Samsung, tanpa kartu
+info wallpaper, tanpa parallax sentuh, tanpa exact alarm
+boros — semua tetap.
+versionCode 112, versionName 3.7.9.
+
+## v3.7.8 — gunung Korea pegunungan berkabut + efek kabut
+
+Wahyu menilai tebing batu v3.7.7 "kurang cocok" dan mengirim
+referensi pegunungan berkabut: "Coba pakai ini. Nanti bisa kalau
+berkabut itu ada efek kabutnya." Gunung Korea diganti
+pegunungan tinta berlapis seperti referensi itu, digambar
+prosedural orisinal (gambar referensi ber-watermark tidak
+ditempel): punggungan jauh pucat biru-kelabu, tengah teal,
+depan teal gelap, puncak membulat lereng cekung, faset lereng
+terang/gelap samar, kaki memudar hilang ke kabut tipis. Hanya
+gunungnya: apartemen v3.6.4 tanpa balkon/AC, asap pemanas,
+lampu apartemen satu-satu, Namsan, hutan, jalan S + lampu
+tikungan, danau — semua persis sebelumnya (terverifikasi piksel
+di luar sabuk gunung tidak berubah; sisa garis faset/salju
+gunung lama semi-transparan ikut dibersihkan). Musim dingin
+gunung ikut kelabu-biru bersalju lewat tint musim yang sama;
+dingin cerah tetap tanpa awan.
+
+Efek kabut hidup (drawKoreaMountainFog): hanya saat cuaca
+berkabut — kode 45/48 termasuk chip simulasi Kabut, atau
+visibilitas live rendah (LiveLogic.koreaFogFactor, di luar kode
+kabut dibatasi 0,55). Pita kabut helai patah-patah melayang
+pelan di antara punggungan mengikuti arah + kecepatan angin
+asli, makin tebal ke kaki gunung, puncak tetap terbaca;
+terklip sabuk gunung kiri Namsan, tidak menutupi jalan/danau.
+Faktor dismoothing, masuk/keluar halus. Cuaca cerah tidak ada
+kabut sama sekali. Panel rapi + scroll mulus, latar belakang
+joss, Fuji referensi + torii, mercusuar, lentera kasuga,
+kalender per scene, fallback berlapis, izin vivo/Samsung,
+tanpa kartu info wallpaper, tanpa parallax sentuh, tanpa
+exact alarm boros — semua tetap.
+versionCode 111, versionName 3.7.8.
+
+## v3.7.7 — gunung Korea tebing batu seperti referensi
+
+Wahyu mengirim referensi tebing batu: "Coba gunung di scene korea
+diganti ini coba". Gunung Korea (siluet Bukhansan lama) diganti
+tebing batu seperti referensi itu, digambar prosedural orisinal
+(gambar referensi ber-watermark tidak ditempel): spire batu krem
+vertikal berfaset slab + guratan tegak, celah lumut hijau
+menjalar, pinus payung kecil di puncak/langkan, punggungan
+biru-kelabu jauh di belakang untuk kedalaman. Hanya gunungnya:
+apartemen v3.6.4 tanpa balkon/AC, asap pemanas, lampu apartemen
+satu-satu, Namsan, hutan, jalan S + lampu tikungan, danau —
+semua persis v3.7.6 (terverifikasi piksel di luar sabuk gunung
+tidak berubah). Musim dingin tebing ikut kelabu-biru bersalju
+lewat tint musim yang sama; dingin cerah tetap tanpa awan.
+Panel rapi + scroll mulus v3.7.6, latar belakang joss, Fuji
+referensi + torii, mercusuar, lentera kasuga, kalender per
+scene, fallback berlapis, izin vivo/Samsung, tanpa kartu info
+wallpaper, tanpa parallax sentuh, tanpa exact alarm boros —
+semua tetap.
+versionCode 110, versionName 3.7.7.
+
+## v3.7.6 — panel rapi + scroll mulus
+
+Wahyu mengirim screenshot panel v3.7.5 di HP: "Ini dirapihkan
+coba, jangan begitu. Terus ini kalau discroll agak ngelag ya
+kebawah." Visual wallpaper persis v3.7.5 (aset tidak disentuh);
+yang dirapihkan panel aplikasi + scroll-nya:
+- Panel berkelompok kartu berjudul pendek: Sekarang, Langit &
+  koordinat, Data live, Panel simulasi, Kunci lanskap & peneduh,
+  Ambience, Pasang & perbarui, API key opsional, Panduan izin.
+  Judul/subjudul dipendekkan, kredit aset pindah ke bawah.
+- Panel Data live berkelompok (Cuaca & udara / Scene / Pesawat &
+  ISS / Sumber & cadangan) baris pendek berbullet; paragraf
+  changelog raksasa di akhir panel DIBUANG. Panel langit
+  berlabel pendek per baris.
+- Scroll mulus, penyebab lag dibereskan: pratinjau hardware
+  layer (tekstur GPU), render pratinjau berhenti saat scroll
+  (termasuk fling) dan saat pratinjau lewat layar, update panel
+  ditunda sampai scroll berhenti 180 mdtk, setText hanya bila
+  teks berubah (tidak layout ulang sehalaman tiap detik), panel
+  live 5 dtk sekali, geo per menit/koordinat berubah, panduan
+  (IPC baterai) 10 dtk sekali, background chip hanya dibuat
+  ulang bila status pilih berubah, overscroll dimatikan.
+- Latar belakang joss v3.7.5, Fuji referensi, torii, Bukhansan
+  v3.6.7, mercusuar, lentera kasuga, lampu apartemen satu-satu,
+  kalender per scene, fallback berlapis, izin vivo/Samsung,
+  tanpa kartu info wallpaper, tanpa parallax sentuh, tanpa
+  exact alarm boros — semua tetap.
+versionCode 109, versionName 3.7.6.
+
+## v3.7.5 — latar belakang joss
+
+Wahyu: "Tambahkan apa biar dilatar belakang josss" lalu
+"Buatkan latar belakang joss". Visual persis v3.7.4 (Fuji
+referensi, torii, Bukhansan v3.6.7, mercusuar, lentera kasuga,
+lampu apartemen satu-satu); yang diperbaiki mesin latarnya:
+- Frame berhenti total offscreen DAN layar mati (receiver
+  SCREEN_OFF/ON); loop frame idempoten (startLoop/stopLoop)
+  dengan watchdog: surface dibuat ulang / tick latar
+  menghidupkan loop yang mati. Dulu onSurfaceDestroyed ikut
+  mengosongkan visible sehingga loop bisa mati permanen.
+- Cek mode hemat baterai (IPC) ter-throttle maks 1x/5 dtk
+  (dulu tiap frame); Choreographer/PowerManager di-cache;
+  draw ekstra per kunci prefs dibuang (frame berikutnya
+  sudah menggambar data baru).
+- Scheduler: alarm inexact RTC 15 mnt + JobScheduler
+  persisten 15 mnt jendela flex 5 mnt, pemasangan
+  di-throttle 6 jam (dulu di-reset tiap wallpaper terlihat
+  sehingga tick bisa tidak pernah jatuh tempo); force hanya
+  boot/ganti paket/jam/zona. Tick berhenti + membatalkan
+  jadwal bila wallpaper sudah diganti. Tanpa exact alarm,
+  tanpa wakeup CPU layar mati.
+- Refresh hemat: single-flight + watchdog macet 120 dtk
+  token generasi, skip jaringan layar mati data segar dan
+  doze dalam, TTL cuaca 10 mnt / pesawat-ISS 5 mnt, backoff
+  15-120 mnt, circuit breaker provider, cache terakhir-bagus.
+- JobService watchdog terikat parameternya, onStopJob minta
+  jadwal ulang; receiver tick handler statis + watchdog
+  dibersihkan.
+- Preview aplikasi: tick langsung vsync tanpa Handler.post
+  per frame, panel info maks 1x/dtk, cek refresh 1x/30 dtk,
+  loop berhenti total onPause/onStop/onDestroy.
+- Hot path: SharedPreferences di-cache, kalender renderer
+  dipakai ulang (maks dibuat ulang 1x/menit), sunTimesInto
+  tanpa alokasi array per frame.
+- Panduan vivo OriginOS (termasuk China ROM) / Samsung One
+  UI tetap di aplikasi. Uji otomatis bertambah pemeriksaan
+  watchdog/throttle scheduler.
+versionCode 108, versionName 3.7.5.
+
+## v3.7.4 — bentuk gunung, salju, tekstur Fuji seperti referensi Wahyu
+
+Wahyu mengirim ilustrasi referensi: "Kaya gini loh yg aku mau
+bentuk gunung, saljunya, teksturnya."
+- Fuji digambar ulang di aset JP seperti referensi: kerucut
+  lebar lereng cekung, puncak sempit terpotong kecil dengan
+  kawah dangkal kecil, tudung salju besar, sisi kiri putih
+  sisi kanan faset biru muda, garis salju bergerigi
+  asimetris dengan lidah salju menjuntai beda-beda panjang
+  ke badan biru slate gelap, tekstur flat bersih alur samar.
+- Torii, bukit, pinus, danau tidak disentuh (mask terlindungi,
+  terverifikasi). Pagoda/bangunan di referensi TIDAK ditambah
+  (semua menara/pagoda Jepang sudah dibuang atas permintaan
+  Wahyu sebelumnya).
+Sisanya persis v3.7.3: efek gunung mercusuar, pohon Jepang
+4 musim organik per helai tidak tempelan, siluet Bukhansan
+v3.6.7, garis miring dekat apartemen Korea tetap dibuang,
+stone lantern kasuga-doro efek lampu berkelip angin + uap,
+warna pohon/langit tiap musim pekat, dingin cerah tanpa
+awan, apartemen seperti v3.6.4 tanpa balkon/AC, asap
+pemanas persis, lampu apartemen nyala satu-satu senja mati
+satu-satu lewat 12 malam Seoul, tanpa burung gereja salju,
+tanpa awan lonjong/kabut lembah, kalender per scene,
+fallback berlapis, izin vivo/Samsung, tanpa kartu info
+wallpaper, tanpa parallax sentuh, tanpa exact alarm boros.
+versionCode 107, versionName 3.7.4.
+
+## v3.7.3 — hanya tekstur Fuji, bentuk Fuji + torii tidak diubah
+
+Wahyu: bentuk Fuji + gerbang torii v3.7.2 ikut berubah;
+hanya tekstur Fuji, bentuk Fuji/torii jangan diubah.
+- Aset JP dikembalikan persis v3.7.1 (bentuk Fuji + torii
+  yang lainnya sudah oke), TANPA warp/geometri: alpha/siluet
+  Fuji persis, torii persis (bbox merah sama, y>=3920 tidak
+  disentuh), kawah persis.
+- Hanya warna tekstur interior Fuji yang dicat ulang: garis
+  salju tekstur asimetris halus (kiri turun sedikit, kanan
+  naik sedikit, gelombang kecil, feather), lidah salju
+  segitiga tajam menakutkan v3.7.1 hilang, guratan/alur
+  hanya 7 jarak tidak rata sangat samar.
+Sisanya persis v3.7.2: efek gunung mercusuar, pohon Jepang
+4 musim organik per helai tidak tempelan, siluet Bukhansan
+v3.6.7, garis miring dekat apartemen Korea tetap dibuang,
+stone lantern kasuga-doro efek lampu berkelip angin + uap,
+warna pohon/langit tiap musim pekat, dingin cerah tanpa
+awan, apartemen seperti v3.6.4 tanpa balkon/AC, asap
+pemanas persis, lampu apartemen nyala satu-satu senja mati
+satu-satu lewat 12 malam Seoul, tanpa burung gereja salju,
+tanpa awan lonjong/kabut lembah, kalender per scene,
+fallback berlapis, izin vivo/Samsung, tanpa kartu info
+wallpaper, tanpa parallax sentuh, tanpa exact alarm boros.
+versionCode 106, versionName 3.7.3.
+
+## v3.7.2 — salju Fuji asimetris halus, tidak menakutkan
+
+Wahyu: efek salju Fuji v3.7.1 terlalu menakutkan, inginnya
+yang asimetris efeknya, tidak seperti itu.
+- Aset JP digambar ulang dari siluet bersih v3.7.0: garis
+  salju digeser per kolom (warp halus) — sisi kiri salju
+  turun lebih rendah, sisi kanan lebih tinggi/pendek, tengah
+  bergelombang kecil; warna/gradasi asli utuh.
+- Lidah salju segitiga tajam seperti gigi DIBUANG total.
+- Faset tudung salju 5 guratan melengkung samar; alur lereng
+  hanya 7, jarak tidak rata, alpha sangat rendah, panjang
+  beda-beda (aset + renderer, bukan kipas simetris kuat).
+- Kawah dangkal jelas tetap, sorot bibir/dinding dalam
+  dilembutkan; siluet tidak pleot, tidak datar.
+Sisanya persis v3.7.1: efek gunung mercusuar (faset
+Hallasan/Bukhansan + salju kawah), pohon Jepang 4 musim
+organik per helai tidak tempelan, siluet Bukhansan v3.6.7,
+garis miring dekat apartemen Korea tetap dibuang, stone
+lantern kasuga-doro efek lampu berkelip angin + uap, warna
+pohon/langit tiap musim pekat, dingin cerah tanpa awan,
+apartemen seperti v3.6.4 tanpa balkon/AC, asap pemanas
+persis, lampu apartemen nyala satu-satu senja mati satu-satu
+lewat 12 malam Seoul, tanpa burung gereja salju, tanpa awan
+lonjong/kabut lembah, kalender per scene, fallback berlapis,
+izin vivo/Samsung, tanpa kartu info wallpaper, tanpa
+parallax sentuh, tanpa exact alarm boros.
+versionCode 105, versionName 3.7.2.
+
+## v3.7.1 — efek gunung mercusuar + detail Fuji dikembalikan
+
+Wahyu: v3.7.0 bagus, tapi efek gunung di mercusuar hilang dan
+detail Fuji hilang.
+- Mercusuar: aset scene-foreground dikembalikan dari v3.6.8
+  (faset gunung Hallasan/Bukhansan + isian salju lembut kawah
+  Hallasan, berlian salju sudah dibersihkan) dan faset batu
+  renderer (rockFacets) khusus scene mercusuar dihidupkan lagi.
+  Garis miring dekat apartemen Korea tetap dibuang, siluet
+  Bukhansan v3.6.7 tetap.
+- Fuji: siluet jelas v3.7.0 dipertahankan (kerucut lebar landai,
+  kawah dangkal jelas, tidak pleot, tidak datar), detailnya
+  dikembalikan jelas di aset + renderer: alur erosi/aliran
+  memancar dari bawah tudung salju menyebar ke kaki (gelap +
+  terang bergantian), faset tudung salju, lidah salju menjuntai
+  di alur, bibir kawah terang sisi matahari + dinding dalam
+  kawah. Bukan bayangan sisi besar.
+Sisanya persis v3.7.0: pohon Jepang 4 musim organik per helai
+tidak tempelan, stone lantern kasuga-doro efek lampu berkelip
+angin + uap, warna pohon/langit tiap musim pekat, dingin cerah
+tanpa awan, apartemen seperti v3.6.4 tanpa balkon/AC, asap
+pemanas persis, lampu apartemen nyala satu-satu senja mati
+satu-satu lewat 12 malam Seoul, tanpa burung gereja salju,
+tanpa awan lonjong/kabut lembah, kalender per scene, fallback
+berlapis, izin vivo/Samsung, tanpa kartu info wallpaper, tanpa
+parallax sentuh, tanpa exact alarm boros.
+versionCode 104, versionName 3.7.1.
+
+## v3.7.0 — Fuji jelas, pohon organik, Bukhansan v3.6.7, lentera kasuga
+
+Wahyu: Fuji pleot-pleot tidak jelas, pohon Jepang kayak tempelan,
+bayangan/garis miring Korea belum hilang, stone lantern belum
+diganti; lalu siluet Bukhansan v3.6.7 sudah bagus kembalikan.
+- Fuji digambar ulang satu siluet kerucut lebar landai mulus
+  (Catmull-Rom): lereng cekung, bibir kawah kiri-kanan dengan
+  cekungan kawah dangkal jelas di tengah (tidak datar, tidak
+  pleot), tudung salju garis bawah satu lengkung halus + lidah
+  sangat halus, badan satu gradasi vertikal, tanpa bayangan
+  sisi/garis lereng (garis aliran renderer juga dibuang).
+- Pohon Jepang 4 musim digambar ulang prosedural: batang +
+  cabang bercabang terlihat masuk tajuk, tajuk multi-lobus tepi
+  organik, bunga/daun/momiji per helai berlapis gelap-dalam ke
+  terang-atas, dingin ranting gundul bersalju sisi atas; tidak
+  kotak, tidak payung datar, tidak tempelan.
+- Siluet Bukhansan v3.6.7 dikembalikan persis di aset KR
+  (faset + kantong salju) hanya di sabuk gunung; apartemen,
+  pinus, tower, danau tidak disentuh. Garis miring faset
+  renderer dekat apartemen (rockFacets) + gunung mercusuar
+  DIBUANG total.
+- Stone lantern diganti kasuga-doro ramping seperti referensi
+  Wahyu: mustika, atap melengkung ujung terangkat, kotak api
+  jendela tegak hangat berkisi, platform, tiang berpinggang
+  meruncing, alas bertingkat, tekstur batu + lumut tipis;
+  efek lampu berkelip mengikuti angin + uap tertiup tetap,
+  pusat jendela api diselaraskan (oy 0,889).
+Sisanya persis v3.6.9: warna pohon/langit tiap musim pekat,
+dingin cerah tanpa awan, apartemen seperti v3.6.4 tanpa
+balkon/AC, asap pemanas persis, lampu apartemen nyala
+satu-satu senja mati satu-satu lewat 12 malam Seoul, tanpa
+burung gereja salju, tanpa awan lonjong/kabut lembah,
+kalender per scene, fallback berlapis, izin vivo/Samsung,
+tanpa kartu info wallpaper, tanpa parallax sentuh, tanpa
+exact alarm boros.
+versionCode 103, versionName 3.7.0.
+
+Tiga lanskap Sailfish OS: Korea (Namsan Tower), Jepang (Fuji, torii,
+satu lentera batu, tanpa menara), Mercusuar. Cuaca/angin/astronomi/
+pesawat live, musim, hari besar Korea/Jepang, panel koordinat astronomi.
+
+
+
+
+## v3.6.8 — salju aneh dibersihkan, pinus berdetail, danau + Fuji dibetulkan
+
+Wahyu melingkari hijau Korea dingin di preview jam v3.6.7 dan
+berkata "Aneh iyaaa", lalu: pinus diperdetail warnanya jangan
+begitu, sekitar danau Korea masih aneh, kawah Fuji masih aneh
+tidak seperti Fuji. Dikerjakan di aset KR/JP (script
+build_v368_assets.py, dari aset v3.6.7) + renderer:
+- Kantong salju Bukhansan bentuk berlian putih (6) DIBUANG,
+  diganti isian salju sangat lembut di lekukan bawah puncak.
+- Pola salju hutan chevron ^^^ berulang DIBUANG dari renderer,
+  diganti usapan salju lembut tak beraturan yang jarang di tajuk
+  (semua scene); Korea dingin tetap kelabu-biru semua jam.
+- Pinus depan apartemen + samping gedung dasar diberi detail
+  warna berlapis: sisi kiri terang, kanan gelap, pita tingkat
+  tajuk, bintik sorot daun — siluet rapi tidak berubah, tidak
+  lagi hijau gelap datar. Tone hutan divariasi sangat halus.
+- Sekitar danau Korea: garis putih lurus tepi air dibuang,
+  pantai semak bergerigi + tanah tipis + batu pantai rapi,
+  air diteruskan sampai tepi kiri (blok hijau gelap dibuang),
+  dermaga kayu digambar ulang (papan bergradasi, tiang masuk
+  air, riak kecil), tanpa jejak salju/danau membeku.
+- Kawah Fuji digambar ulang seperti Fuji asli di dalam siluet
+  kerucut lama: kawah dangkal kecil menyatu (cekungan bayangan
+  lembut + lantai terang + bibir tipis tak rata), tudung salju
+  mengikuti lereng dengan garis salju halus asimetris dan lidah
+  memanjang di alur — bukan lubang trapesium, bukan taplak
+  bergelombang; garis goresan lereng + garis rim lurus renderer
+  dilembutkan/dibuang.
+Sisanya persis v3.6.7: warna pohon/langit tiap musim pekat,
+dingin cerah tanpa awan, apartemen seperti v3.6.4 tanpa
+balkon/AC, asap pemanas persis, tanpa burung gereja salju,
+tanpa awan lonjong/kabut lembah, kalender per scene, fallback
+berlapis, izin vivo/Samsung, tanpa kartu info wallpaper,
+tanpa parallax sentuh, tanpa exact alarm boros.
+versionCode 101, versionName 3.6.8.
+
+## v3.6.7 — detail aneh dibuang, warna musim dibedakan pekat
+
+Wahyu melingkari hijau detail Korea di preview jam v3.6.6 dan
+berkata "Iya aneh banget jadinya": bayangan lereng Bukhansan
+(garis miring), batu tepi jalan S, dan rumput kering di sela
+batu DIBUANG total — gunung dan tepi jalan bersih seperti
+v3.6.4. Warna pohon/lanskap tiap musim dibedakan jelas: semi
+hijau muda segar, panas hijau pekat dalam, gugur hijau
+kekuningan keemasan, dingin kelabu-biru bersalju (Korea semua
+jam, seperti v3.6.6). Langit tiap musim warna beda pekat,
+menguat mengikuti terang siang dan memudar ke malam: semi
+biru segar horizon blush sakura, panas biru dalam pekat,
+gugur biru keemasan horizon jingga, dingin baja kelabu-biru
+pucat; mendung/kabut/badai dan pita senja kontinu tetap
+membaur di atasnya. Musim dingin cerah tidak ada awan sama sekali (helai awan, bank awan, bayangan awan, dan selubung mendung mati total). Sisanya persis v3.6.6: apartemen seperti
+v3.6.4 tanpa balkon/AC, batu pantai danau, ekor magpie
+bergoyang, Fuji rim kawah/alur lereng, torii mata kayu,
+lentera bintik batu/uap angin, blekok formasi bernapas,
+karang + buih mercusuar, planet steady, ISS melintas live,
+bintang jatuh, panel simulasi rapi, tanpa burung gereja
+salju, asap pemanas persis, tanpa awan lonjong/kabut lembah,
+Fuji berkawah, kalender per scene, fallback berlapis, izin
+vivo/Samsung, tanpa kartu info wallpaper, tanpa parallax
+sentuh, tanpa exact alarm boros.
+versionCode 100, versionName 3.6.7.
+
+## v3.6.6 — balkon/AC dibuang, apartemen seperti v3.6.4
+
+Wahyu: "Untuk balkon ac dibuang aja jadi apartemennya kaya
+v3.6.4." Blok detail apartemen v3.6.5 (balkon kecil berel, unit
+AC outdoor berkisi, dan lampu tangga kolom hangat) dihapus dari
+renderer, jadi fasad apartemen Seoul kembali persis seperti
+v3.6.4 (jendela menyala bertahap senja, atap salju tipis +
+cerobong asap pemanas musim dingin tetap). Sisanya persis v3.6.5:
+bayangan lereng Bukhansan pagi/sore, batu tepi jalan S, rumput
+kering gugur/dingin, batu pantai danau, ekor magpie bergoyang,
+Fuji rim kawah/alur lereng, torii mata kayu, lentera bintik
+batu/uap angin, blekok formasi bernapas, karang + buih
+mercusuar, planet steady, ISS melintas live, bintang jatuh,
+transisi senja kontinu, panel simulasi rapi, tanpa burung gereja
+salju, asap pemanas persis, tanpa awan lonjong/kabut lembah,
+Fuji berkawah, kalender per scene, fallback berlapis, izin
+vivo/Samsung, tanpa kartu info wallpaper, tanpa parallax
+sentuh, tanpa exact alarm boros. Visual Korea musim dingin juga
+dibuat benar-benar bersalju kelabu-biru di semua jam
+(pagi/siang/senja/malam): tint lanskap khusus KR musim dingin
+desaturasi jauh lebih kuat (saturasi x0,32) + angkat biru-putih,
+dan lapisan salju hutan Korea diperkuat/diperluas ke sabuk gunung
+dan tidak melemah habis di malam hari, jadi hutan/gunung tidak
+lagi terbaca hijau.
+versionCode 99, versionName 3.6.6.
+
+## v3.6.5 — detail halus + panel simulasi rapi + cadangan GitHub
+
+Korea: bayangan lereng Bukhansan berbalik pagi/sore, balkon
+kecil + unit AC outdoor + lampu tangga apartemen menyala acak
+malam, batu tepi jalan S, rumput kering gugur/dingin tertiup
+angin, batu pantai danau + riak tepi, ekor magpie hinggap
+bergoyang halus. Jepang: rim kawah Fuji terang sisi matahari +
+dinding dalam gelap + alur erosi lereng, mata kayu torii +
+ujung kasagi, lentera bintik batu/lumut kaki + uap tertiup
+angin, formasi blekok bernapas (skala mengembang-menyusut
+pelan, fase tiap burung beda). Mercusuar: karang kaki menara
+berfaset + buih laut kena karang berdenyut + buih garis
+pantai (sorot debu cahaya, wake kapal, camar glide tetap).
+Langit: planet Venus/Mars/Jupiter/Saturnus steady hampir tidak
+berkelip, ISS melintas visual mengikuti alt/az live
+(wheretheiss.at + dead reckoning, hanya malam cukup cerah di
+atas cakrawala), bintang jatuh sesekali malam cerah tetap,
+transisi senja kontinu (pita horizon hangat memuncak saat
+elevasi matahari ~0, zenith/horizon bergradasi halus).
+Panel simulasi di aplikasi dirapikan jadi kartu berkelompok
+dengan ringkasan pilihan aktif (negara/cuaca/bulan/musim/
+pesawat/jam) di atas chip-nya. Cadangan source teks terbaru ke
+GitHub branch `backup-v3.6.5` tanpa keystore/password/API key
+(aset biner di ASSETS-MANIFEST.txt). Sisanya persis v3.6.4
+(tanpa burung gereja salju, asap pemanas persis, tanpa awan
+lonjong/kabut lembah, Fuji berkawah, kalender per scene,
+fallback berlapis, izin vivo/Samsung, tanpa kartu info
+wallpaper, tanpa parallax sentuh, tanpa exact alarm boros).
+versionCode 98, versionName 3.6.5.
+
+## v3.6.4 — burung gereja salju dibuang, gerakan hewan halus natural
+
+Wahyu: "Burung gereja di salju dibuang aja. Aneh soalnya. Terus
+coba lihat pergerakan hewan lainnya." Burung gereja musim dingin
+v3.6.3 dihapus total (scene Korea musim dingin tanpa binatang
+tambahan; penanda dingin tetap magpie ranting, asap pemanas
+apartemen — cerobong asap pemanas v3.6.3 yang kata Wahyu
+"bagus banget" dipertahankan PERSIS, tidak diubah — dan pohon
+bersalju tidak hijau). Detail salju tipis
+ditambah: lapisan tak rata di atap tiap apartemen Seoul, di
+permukaan teras batu Namsan + anak tangga sisi + tepi atap
+gedung dasar, dan di sisi atas cabang-cabang atas ranting
+sakura Korea (segmen pendek + gumpalan percabangan, ikut sway
+ranting). Sengaja TANPA jejak kaki salju di jalan, TANPA danau
+membeku, TANPA jendela berembun, TANPA pantulan lampu salju.
+Pergerakan hewan lain
+dihaluskan natural: layang-layang semi menyambar swoop dengan
+banking mengikuti kemiringan lintasan, kepakan berburst lalu
+meluncur sayap menyapu, sayap dua segmen ujung tertinggal fase,
+fade tepi; capung panas hover-dart Lissajous pelan + sambaran
+pendek mulus, badan miring arah gerak, sayap blur stabil tanpa
+kedip alias, perut melengkung tertinggal; angsa migran gugur
+formasi V bernapas, kepakan berfase meluncur bergeser dari
+pemimpin, badan naik-turun seirama kepakan, leher menjulur
+halus, fade tepi; magpie lepas landas akselerasi dan mendarat
+deselerasi (bukan linear kaku); camar mercusuar glide envelope
+mulus tanpa cusp. Sisanya persis v3.6.3 (tanpa awan lonjong/
+kabut lembah, Fuji berkawah, kalender per scene, fallback
+berlapis, izin vivo/Samsung, tanpa kartu info wallpaper, tanpa
+parallax sentuh, tanpa exact alarm boros).
+versionCode 97, versionName 3.6.4.
+
+## v3.6.3 — pohon musim dingin bersalju + asap pemanas apartemen
+
+Wahyu melihat preview Korea musim dingin salju v3.6.2: pohon
+landscape masih hijau dan meminta efek asap pemanas keluar
+cerobong apartemen sebagai penanda musim dingin. Tint lanskap
+musim dingin diperkuat (saturasi scene 0,90 -> 0,58, filter musim
+0,62 -> 0,36) sehingga hutan tidak lagi hijau pekat, ditambah
+lapisan salju pohon di semua scene (Korea/Jepang/Mercusuar):
+selubung biru-putih di sabuk hutan + tudung salju chevron di
+ujung tajuk pinus makin rapat ke depan. Apartemen Seoul mendapat
+cerobong kecil berbibir salju di atap tiap gedung dengan kepulan
+asap/uap pemanas naik pelan membesar memudar, tertiup angin asli
++ hembusan (helai patah-patah, bukan oval lonjong), hanya musim
+dingin. Binatang scene Korea juga berganti tiap musim menggambarkan
+musimnya (selain magpie ranting sepanjang tahun): semi burung
+layang-layang menyambar berputar, panas capung melayang di atas
+danau/jalan, gugur angsa migran formasi V melintas pelan
+(~45 detik tiap 3 menit), dingin burung gereja melompat-lompat
+dan mematuk di salju tepi jalan berkelok.
+Sisanya persis v3.6.2 (tanpa awan lonjong/kabut lembah,
+Fuji berkawah, detail super, kalender per scene, fallback
+berlapis, izin vivo/Samsung). versionCode 96, versionName 3.6.3.
+
+## v3.6.2 — tanpa awan lonjong & kabut lembah, Fuji berkawah
+
+Wahyu menilai visual v3.6.0 oke; dari perubahan visual v3.6.1 dua
+hal jangan diterapkan: (1) awan lonjong oval terlihat aneh,
+(2) kabut lembah. Keduanya dibuang di v3.6.2, sisanya detail
+v3.6.1 dipertahankan semua. Awan sekarang helai patah-patah tak
+beraturan (segmen pendek mendatar, panjang/celah/geseran beda-beda,
+ujung memudar, diburamkan) di semua lapisan rendah/sedang/tinggi
+mengikuti angin asli — tidak ada kapsul oval utuh; bank awan
+penutup matahari/bulan, bayangan awan, dan pendaran guntur memakai
+helai yang sama. Kabut lembah v3.6.1 dihapus total; kabut pagi
+hanya sangat tipis tepat di atas permukaan air (danau/laut), tidak
+menyusuri bukit/hutan Korea. Puncak Fuji tidak lagi datar seperti
+meja (tudung salju rata y=0,700): aset JP.webp digambar ulang
+berkawah umumnya gunung — lereng naik ke bibir kawah kiri/kanan
+(y~0,694, tidak rata), cekung ke lantai kawah, bayangan dinding
+dalam, salju asimetris berfaset halus, lidah salju tidak rata;
+kasagumo naik mengikuti rim, garis lereng tidak menyentuh torii.
+Detail Korea/Jepang/Mercusuar/langit/cuaca/struktur lain persis
+v3.6.1 (batu granit, pantulan lampu air, bintang dalam, transisi
+natural, riak mikro, bayangan matahari, lentera angin, jalan
+berkelok, pinus, apartemen bertahap, Namsan AQI, torii serat kayu,
+danau, sorot mercusuar, wake kapal, contrail wind shear, panel +
+kalender per scene, fallback berlapis, izin vivo/Samsung).
+versionCode 95, versionName 3.6.2.
+
+## v3.6.1 — super wallpaper: 20 perbaikan detail halus
+
+Tekstur batu gunung Korea, pantulan lampu di air, awan berlapis
+rendah/sedang/tinggi, kabut lembah, bintang lebih dalam, transisi
+cuaca natural, riak air mikro, bayangan kontak mengikuti matahari,
+lentera berbingkai dengan inti api, tekstur batu jalan Korea,
+detail cabang pinus, jendela apartemen hidup, rim/napas lampu
+Namsan, aliran lereng Fuji, serat kayu torii, pantulan danau
+mikro, debu cahaya sorot mercusuar, buih wake kapal, contrail
+pesawat dengan wind shear, dan panel aplikasi lebih rapi
+(judul + baris ringkasan super detail). Semua alpha rendah dan
+mengikuti elevasi matahari/angin/lapisan awan live yang sudah
+dismoothing — halus, tidak ramai, tanpa kartu info wallpaper,
+tanpa parallax sentuh, tanpa exact alarm boros.
+Kalender per scene dipastikan: musim Korea/Jepang mengikuti bulan
+kalender negaranya (semi Mar-Mei, panas Jun-Agu, gugur Sep-Nov,
+dingin Des-Feb) walau HP di tropis/belahan selatan atau lanskap
+dikunci; hari besar mengikuti tanggal Asia/Seoul (KR) / Asia/Tokyo
+(JP), live Nager.Date per negara didahulukan dengan nama visual per
+scene (Children's Day JP=Golden Week, KR=Hari Anak), tabel cadangan
+per scene; Mercusuar mengikuti musim/zona lokasi asli dan tanpa
+hari besar KR/JP. Panel menampilkan kalender scene + hari besar
+hari ini. Uji kalender scene ditambah.
+versionCode 94, versionName 3.6.1.
+
+## v3.6.0 — audit total & perbaikan bug (file 198/203/204/205)
+
+Audit menyeluruh basis kode v3.5.9, perbaikan langsung, visual
+wallpaper tidak diubah, kartu info wallpaper tetap tidak ada,
+tanpa exact alarm boros, tanpa parallax sentuh, versionCode naik
+93 (bukan downgrade seperti tertulis di file 198).
+Bug nyata yang dibetulkan: timestamp masa depan (jam HP mundur)
+terbaca segar selamanya sehingga refresh membeku; single-flight
+LiveEngine bisa macet permanen bila ada pengecualian dan antrean
+waiter tanpa batas; surface wallpaper dibuat ulang mematikan loop
+frame; rantai tick pratinjau MainActivity jalan terus sesudah
+onPause dan berlipat tiap onResume; goAsync receiver dan job
+persisten bisa menggantung melewati batas broadcast/job (watchdog
+9/25 dtk); httpGet menerima http polos, timeout 8+8 dtk, status
+dibaca tiga kali, error stream bocor (sekarang HTTPS saja, 6 dtk,
+cap 2 MB); URL proxy tanpa validasi host/userinfo; offset DST
+terbit/terbenam memakai offset hari ini; fix lokasi korup/NaN dan
+penyeberangan date line; asin tanpa clamp dan NaN di astronomi/
+dead reckoning/bujur; sanitasi field cache belum lengkap; baca
+file cadangan pengaturan bisa parsial; alokasi per frame gradien
+langit/tint/filter sprite/RectF di-cache; PowerManager diambil
+per frame; kredit aset basi (Skytree/bangau) dan judul README.
+Uji otomatis 147 pemeriksaan, 0 gagal (15 uji audit baru).
+versionCode 93, versionName 3.6.0.
+
+## v3.5.8 — ranting/magpie, gunung Korea, salju & kelep difus
+
+Bug dari screenshot Wahyu dibetulkan. Ranting Korea tidak lagi
+goyang aneh: sway sangat halus maks ~0,35 derajat periode 9-14
+detik mengikuti angin+hembusan (branchSwayDeg), dan magpie
+hinggap memakai sway yang sama persis jadi ikut rantingnya,
+ditambah gerak hidup menoleh halus + lompat kecil sesekali di
+ranting yang sama (tiap ~47 detik) — burungnya tidak membeku.
+Mercusuar: gunung digambar ulang gaya pegunungan Korea selain
+Fuji — Hallasan lebar berkawah di tengah, puncak granit
+Bukhansan bergerigi berfaset batu di kiri/kanan, kantong salju
+BERISI di lekukan (garis salju segaris lama dibuang); hutan
+pinus dua baris berjarak, tiap pohon utuh terpisah dan berhenti
+sebelum badan menara (pohon bertumpuk yang dilingkari hijau
+dibersihkan, kaki menara tanah karang rapi). Korea: kantong
+salju berisi di 3 puncak Bukhansan. Salju turun: matahari
+tidak bersinar sama sekali (tanpa cakram/pendaran/pantulan),
+tertutup bank awan salju; bulan sama. Hujan intensitas tinggi
+(63/81 sebagian, 65/67/82/95 penuh): cahaya guntur KELEP
+DIFUS sheet-lightning dari balik awan, bukan sambaran petir
+garis seperti kabel PLN. Uji otomatis 90 pemeriksaan, 0 gagal.
+versionCode 91, versionName 3.5.8.
+
+## v3.5.7 — detail interaktif: riak hujan, bayangan pohon, lentera angin
+
+Tiga detail interaktif pilihan Wahyu. Riak air kena hujan: cincin
+elips mengembang + cincin kedua + percik di permukaan danau
+Jepang/Korea dan laut mercusuar, jumlah/ukuran mengikuti derasnya
+hujan (gerimis sedikit kecil, lebat/badai banyak), bergeser
+tertiup angin, masuk-keluar halus. Bayangan pohon Jepang mengikuti
+matahari: pagi memanjang ke kanan, siang pendek di bawah kanopi,
+sore memanjang ke kiri, memudar saat mendung/hujan, hilang malam,
+lebih tipis saat pohon gundul musim dingin. Api lentera batu
+berkelip ikut angin asli: tenang napas halus, berangin kedip
+makin cepat/dalam mengikuti hembusan, pendaran bergeser tertiup
+angin, uap onsen ikut tertiup makin ke atas.
+Sumber tambahan selain Open-Meteo/MET Norway/OpenSky/Meeus/Yale BSC
+(semua gratis tanpa API key, terverifikasi hidup 2026-12-17):
+pesawat cadangan adsb.fi bila OpenSky kosong/429; hari libur live
+Nager.Date KR/JP (Seollal/Chuseok bergerak akurat, cache 7 hari,
+tabel bawaan cadangan); JMA Shizuoka silang-periksa kasagumo
+(hujan/salju menurut JMA meredam topi awan); METAR
+aviationweather.gov RKSI/RJTT dan indeks Kp NOAA SWPC di panel;
+terbit/terbenam cadangan sunrise-sunset.org. airplanes.live kini
+butuh API key dan adsb.one terblokir, keduanya dilewati.
+Izin/panduan per merek: deteksi vivo/Samsung, panduan OriginOS
+(termasuk China ROM: iManager autostart, baterai latar, kunci
+aplikasi terbaru) dan Samsung One UI (Device Care, aplikasi
+tidur/tidak pernah tidur, baterai tanpa batas) dengan tombol
+pengaturan per merek; izin ACCESS_NETWORK_STATE ditambah.
+Uji otomatis 90 pemeriksaan, 0 gagal. versionCode 90,
+versionName 3.5.7.
+
+## v3.5.6 — keterangan preview gerak dibetulkan
+
+Wahyu melingkari preview gerak v3.5.5: keterangan bagian bawah
+"Angin: awan + riak; lampu senja bertahap" tetapi gambarnya pohon
+Jepang 4 musim. Keterangan dibetulkan menjadi "Pohon Jepang 4
+musim: semi/panas/gugur/dingin" dengan label semi/panas/gugur/
+dingin di bawah tiap pohon, dan keterangan pesawat dilengkapi
+"+ roket & heli 2 jam sekali" karena gambarnya memuat keduanya.
+Gambar roket juga dibagusin jelas roket (Wahyu: "Gambar roket
+aneh"): badan diperbesar, jejak asap tipis keabu-abuan di
+belakang ekor saja (dulu gumpalan putih besar menelan badan),
+sirip merah besar bertepi gelap, badan putih bertepi gelap,
+jendela lebih besar, nosel gelap, api oranye berinti kuning —
+di renderer dan preview gerak. Selain roket dan judul versi di
+aplikasi, visual wallpaper identik v3.5.5. versionCode 89,
+versionName 3.5.6.
+
+## v3.5.5 — panel status data live + cadangan source GitHub
+
+Saran Muse yang dipilih Wahyu (visual cukup dulu): panel status
+data live di aplikasi (bukan di wallpaper; kartu info wallpaper
+tetap tidak ada) — sumber cuaca + umur + kesegaran, angin +
+hembusan + arah, lapisan awan rendah/sedang/tinggi, kelembapan,
+titik embun, visibilitas, UV, AQI, AQI Seoul (lampu Namsan),
+kasagumo Fuji + umur ramalannya, pesawat (callsign, arah,
+ketinggian, umur), terbit/terbenam matahari, cache cadangan dan
+cadangan pengaturan. Label panel murni di LiveLogic
+(ageLabel/freshnessLabel/compassLabel/minuteLabel) teruji:
+77 pemeriksaan, 0 gagal. Koordinat cadangan dibulatkan
+36,97/127,54. Source teks dicadangkan ke GitHub
+kawan-e9/sailfishlivewallpaper branch backup-v3.5.5 tanpa
+keystore/password; aset biner tidak ikut snapshot teks, daftar
++ SHA256-nya di ASSETS-MANIFEST.txt. Visual wallpaper identik
+v3.5.4. versionCode 88, versionName 3.5.5.
+
+## v3.5.4 — struktur solid, visual sama
+
+Wahyu: visual cukup dulu, tambahkan yang lain — struktur aplikasi
+solid, benar-benar mengikuti cuaca semuanya (matahari, bulan,
+bintang, pesawat), uji otomatis, hemat baterai layar mati,
+pengaturan tersimpan. Mesin data live dipusatkan: LiveEngine satu
+pintu refresh (single-flight, backoff gagal 15->120 menit, sanitasi
+rentang nilai, cache cadangan snapshot terakhir-bagus LiveState
+dipulihkan bila prefs kosong dan fetch gagal), LiveLogic logika
+murni teruji (musim, simbol MET, kasagumo, backoff, kesegaran,
+sanitasi), tests/LiveLogicTest.java 62 pemeriksaan dijalankan
+otomatis oleh build-apk.sh (gagal = build berhenti). Hemat baterai:
+jaringan dilewati saat layar mati bila data masih segar, alarm tick
+RTC tidak lagi membangunkan CPU. Pengaturan pengguna (mode
+ambience, peneduh, kunci lanskap) dicadangkan ke file internal dan
+dipulihkan bila prefs kosong. Panel aplikasi menampilkan baris
+status mesin live (sumber + umur data), judul versi dibetulkan.
+Visual wallpaper identik v3.5.3: SceneRenderer dan aset tidak
+berubah (diff app/ hanya LiveEngine/LiveLogic/LiveState baru +
+Weather/LiveScheduler/MainActivity). versionCode 87,
+versionName 3.5.4.
+
+## v3.5.3 — awan & riak ikut angin asli, lampu kota bertahap
+
+Tiga saran halus yang dipilih Wahyu. Awan bergerak ikut angin
+ASLI: posisi tiap lapisan awan (tinggi/sedang/rendah) diintegrasikan
+tiap frame dari vektor angin live Open-Meteo (km/jam + arah +
+hembusan, lapisan tinggi lebih cepat), bukan fase fungsi waktu —
+refresh data atau angin berbelok tidak membuat awan melompat, dan
+bayangan awan bergerak seirama lapisan tengah. Riak danau Jepang,
+danau Korea, dan laut mercusuar ikut angin: segmen riak teradvaksi
+searah angin, tenang = sedikit/panjang/samar, berangin =
+banyak/pendek/terang/cepat, baris dekat kamera lebih cepat;
+goyang pantulan Fuji/torii dan matahari/bulan juga dari km/jam
+asli. Lampu kota menyala BERTAHAP saat senja mengikuti elevasi
+matahari: lampu jalan tikungan Korea dan lentera Jepang paling
+awal, jendela apartemen satu-satu (ambang tiap jendela beda),
+lapisan lampu penuh menyusul, jendela dek Namsan berurutan, sorot
+mercusuar paling akhir; fajar padam urutan terbalik. Lainnya persis
+v3.5.2. versionCode 86, versionName 3.5.3.
+
+## v3.5.2 — musim sakura tanpa salju
+
+Wahyu melihat titik putih jatuh di panel musim semi dan bertanya
+apakah musim sakura masih ada salju. Betul, itu salah: preview
+menggambar salju di panel semi, dan renderer bisa menampilkan
+butir salju/nuansa dingin di musim semi bila kode cuaca salju
+atau suhu <=0. Sekarang musim semi (sakura) tidak ada salju
+jatuh sama sekali apa pun kode cuaca/suhunya; yang jatuh hanya
+kelopak sakura merah muda sesekali pelan. Salju hanya musim
+dingin. Tudung salju puncak Fuji tetap (itu gunungnya).
+Lainnya persis v3.5.1. versionCode 85, versionName 3.5.2.
+
+## v3.5.1 — jalan setapak Korea lebih berkelok, pohon samping utuh
+
+Wahyu: jalan setapak dibuat lebih berkelok, pohon sampingnya diaudit
+takut kepotong. Jalan v3.5.0 yang nyaris lurus diagonal diganti
+switchback berkelok dari tangga teras Namsan: turun ke kiri,
+menikung balik ke kanan, menikung lagi ke kiri ke dermaga danau,
+lebar merata, tidak menyentuh gedung/tower. Koridor jalan lama dan
+baru dibersihkan dan ditanami ulang; setiap pinus/semak samping
+jalan ditempatkan dengan jarak aman penuh (tepi kanopi + setengah
+lebar jalan + margin) sehingga tidak ada kanopi teriris tepi jalan,
+batang melayang, atau pohon menembus jalan. Lampu taman 6 titik di
+tikungan bergantian sisi; KR-lamps + koordinat renderer
+diselaraskan. Lainnya persis v3.5.0. versionCode 84, versionName
+3.5.1.
+
+## v3.5.0 — jalan setapak Korea tidak kena Namsan Tower
+
+Wahyu melingkari jalan setapak v3.4.9: ramp diagonal tipis ujung
+runcing menusuk sudut gedung dasar Namsan. Jalan lama + halo +
+lampu lama dihapus total, koridor ditanami pinus lagi, sudut gedung
+dipulihkan. Teras batu mendatar di depan (bawah) gedung dasar
+dengan pelataran, pagar rendah, pot semak, dinding penahan, dan
+tangga turun di sisi kiri. Jalan baru landai berbentuk S, lebar
+merata, ujung atas rata menyambung tangga teras (tidak menyentuh
+gedung/tower), ujung bawah ke dermaga danau. Lampu taman 5 titik
+rata di tepi jalan baru; KR-lamps + koordinat renderer diselaraskan.
+Lainnya persis v3.4.9. versionCode 83, versionName 3.5.0.
+
+## v3.4.8 — empat fitur halus (dari v3.4.6, bukan v3.4.7)
+
+Wahyu menolak 20 fitur v3.4.7 (terlalu ramai), kembali ke v3.4.6,
+lalu memilih saran halus: bayangan awan tipis melintas di lanskap
+siang mengikuti angin + tutupan awan; genangan sesudah hujan reda
+(0-4 jam, mengering bertahap, pantulan langit + riak cincin tipis
+di jalan setapak Korea/tepi danau Jepang/karang mercusuar); embun
+pagi berkilau di vegetasi saat lembap (fajar-08.30); halo bulan
+tipis 22 derajat malam lembap/berawan tipis bila bulan cukup
+terang. Chip simulasi cuaca baru "Sesudah hujan". Lainnya persis
+v3.4.6. versionCode 81, versionName 3.4.8.
+
+## v3.4.6 — pantulan riak, kabut pagi, kunang-kunang, AQI Seoul
+
+Saran Muse yang dipilih Wahyu: pantulan Gunung Fuji + gerbang
+torii di danau Jepang tersegmentasi garis riak mendatar bergeser
+sinus mengikuti angin (makin bawah makin goyang & pudar, terklip
+permukaan danau); kabut pagi berlapis di atas danau Jepang dan
+menyusuri bukit Korea 04.30-08.30 melayang mengikuti angin;
+kunang-kunang 14 ekor malam musim panas saja (19.00-23.30,
+kedip terang sebentar gelap lama, hilang saat hujan); warna
+lampu dek Namsan mengikuti AQI Seoul live Open-Meteo Air Quality
+(37,57/126,98, throttle 30 mnt): biru baik, hijau sedang, kuning
+buruk, merah sangat buruk (titik merah ujung antena tetap kelip
+sendiri). Jalan setapak Korea dipercantik diperhalus lagi:
+permukaan bergradasi lembut + sorotan tengah, batu loncatan
+bergradasi tanpa outline keras, kerikil tepi rapi, pendaran
+hangat lampu taman. versionCode 79, versionName 3.4.6.
+
+## v3.4.5 — garis lereng Fuji di belakang torii
+
+Garis alur lereng Gunung Fuji tidak lagi menembus gerbang torii:
+torii dikembalikan sebagai lapisan depan persis di mask-nya, jadi
+garis berhenti di tepi kasagi/shimaki/nuki/tiang dan hanya terlihat
+lewat bukaan gerbang. Sisanya dipertahankan persis v3.4.4
+(kasagumo ramalan Fuji, salju asimetris alami, tanpa pagoda, jalan
+setapak Korea bagus, danau Korea bersih). versionCode 78,
+versionName 3.4.5.
+
+## v3.4.4 — kasagumo, salju Fuji asimetris, pagoda, jalan Korea utuh
+
+Master Prompt 193 diterapkan sejauh tidak bertabrakan keputusan
+sebelumnya: kasagumo awan topi lentikular di puncak Fuji berbasis
+riwayat hujan per jam Open-Meteo (0-120 mnt sesudah hujan reda penuh,
+121-180 memudar, pemicu sekunder kelembapan >=75% + awan 50-92%,
+hilang saat badai/hujan deras), napas sin(t*0,45), geser angin live,
+sentuh puncak Fuji berpendar sesaat, chip simulasi "Kasagumo Fuji".
+Tudung salju Fuji asimetris 5 lidah diagonal beda panjang +
+bayangan biru es sisi kanan terklip lereng (anti sikat-gigi).
+Pagoda Chureito 5 tingkat kecil di kaki bukit kanan torii, pantulan
+redup merah kaki torii di danau, kelopak semi oval merah muda.
+Jalan setapak Korea digambar utuh di atas pinus menyambung gedung
+dasar Namsan sampai jembatan bawah + lampu taman. Kartu info
+wallpaper tetap tidak ada, exact alarm boros tidak dikembalikan,
+3 lanskap, tanpa menara Jepang, satu lentera, surup bergantian.
+versionCode 76 (naik, bukan turun ke 36 di file), versionName 3.4.4.
+
+## v3.4.2 — pohon musim panas Jepang daun per helai
+
+Pohon musim panas Jepang digambar ulang: daun per helai yang jelas
+(bentuk daun sakura oval runcing bergerigi, lipatan dua sisi beda
+terang, tulang daun + tangkai) berkelompok di ujung ranting kerangka
+pohon yang sama dengan musim semi/gugur/dingin, kanopi tidak
+beraturan mengikuti siluet musim semi dengan celah antar kelompok
+daun. Tidak lagi gumpalan oval dari lingkaran bertumpuk. Sisanya
+dipertahankan persis v3.4.1.
+
+## v3.3 — Fuji & bukit Namsan lebih tinggi, ambience dipangkas
+
+Ranting Korea digeser ke kiri (magpie tetap di tengah ranting),
+bukit Namsan + tower dinaikkan lagi, Gunung Fuji ditinggikan dan
+dilebarkan dengan punggungan jauh berlapis, pohon pinggir Fuji dan
+lentera tradisional digambar ulang alami, pulau pinus + batu
+loncatan di danau Jepang agar tidak sepi, wake/riak kapal
+mercusuar diperhalus. Variasi ambience Indigo Rain, Snow Light,
+Lagoon, Nordic Pine, Ocean Glass, Violet Mist, Amber Dusk, Ember
+Night, Copper Night, Mint Frost, Baltic Ice, Graphite dibuang
+dari UI dan APK (pilihan lama jatuh ke Hidup Otomatis).
+
+## v2.9.8 — aset SVG lisensi terbuka
+
+Ranting sakura, Skytree, torii, magpie, bangau, camar, mercusuar,
+kapal layar, dan kuntum sakura memakai vektor CC0 dari
+FreeSVG/OpenClipart; Tokyo Tower dan Gunung Fuji memakai Fluent Emoji
+(MIT, Microsoft). Warna disamakan ke palet Sailfish, animasi dan efek
+live tetap dari renderer sendiri. Namsan Tower tetap gambar sendiri.
+Detail sumber dan lisensi: `app/src/main/assets/sprites/LICENSES.txt`
+dan katalog `~/workspace/sailfish/svg-candidates/KATALOG-SVG.md`.
+
+## v3.0.0 — Tokyo Tower, lampu Namsan, cuaca
+
+Tokyo Tower digambar ulang proporsional (kaki melengkung, dek utama,
+dek atas, antena merah-putih); 15 jendela kotak gedung dasar Namsan
+menyala semua saat senja/malam. Pohon sakura di belakang torii
+ditipiskan, lentera batu CC0 j4p4n ditambah di tepi danau (menyala
+malam). Mendung: matahari/bulan tertutup bank awan, bukan cuma
+redup. Hujan lebat/badai: kilat guntur difus di langit, tanpa
+sambaran garis.
+
+## v3.0.3 — Fuji utuh, toro flat, Bukhansan, efek Sailfish
+
+Lereng kanan Fuji di belakang Tokyo Tower diisi utuh (tidak coak).
+Lentera onsen kanan bawah dan lentera kecil tepi danau digambar ulang
+flat gaya Sailfish (berdasarkan toro CC0 j4p4n), jendela api berkelip
++ uap onsen. Bukit belakang Korea jadi siluet Bukhansan tiga puncak
+granit (digambar ulang dari referensi foto CC0 Jo Hanshin, Wikimedia
+Commons); gunung mercusuar jadi punggungan granit berlapis, bukan
+kerucut salju runcing. Efek Sailfish diperkuat: ambience wash,
+vignette radial halus, grain film deterministik.
+
+## v3.0.4 — Fuji satu warna, sakura Jepang musiman, Korea bersih
+
+Lereng Fuji satu warna gradasi mulus tanpa faset; area bawah
+torii/lentera dibersihkan menyatu danau (strip hijau lurus dan
+lentera ganda hilang). Sakura Jepang musiman lewat sprite
+tree-spring/summer/autumn/winter: dingin ranting gundul bersalju
+tanpa bunga, semi mekar, panas daun hijau, gugur momiji; bunga
+merah muda statis lama dihapus dari JP.webp. Korea: garis
+melengkung belakang Bukhansan/dek Namsan dibuang, bawah gedung
+dasar Namsan dirapikan menyatu hutan pinus.
+
+Build: `./build-apk.sh` (versionCode 61, versionName 3.0.4).
+
+## v3.0.6 — Tokyo Skytree utuh
+
+Skytree sebelumnya terpotong rata di tengah dan melayang di atas
+danau. Sekarang memakai aset jadi "Tokyo Skytree Tower Silhouette"
+oleh Tokyoship (CC0/Public Domain, FreeSVG) yang dirender utuh dari
+ujung antena sampai kaki di tepi danau, proporsional di belakang
+lentera onsen. Lampu kelip ujung antena disesuaikan ke posisi baru.
+
+
+## v3.0.7 — Jepang tanpa menara, blekok, magpie ranting
+- Gunung Fuji utuh tidak kepotong; Tokyo Tower & Skytree dihapus,
+  sisa Fuji, torii, pohon sakura musiman, danau, lentera.
+  Lentera onsen kanan digambar di depan pohon interaktif.
+- Bangau Jepang dibuang, diganti kawanan blekok/kuntul 9 ekor
+  frame kepakan, kecepatan konstan.
+- Magpie Korea hinggap di ranting kiri atas saja, terbang ke atas
+  menghilang, turun lagi ke ranting; sayap mengepak frame animasi.
+- Dahan Korea satu pohon sakura yang sama semua musim, diperbagus.
+- Bukhansan tiga puncak granit + Namsan Tower diperbagus.
+- Gunung mercusuar siluet Hallasan ala Jeju + hutan pinus.
+- Kapal mercusuar wake/riak air kena lambung & busa haluan.
+- Pesawat ikon banyak variasi (jet, widebody, turboprop, pesawat
+  kecil, kargo) mengikuti callsign/ketinggian pesawat yang lewat.
+- Frame timing vsync Choreographer + waktu monoton, gerak
+  kecepatan konstan tidak patah-patah.
+Build: `./build-apk.sh` (versionCode 64, versionName 3.0.7).
+
+## v3.1 — koreksi detail (file koreksi Wahyu)
+- Jepang tanpa menara: Fuji utuh, torii, sakura musiman, danau,
+  satu lentera batu kanan bawah di depan pohon (z-order dikunci:
+  pohon -> lentera foreground -> burung), glow lentera diperkecil.
+- Bangau diganti kawanan blekok 7 ekor formasi V kepakan halus.
+- Korea satu pohon sakura yang sama 4 musim; magpie hinggap di
+  ranting kiri atas (sesekali menoleh), mengepak terbang ke atas
+  menghilang, tidak diagonal. Namsan/Bukhansan referensi Wahyu.
+- Mercusuar Hallasan Jeju + wake garis-V & riak haluan kapal.
+- Pesawat ikon asli CC0 dipertahankan, jenis dari prefix callsign
+  (kargo/widebody/turboprop/kecil/jet), ukuran diperkecil
+  proporsional (jet 10,5%, jumbo 12,5%, kecil 7% lebar layar).
+- Kartu info double-tap tidak dikembalikan (sudah dihapus Wahyu).
+Build: `./build-apk.sh` (versionCode 66, versionName 3.1).
+- Fuji digeser ke tengah, torii sejajar sumbu tengah Fuji.
+- Belakang Namsan: tepi hutan pinus bervariasi + gundukan hutan
+  di alas gedung, tidak kotak melayang.
+- Sayap magpie halus 12 frame kepakan.
+
+## v3.1.1 — kaki torii, pohon Namsan, sorot mercusuar
+- Kaki kiri torii diperpanjang masuk air sama panjang kaki kanan
+  (sebelumnya kepotong berhenti di strip pantai).
+- Pohon kerender aneh di Namsan dibersihkan: barisan pinus tepi
+  hutan tidak lagi menimpa batang tower, gundukan oval di alas
+  gedung diganti siluet bukit berombak rendah + pinus sudut saja.
+- Sorot mercusuar dihaluskan: 26 lapisan tipis bergradasi memudar
+  ke ujung + blur tepi + ujung membulat ke laut, tidak lagi
+  segitiga kuning padat bertepi keras.
+Build: `./build-apk.sh` (versionCode 67, versionName 3.1.1).
+
+## v3.2
+- Melanjutkan v3.1.1: kaki torii utuh, pohon Namsan bersih,
+  sorot mercusuar halus. Keputusan Wahyu terbaru dipertahankan:
+  Jepang tanpa menara (Fuji tengah, torii sejajar, satu lentera
+  kanan bawah), Korea satu pohon sakura semua musim + magpie
+  hinggap ranting terbang ke atas, kawanan blekok, pesawat ikon
+  asli diperkecil, mercusuar Hallasan + wake kapal, kartu info
+  tidak ada di wallpaper.
+Build: `./build-apk.sh` (versionCode 67, versionName 3.2).
+
+## v3.2.1
+- Namsan Tower dinaikkan 430px ke atas bukit: gedung dasar duduk di
+  puncak bukit dua nada + teras batu, jalan berlampu disambung naik
+  ke gedung dasar, lampu dek/jendela gedung dasar ikut naik.
+- Matahari natural Sailfish: cakram bersih + pendaran difus
+  bergradasi, sinar garis (anak TK) dihapus dari drawDisc.
+Build: `./build-apk.sh` (versionCode 68, versionName 3.2.1).
+
+## v3.2.2 — dahan utuh, matahari natural, pesawat kecil, surup bergantian
+- Sprite dahan Korea 4 musim di-feather tepi bawah/kanan + padding
+  transparan: daun tidak kepotong garis kotak lagi, satu pohon sama.
+- Matahari cakram bersih pendaran RadialGradient mulus, tanpa sinar
+  garis (berlaku semua lanskap).
+- Ikon pesawat dikecilkan lagi (jet 8%, jumbo 9,5%, kecil 5,5%
+  lebar layar), jejak contrail dua garis memudar, callsign diperkecil.
+- Matahari/bulan bergantian surup: matahari tenggelam dulu, jeda
+  senja 0,6 jam (simulasi ~1,5 detik), baru bulan terbit; fajar
+  kebalikannya. Tidak nongol dua-duanya.
+- Gerakan diperhalus: goyang dahan/pohon lambat, kepakan magpie
+  70ms/frame, pitch pesawat landai, blekok wobble lambat.
+Build: `./build-apk.sh` (versionCode 69, versionName 3.2.2).
+
+## v3.2.3 — lengkung torii tegas, mercusuar utuh, gunung berlapis
+- Kasagi torii diperpanjang (722..1438) dan ujungnya terangkat tegas
+  melengkung, shimaki merah mengikuti lengkungnya, sejajar sumbu Fuji.
+- Badan mercusuar digambar ulang utuh: pita merah-putih taper tanpa
+  coak di sisi kanan, jendela kuning dan pintu coklat tetap.
+- Gunung mercusuar berlapis tiga punggungan: jauh terang, Hallasan
+  tengah berlekuk kawah + debu salju, depan gelap; hutan pinus di kaki.
+Build: `./build-apk.sh` (versionCode 70, versionName 3.2.3).
+
+## v3.2.4 — magpie tengah ranting, dahan alami, torii asli
+
+Magpie bertengger di tengah ranting (bukan ujung). Dahan sakura Korea
+digambar ulang alami: satu kerangka pohon yang sama 4 musim, bunga
+per kuntum 5 petal dan daun runcing per helai (tidak menggumpal kotak).
+Torii Jepang seperti asli: kasagi hitam melengkung ujung terangkat,
+shimaki merah, gakuzuka tengah, nuki balok bawah menembus tiang.
+
+## v3.4.1 — Fuji lebih lebar landai, lentera rapi, pohon rimbun
+- Gunung Fuji jauh lebih lebar & landai seperti referensi Wahyu:
+  kaki melebar melewati tepi layar, lereng cekung landai, puncak
+  rata lebar, tudung salju lebar dangkal bergerigi menjuntai tidak
+  beraturan, bukit kaki berlapis. Torii tetap sejajar sumbu tengah.
+- Stone lantern digambar ulang rapi proporsional gaya flat Sailfish:
+  atap melengkung secukupnya tidak kepotong tepi layar, kotak api
+  besar jendela melengkung hangat berkisi (pusat kelip tetap pas),
+  tiang tebal bercincin, platform & alas batu bertingkat, tanpa
+  bintik kotor. Satu lentera kanan bawah.
+- Pohon Jepang musim panas rimbun hijau berlapis (kanopi penuh
+  gelap-terang + helai daun), digeser masuk agar tidak kepotong tepi.
+- Jalan setapak Korea warnanya diratakan satu warna pasir merata
+  (garis-garis melintang dibuang), pohon pinus & lampu jalan tetap.
+- Dahan Korea: bunga musim semi ditambah 300 kuntum dan daun musim
+  panas ditambah 430 helai, satu pohon sakura yang sama, titik
+  hinggap magpie tetap terbuka.
+Build: `./build-apk.sh` (versionCode 74, versionName 3.4.1).
+
+## v3.4.9 (versionCode 82)
+- Genangan dibuang (embun pagi dipertahankan, kini mengikuti titik embun).
+- Variasi ambience tambahan dibuang: Aurora, Baltic Sunset, Sailfish Deep,
+  Midnight Fjord (sisa elemen Water/Earth/Air/Fire + varian senja/pagi/malam).
+- Pesawat digambar sendiri gaya flat Sailfish: bagus, tidak realistis,
+  nyambung; jejak + callsign kecil tetap.
+- Roket dan helikopter sesekali, masing-masing sekali per 2 jam
+  (simulasi "Roket & heli" di aplikasi).
+- Daun/kelopak jatuh sangat pelan, hanya jendela 3 menit tiap 4 jam.
+- Magpie interval lama: siklus terbang 24 menit, mayoritas hinggap.
+- Bintang jatuh sesekali malam cerah (~7 menit sekali, 1,2 dtk).
+- Kunang-kunang samar sesekali mengikuti cuaca (hangat, lembap, tenang).
+- Jalan setapak + pohon sekitarnya Korea diaudit: jalan menyambung ke
+  dermaga danau, lampu persis tepi jalan, hutan tidak kotak/menembus jalan.
+- Mesin render diperkokoh: frame pacing vsync 60fps rata di 60/90/120Hz,
+  sinkron ulang jam animasi, smoothing semua parameter cuaca live,
+  lapisan awan rendah/sedang/tinggi + visibilitas + titik embun +
+  peluang hujan (Open-Meteo), ekstingsi atmosfer + scintillation bintang,
+  ukuran sudut matahari/bulan musiman-anomalistik, hembusan angin natural.
+
+## v3.5.9 (versionCode 92)
+- Prompt Implementasi 203: fallback berlapis multi-provider +
+  circuit breaker per provider (3 gagal = cooldown 30 mnt berlipat),
+  cache TTL (cuaca 10 mnt, pesawat/ISS 5 mnt), skema ternormalisasi
+  Weather/Astronomy/Flight (LiveSchema).
+- Adapter opsional ber-key pengguna/proxy: Visual Crossing,
+  Tomorrow.io, WeatherAPI.com, AccuWeather, AirLabs, AviationStack.
+  Tanpa key rahasia di source/APK; NOAA/NWS (AS) + ISS
+  wheretheiss.at tanpa key. Dokumentasi DATA_SOURCES.md +
+  .env.example (proxy backend).
+- Benchmark panel aplikasi: lapisan atmosfer ala Windy (tekanan,
+  angin 80/120 m), ISS ala Heavens-Above, twilight tiga tingkat ala
+  Timeanddate, kubah langit/LST ala Stellarium, detail pesawat
+  ala ADS-B Exchange/Flightradar24. Astronomi offline AstroOffline
+  gaya SunCalc/Astronomy Engine.
+- Performa: delta-time clamp 250 ms (zero-jank), frame berhenti
+  total saat offscreen, zero-alloc hot path (RectF/array statis,
+  tanpa lambda per frame), elevasi matahari NOAA dicampur busur,
+  dead reckoning ISS, low-power 30 fps saat hemat baterai.
+  Tanpa parallax sentuh, tanpa kartu info wallpaper, tanpa exact
+  alarm boros. Uji otomatis 132 pemeriksaan.
+Build: `./build-apk.sh` (versionCode 92, versionName 3.5.9).
+
+## v3.6.9 (versionCode 102)
+- Bayangan gunung DIBUANG: sisi bayangan semi-transparan Fuji, garis
+  alur lereng Fuji, faset/garis miring Bukhansan di belakang/dekat
+  apartemen Korea, faset Hallasan mercusuar — gunung bersih satu
+  warna bergradasi vertikal halus gaya Sailfish.
+- Puncak Fuji TIDAK datar lagi: bibir kawah kiri lebih tinggi, bibir
+  kanan sedikit lebih rendah, cekungan kawah dangkal di tengah,
+  tudung salju mengikuti siluet dengan lidah pendek asimetris.
+- Pohon Jepang semi/panas/gugur/dingin: tajuk atas yang datar/
+  kepotong dibulatkan kubah natural bertepi daun tak beraturan.
+- Stone lantern kasuga-doro seperti referensi: atap melengkung ujung
+  terangkat, mustika, kotak api jendela hangat berkisi, platform,
+  tiang bercincin, alas bertingkat, tekstur batu + lumut tipis;
+  efek lampu berkelip mengikuti angin tetap persis di jendelanya.
+- Lampu apartemen Korea interaktif: 24 jendela asli menyala satu-satu
+  saat senja, mulai jam 12 malam Seoul mati satu-satu tersebar
+  00.00-01.20 (segelintir tetap redup), fajar padam alami.
+Build: `./build-apk.sh` (versionCode 102, versionName 3.6.9).
+
+## v3.8.5 (versionCode 118)
+- Tupai Chuseok: jantan+betina keduanya membawa kenari, keluar
+  interval 3 jam (tampil 10 menit, fade halus; simulasi panel
+  selalu tampil), magpie disembunyikan selama tupai tampil
+  supaya tidak bertabrakan di ranting yang sama.
+- Tupai berjalan bolak-balik pelan di sepanjang ranting (kaki
+  melangkah, badan mengikuti kemiringan+goyangan ranting, arah
+  hadap mengikuti arah jalan). Buah ek sesekali lepas dan
+  jatuh lurus ke bawah dipercepat gravitasi, bukan terbang.
+- Kereta Sinterklas + rusa diperkecil (skala 0.55 -> 0.40,
+  bentang total ~22% lebar layar).
+- Ucapan hari libur nasional + tradisional Korea huruf Korea
+  semua di bawah asap/contrail pesawat, tepat di bawah kode
+  penerbangan, mengikuti pesawat; tetap tampil walau callsign
+  live kosong. Semua 22 hari dikenal punya ucapan Hangul.
+- Chuseok tepat 3 lampion cheongsachorong khas Korea
+  (merah-biru berusuk sutera, tutup kayu, rumbai emas).
+- Hanabi besar jam 00.00 digambar ulang seperti referensi
+  Wahyu (orisinal gaya flat): peony merah raksasa berjejak
+  garis panjang menjuntai gravitasi, senrin hijau/biru di
+  dalamnya, willow emas besar di bawah, ledakan warna-warni
+  kanan + kolom peluncuran; interval 23.00-01.00 tetap.
+- 312 pemeriksaan otomatis, 0 gagal.
+
+## v4.0.4 (versionCode 135)
+- Paket kecil dari v4.0.3 (Wahyu "Coba. Sama gerhana yaaa"
+  2026-12-18 00:55 KST), tanpa aurora/pasang surut v4.0.2
+  yang ditolak: langit mengantisipasi hujan (tren tekanan
+  3 jam + peluang hujan 2 jam + nowcast Open-Meteo jadi
+  awan menebal/lampu senja awal, tekanan naik = membersih),
+  kebasahan mengering ~2,5 jam sesudah hujan (bukan
+  genangan), tumpukan salju persisten di disk antar-restart,
+  sensor cahaya ruangan gelap redup + baterai lemah/hemat
+  frame diperlambat dan partikel dikurangi.
+- Gerhana bulan total asli 3 Mar 2026 dan 31 Des 2028
+  (bayangan terklip cakram, rona merah bata) + chip
+  simulasi gerhana di panel.
+- Simulasi bulan istimewa: Blood Moon, Strawberry Moon,
+  Blue Moon, Red Moon (chip panel, purnama malam Korea).
+- Panel GeoAstro gaya Sunlitt/Solar Watch/Sun Seeker:
+  golden hour (-4..+6) dan blue hour (-6..-4) pagi/petang,
+  elevasi + azimuth sekarang, azimuth terbit/tenggelam
+  bergeser musim, keselarasan landmark mata angin.
+- 493 pemeriksaan otomatis, 0 gagal.
+
+## v4.0.5 (versionCode 136)
+- Tekstur bulan diperhalus (Wahyu 2026-12-18 01:02 KST:
+  "vector bulannya kaya kuki cookies wkwkwk perhalus
+  perbagus dong"): maria oval keras diganti sprite luminansi
+  sekali-render 512px — maria asli bergerombol bercak kecil
+  berblur alpha rendah, speckle dataran tinggi, kawah
+  Tycho/Copernicus/Kepler/Aristarchus samar, limb darkening;
+  tint multiply menjaga warna biasa/harvest/blood/strawberry/
+  blue/red. Terminator bergradasi lembut (bayangan sisi gelap
+  DST_OUT berblur + rona hangat tipis), tanpa lingkaran sisi
+  gelap. Gerhana/blood moon gradasi radial tanpa garis rim.
+- 494 pemeriksaan otomatis, 0 gagal.
