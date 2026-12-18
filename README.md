@@ -17,9 +17,10 @@ di aplikasi bisa memutar satu hari, satu tahun musim, sampai ramalan cuaca
 
 | Hal | Nilai |
 |---|---|
-| Versi | **v4.0.26** |
-| versionCode | **157** |
-| versionName | **4.0.26** |
+| Versi | **v4.0.27** |
+| versionCode | **158** |
+| versionName | **4.0.27** |
+| APK v4.0.27 | `Sailfish-Live-Wallpaper-v4.0.27.apk` 81.936.790 byte, SHA256 `7394fd043857518bf907489de5444b61d727e8387b8d6f6a675e6c12c224966e`, package berdampingan `id.wahyu.sailfishwallpaper.test` 158/4.0.27, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK v4.0.26 | `Sailfish-Live-Wallpaper-v4.0.26.apk` 81.928.598 byte, SHA256 `bab8471ce7c1d954d8daaf7f3995e7fbaa4c3dd5feb4649139f1508b632e7682`, package berdampingan `id.wahyu.sailfishwallpaper.test` 157/4.0.26, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK v4.0.25 | `Sailfish-Live-Wallpaper-v4.0.25.apk` 81.936.790 byte, SHA256 `cb6593f4de438d6df210bfde51b67d0b3660834b819859cf2508f6b08576dbfc`, package berdampingan `id.wahyu.sailfishwallpaper.test` 156/4.0.25, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK v4.0.24 | `Sailfish-Live-Wallpaper-v4.0.24.apk` 81.916.310 byte, SHA256 `bb0e58f440b39af38a27294c7b47ae737f3ea4ce0112b72e45cdf3ef47c81698`, package berdampingan `id.wahyu.sailfishwallpaper.test` 155/4.0.24, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
@@ -39,6 +40,42 @@ dibuka di HP Wahyu (lihat v4.0.22). Final package asli tetap
 ditahan sampai Wahyu eksplisit meminta final.
 
 ## Perubahan per versi (ditambah / diperbaiki / dibuang)
+
+### v4.0.27 (158)
+
+- DESAIN ULANG dermaga dari nol menyatu (saran Muse,
+  Wahyu: coba buatin): pita cokelat rata lama dibuang.
+  Dek papan individual bernada beda + celah + jalur
+  tengah aus + stringer + balok tepi; fascia muka dek
+  sambungan vertikal + baut; platform pandang melebar
+  halus di tiang utama dengan 2 bangku menghadap danau,
+  bollard tambat, gulungan tali, pelampung cincin
+  oranye-putih di pagar; tiang pancang berpasangan
+  bracing X + balok wale + pita basah garis air +
+  streak pantulan + pantulan dermaga di air + pantulan
+  lampu malam; abutment batu di sambungan pantai;
+  pagar dua sisi di porsi dermaga, satu sisi jalur S;
+  batu tepi + fringe rumput jalur menyatu vegetasi +
+  bayang kontak lereng. Kurva induk, 13 tiang barisan
+  anchor pagar, mode bendera/lampion/lampu kalender
+  tidak berubah; bagian statis tetap cache bitmap.
+
+- Diperbaiki (Wahyu: desain ulang v4.0.26 bagus, tinggal
+  dibereskan/dirapihkan dekat danau): baris pohon depan
+  diperkecil dan pangkalnya naik di atas garis danau
+  supaya tidak menjorok berantakan ke air; semak tepi
+  danau lebih lebar tapi lebih jarang (11+13), tekstur
+  daun ditipiskan, tanggul lobus lebih halus, riak dan
+  alang-alang dikurangi + dipendekkan, rumput foreground
+  dikurangi, semua menjauhi jalur/dermaga lebih jauh.
+- Ditambah: bawah apartemen dirimbunkan lagi — baris
+  pohon atas jauh lebih rapat dan sedikit lebih besar,
+  semak bawah (understory) 3 lobus lebar di pangkal
+  tiap pohon baris atas mengisi celah antar batang,
+  clearance jendela apartemen/jalur/pondasi tetap.
+- Dibuang (audit bug): fungsi mati vegClear421;
+  alokasi RectF baru per bilah alang-alang diganti
+  tmpRect pakai ulang (anti jank/alokasi per frame).
 
 ### v4.0.26 (157)
 

@@ -5145,7 +5145,7 @@ if(starA>0.02f){
         float starDeep=clamp01((-elev-0.10)/0.30)
             *(1f-0.97f*Math.max(0f,Math.min(1f,smoothCloudF))); // v4.0.25 mendung menutup bintang dalam juga
         if(starDeep>0.03f){
-            for(int i=0;i<55;i++){
+            for(int i=0;i<26;i++){
                 double h1=Math.abs(Math.sin(i*149.3)*43758.5453)%1.0;
                 double h2=Math.abs(Math.sin(i*271.9)*12543.123)%1.0;
                 double h3=Math.abs(Math.sin(i*83.1)*9876.543)%1.0;
@@ -6056,12 +6056,6 @@ if(starA>0.02f){
         lowerPath413.lineTo(-0.02f*w,h*0.97f);
         lowerPath413.close();
     }
-    private float vegClear421(float x){
-        if(x<=0.60f)return 1f;
-        float f=Math.min(1f,(x-0.60f)/0.08f);
-        f=f*f*(3f-2f*f);
-        return 1f-0.72f*f; // semak tetap mengisi lereng
-    }
     // ===== v4.0.26 DESAIN ULANG TOTAL vegetasi (Wahyu:
     // "masih kurang, malah jadi aneh, desain ulang detail
     // dari nol"). Pita horizontal 4 lapis + detail oval +
@@ -6215,11 +6209,16 @@ if(starA>0.02f){
         c.drawPath(lowerPath413,p);
         p.setShader(null); p.setDither(false);
         // baris pohon belakang -> depan {baseY,treeH,seed,jarak}
-        float[][] rows={{0.798f,0.042f,46101f,0.024f},
-                        {0.836f,0.050f,46202f,0.028f},
-                        {0.880f,0.060f,46303f,0.034f},
-                        {0.932f,0.072f,46404f,0.042f},
-                        {0.995f,0.086f,46505f,0.052f}};
+        // v4.0.27: baris atas (bawah apartemen) jauh lebih
+        // rapat + pohon sedikit lebih besar supaya rimbun
+        // menutup celah lereng; baris depan diperkecil dan
+        // pangkalnya naik di atas garis danau (0,960)
+        // supaya tidak menjorok berantakan ke air.
+        float[][] rows={{0.792f,0.046f,46101f,0.016f},
+                        {0.828f,0.054f,46202f,0.019f},
+                        {0.868f,0.060f,46303f,0.025f},
+                        {0.912f,0.064f,46404f,0.034f},
+                        {0.952f,0.066f,46505f,0.044f}};
         for(int r=0;r<rows.length;r++){
             float baseY=rows[r][0], th0=rows[r][1];
             int seed=(int)rows[r][2];
@@ -6246,6 +6245,24 @@ if(starA>0.02f){
                 boolean pine=LiveLogic.hash01(seed+3,i)
                     <0.52f+0.22f*win-0.10f*aut;
                 int col=vegPal426(r,aut,spr,win,t,elev,season,seed,i);
+                // v4.0.27 semak bawah (understory) rimbun di
+                // bawah apartemen: 3 lobus lebar di pangkal
+                // tiap pohon baris atas mengisi celah antar
+                // batang, warna sekeluarga pohonnya.
+                if(r<3&&cx<0.72f){
+                    int sc=lerpColor(col,0xFF06150E,0.18f);
+                    p.setStyle(Paint.Style.FILL);
+                    for(int q=-1;q<=1;q++){
+                        float sx=cx+q*step*0.42f;
+                        float sr=step*(0.34f+0.10f*(float)
+                            LiveLogic.hash01(seed+91,i*3+q+1));
+                        float sy=by-0.006f-0.004f*Math.abs(q);
+                        p.setColor(alpha(sc,235));
+                        tmpRect.set(w*(sx-sr),h*(sy-sr*0.55f),
+                            w*(sx+sr),h*(sy+sr*0.30f));
+                        c.drawOval(tmpRect,p);
+                    }
+                }
                 tree426(c,w,h,cx,by,th,r,col,snowF,seed,i,pine);
             }
         }
@@ -6265,15 +6282,15 @@ if(starA>0.02f){
             float x=(float)LiveLogic.hash01(4250,i);
             float baseY=0.938f+0.016f
                 *(float)LiveLogic.hash01(4251,i);
-            if(lowerTrailDist(x,baseY)<0.040f)continue;
-            float gh=h*(0.008f+0.010f
+            if(lowerTrailDist(x,baseY)<0.055f)continue;
+            float gh=h*(0.005f+0.006f
                 *(float)LiveLogic.hash01(4252,i));
             float tip=(float)Math.sin(nowMs/900.0+i*1.7)
                 *w*0.0035f*(0.35f+sway);
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(Math.max(0.9f,w*0.0017f));
             p.setStrokeCap(Paint.Cap.ROUND);
-            p.setColor(alpha(grass,130));
+            p.setColor(alpha(grass,92));
             lowerPath413.reset();
             lowerPath413.moveTo(w*x,h*baseY);
             lowerPath413.quadTo(w*x+tip*0.3f,h*baseY-gh*0.6f,
@@ -6322,11 +6339,11 @@ if(starA>0.02f){
         lowerPath413.lineTo(-0.02f*w,h*0.940f);
         float x=-0.02f; int i=0;
         while(x<1.02f&&i<40){
-            float seg=0.045f+0.035f*(float)LiveLogic.hash01(42401,i);
+            float seg=0.070f+0.040f*(float)LiveLogic.hash01(42401,i);
             float y0=0.940f-0.004f*(float)LiveLogic.hash01(42402,i);
             float y1=0.940f-0.004f*(float)LiveLogic.hash01(42402,i+1);
-            float ym=Math.min(y0,y1)-0.005f
-                -0.004f*(float)LiveLogic.hash01(42403,i);
+            float ym=Math.min(y0,y1)-0.003f
+                -0.002f*(float)LiveLogic.hash01(42403,i);
             lowerPath413.quadTo(w*(x+seg*0.5f),h*ym,w*(x+seg),h*y1);
             x+=seg; i++;
         }
@@ -6353,12 +6370,12 @@ if(starA>0.02f){
             int top=row==0?backTop:frontTop;
             int bot=row==0?backBot:frontBot;
             float baseY=row==0?0.952f:0.964f;
-            float rBase=row==0?0.040f:0.032f;
-            int n=row==0?15:19;
+            float rBase=row==0?0.046f:0.038f;
+            int n=row==0?11:13;
             for(int k=0;k<n;k++){
                 float fx=-0.015f+1.03f*(k+(float)LiveLogic
                     .hash01(42410+row,k)*0.6f)/n;
-                if(lowerTrailDist(fx,baseY)<0.050f)continue;
+                if(lowerTrailDist(fx,baseY)<0.065f)continue;
                 float r=rBase*(0.80f+0.50f
                     *(float)LiveLogic.hash01(42420+row,k));
                 float hh=r*1.18f*asp; // tinggi semak (fraksi h)
@@ -6387,13 +6404,13 @@ if(starA>0.02f){
                 // tekstur daun: rumpun kecil hijau, bukan pucat
                 int lt=lerpColor(top,0xFF9CCB7E,0.38f);
                 int dk=lerpColor(bot,0xFF06150E,0.35f);
-                for(int q=0;q<16;q++){
+                for(int q=0;q<8;q++){
                     float ox=((float)LiveLogic.hash01(42430+row,k*16+q)-0.5f)*r*1.75f;
                     float oy=-hh*(0.25f+0.75f*(float)LiveLogic
                         .hash01(42440+row,k*16+q));
                     float rr=w*r*(0.055f+0.06f
                         *(float)LiveLogic.hash01(42450+row,k*16+q));
-                    p.setColor(alpha(q%3==0?dk:lt,q%3==0?110:105));
+                    p.setColor(alpha(q%3==0?dk:lt,q%3==0?78:72));
                     tmpRect.set(w*(fx+ox)-rr,h*(baseY+oy)-rr*0.55f,
                         w*(fx+ox)+rr,h*(baseY+oy)+rr*0.55f);
                     c.drawOval(tmpRect,p);
@@ -6434,14 +6451,14 @@ if(starA>0.02f){
         c.drawPath(lowerPath413,p);
         p.setShader(null); p.setDither(false);
         // bayangan semak di tepi air (menyatu, bukan tempelan)
-        p.setColor(alpha(frontBot,90));
+        p.setColor(alpha(frontBot,50));
         c.drawRect(0,h*0.959f,w,h*0.966f,p);
-        for(int k=0;k<30;k++){
+        for(int k=0;k<16;k++){
             float fx=(float)LiveLogic.hash01(42461,k);
             float fy=0.968f+0.026f*(float)LiveLogic.hash01(42462,k);
             float len=0.014f+0.030f*(float)LiveLogic.hash01(42463,k);
             superLine(c,w*fx,h*fy,w*(fx+len),h*fy,0xFFD8EEF6,
-                (int)(36+70*t),Math.max(0.9f,h*0.0016f));
+                (int)(26+50*t),Math.max(0.9f,h*0.0016f));
         }
         // alang-alang garis air: rumpun bilah melengkung
         // bergoyang angin + kepala biji kecil
@@ -6451,19 +6468,19 @@ if(starA>0.02f){
         float sway=windFactor();
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeCap(Paint.Cap.ROUND);
-        for(int k=0;k<26;k++){
+        for(int k=0;k<14;k++){
             float fx=0.015f+0.97f*(float)LiveLogic.hash01(42470,k);
-            if(lowerTrailDist(fx,0.958f)<0.050f)continue;
-            int blades=4+(int)(LiveLogic.hash01(42471,k)*3);
+            if(lowerTrailDist(fx,0.958f)<0.065f)continue;
+            int blades=3+(int)(LiveLogic.hash01(42471,k)*2);
             for(int b=0;b<blades;b++){
                 float bx=fx+(b-blades/2f)*0.0035f;
-                float bh=0.020f+0.016f
+                float bh=0.013f+0.009f
                     *(float)LiveLogic.hash01(42472,k*7+b);
                 float tip=(float)Math.sin(nowMs/1100.0+k*1.3+b)
                     *0.004f*(0.3f+sway)
                     +(float)(LiveLogic.hash01(42473,k*7+b)-0.5f)*0.006f;
                 p.setStrokeWidth(Math.max(0.9f,w*0.0016f));
-                p.setColor(alpha(reed,170));
+                p.setColor(alpha(reed,140));
                 lowerPath413.reset();
                 lowerPath413.moveTo(w*bx,h*0.962f);
                 lowerPath413.quadTo(w*(bx+tip*0.3f),h*(0.962f-bh*0.6f),
@@ -6473,8 +6490,9 @@ if(starA>0.02f){
                     p.setStyle(Paint.Style.FILL);
                     p.setColor(alpha(lerpColor(reed,0xFF8A6A3A,0.6f),200));
                     float rr=w*0.0022f;
-                    c.drawOval(new RectF(w*(bx+tip)-rr,h*(0.962f-bh)-rr*2.2f,
-                        w*(bx+tip)+rr,h*(0.962f-bh)+rr*0.6f),p);
+                    tmpRect.set(w*(bx+tip)-rr,h*(0.962f-bh)-rr*2.2f,
+                        w*(bx+tip)+rr,h*(0.962f-bh)+rr*0.6f);
+                    c.drawOval(tmpRect,p);
                     p.setStyle(Paint.Style.STROKE);
                 }
             }
@@ -6525,8 +6543,8 @@ if(starA>0.02f){
         // sesudah tiang pancang, sebelum sisi/dek).
         for(int i=4;i<lowerMainIdx+8;i+=13){
             for(int sd=-1;sd<=1;sd+=2){
-                float px=lowerCx[i]+lowerNx[i]*lowerHalf[i]*0.78f*sd;
-                float py=lowerCy[i]+lowerNy[i]*lowerHalf[i]*0.78f*sd;
+                float px=lowerCx[i]+lowerNx[i]*lowerDeckHalf427(i)*0.78f*sd;
+                float py=lowerCy[i]+lowerNy[i]*lowerDeckHalf427(i)*0.78f*sd;
                 float bot=py+lowerDepth[i]+h*0.026f;
                 float ph=0.5f+0.5f*(float)Math.sin(nowMs/1400.0+i*0.7+sd);
                 drawWisp(c,px,bot-h*0.004f,w*0.07f*(0.85f+0.3f*ph),
@@ -6550,8 +6568,8 @@ if(starA>0.02f){
             // tiang sebelah kiri SEMUA di-anchor di pagar
             // dermaga: pangkal persis tiang pagar tepi depan
             // (offset sama 0,90), socket menempel pos pagar
-            float x=lowerCx[i]+lowerNx[i]*lowerHalf[i]*0.90f;
-            float y=lowerCy[i]+lowerNy[i]*lowerHalf[i]*0.90f;
+            float x=lowerCx[i]+lowerNx[i]*lowerDeckHalf427(i)*0.90f;
+            float y=lowerCy[i]+lowerNy[i]*lowerDeckHalf427(i)*0.90f;
             float sc=Math.max(0.42f,Math.min(1.35f,
                 lowerHalf[i]/(w*0.032f)));
             if(mode==1){
@@ -6584,6 +6602,10 @@ if(starA>0.02f){
                 float ph=main?h*0.072f:h*0.052f*sc;
                 lowerLamp(c,w,h,x,y,ph,main?1.55f:sc,lampF,
                     nowMs,j,pole);
+                // pantulan lampu dermaga di air (menyatu danau)
+                if(lampF>0.03f&&j<5)
+                    drawWisp(c,x,h*0.978f,w*0.045f*sc,h*0.006f,
+                        0xFFFFD98A,(int)(34*lampF));
                 // lampion kecil menempel lengan tiang yang sama;
                 // v4.0.22 audit: cuaca ekstrem gerbang lampion
                 // berlaku juga mode biasa (dulu tetap menyala).
@@ -6681,155 +6703,368 @@ if(starA>0.02f){
         p.setMaskFilter(null); p.setDither(false);
         c.drawBitmap(lowerCache423,0,y0,p);
     }
-    /** Isi statis LowerPier persis gambar lama (urutan sama):
+    /** v4.0.27 DESAIN ULANG dermaga dari nol: lebar dek
+     *  setempat = lebar kurva induk + platform pandang
+     *  melebar halus di sekitar tiang utama (gaussian),
+     *  jadi dermaga punya ujung platform sungguhan, bukan
+     *  pita rata. Dipakai dek/pagar/socket/anchor tiang/
+     *  riak supaya semua sepakat satu geometri. */
+    private float lowerDeckHalf427(int i){
+        float d=(i-lowerMainIdx)/15f;
+        return lowerHalf[i]*(1f+0.62f*(float)Math.exp(-d*d));
+    }
+    /** Isi statis LowerPier desain ulang v4.0.27 (urutan sama):
      *  tiang pancang, sisi ribbon, dek papan+salju, sambungan/
      *  alur/tepi, pagar baluster+rel+tiang pagar, socket/
      *  dudukan semua tiang barisan. Riak/bendera/lampion/
      *  lampu/tiang TIDAK di sini (dinamis per frame). */
     private void lowerStaticDraw423(Canvas c,int w,int h,float t,
             float sil,float fog,float wet,float snowF,boolean winter){
-        // redup bendera utama (flagDim383) tidak boleh ikut
-        // terbakar ke cache lewat alpha polyQuad423
+        // v4.0.27 DESAIN ULANG dermaga dari nol (Wahyu: coba
+        // buatin; saran Muse dermaga paling terasa tempelan).
+        // Pita cokelat rata lama DIBUANG. Sekarang: dek papan
+        // individual bernada beda + balok tepi + fascia
+        // berbaut, platform pandang melebar di tiang utama
+        // dengan bangku menghadap danau + bollard + pelampung
+        // cincin, tiang pancang berpasangan dengan bracing X
+        // + balok wale + pita basah garis air, pantulan/bayang
+        // di air, abutment batu+rumput di sambungan pantai,
+        // pagar dua sisi di porsi dermaga (satu sisi di jalur
+        // S), batu tepi + fringe rumput menyatu vegetasi di
+        // jalur. Kurva induk/13 tiang/mode kalender/anchor
+        // pagar TIDAK berubah. Tanpa saveLayer.
         float dim=flagDim383; flagDim383=1f;
         try{
-        int deck=lowerShadeSil423(0xFFA66A3C,0xFF4A3220,t,sil,fog,winter);
-        int deckLt=lowerShadeSil423(0xFFC08552,0xFF5E4028,t,sil,fog,winter);
-        int deckDk=lowerShadeSil423(0xFF7E4E2A,0xFF38261A,t,sil,fog,winter);
-        int side=lowerShadeSil423(0xFF5E3A22,0xFF2A1E14,t,sil,fog,winter);
-        int pile=lowerShadeSil423(0xFF6E452A,0xFF33241A,t,sil,fog,winter);
-        int pileLt=lowerShadeSil423(0xFF96683F,0xFF4A3424,t,sil,fog,winter);
+        int deck=lowerShadeSil423(0xFF9A7350,0xFF463322,t,sil,fog,winter);
+        int deckLt=lowerShadeSil423(0xFFB98F62,0xFF5A4230,t,sil,fog,winter);
+        int deckDk=lowerShadeSil423(0xFF75522F,0xFF33241A,t,sil,fog,winter);
+        int side=lowerShadeSil423(0xFF5E4028,0xFF2A1E14,t,sil,fog,winter);
+        int pile=lowerShadeSil423(0xFF6E4E33,0xFF33261C,t,sil,fog,winter);
+        int pileLt=lowerShadeSil423(0xFF8F6A45,0xFF463322,t,sil,fog,winter);
+        int fence=lowerShadeSil423(0xFF6E4A2E,0xFF2E2118,t,sil,fog,winter);
+        int fenceLt=lowerShadeSil423(0xFF9A6C42,0xFF463322,t,sil,fog,winter);
+        int stone=lowerShadeSil423(0xFF8A9296,0xFF3A4248,t,sil,fog,winter);
+        int stoneDk=lowerShadeSil423(0xFF5E686E,0xFF2A3036,t,sil,fog,winter);
+        int grass=lowerShadeSil423(winter?0xFF4E7A6A:0xFF4E8A52,
+            0xFF1E3628,t,sil,fog,winter);
         if(sil>0.02f){deck=lerpColor(deck,0xFFB87A52,0.35f*sil);
             deckLt=lerpColor(deckLt,0xFFD89A68,0.35f*sil);}
         if(wet>0.03f)deck=lerpColor(deck,0xFF6E4E34,wet*0.4f);
-        // tiang pancang dermaga (hanya porsi pier kurva);
-        // riak berdenyutnya dinamis di lowerPierAndTrailLayer
-        for(int i=4;i<lowerMainIdx+8;i+=13){
+        int pierEnd=Math.min(LOWER_N-2,lowerMainIdx+24);
+        float waterY=h*0.960f;
+        // 1) bayang kontak jalur di lereng + pantulan dermaga
+        //    di air (lapis alpha menurun, tanpa tepi keras)
+        for(int i=pierEnd;i<LOWER_N-1;i++){
+            float fx0=lowerCx[i]+lowerNx[i]*lowerDeckHalf427(i);
+            float fy0=lowerCy[i]+lowerNy[i]*lowerDeckHalf427(i);
+            float fx1=lowerCx[i+1]+lowerNx[i+1]*lowerDeckHalf427(i+1);
+            float fy1=lowerCy[i+1]+lowerNy[i+1]*lowerDeckHalf427(i+1);
+            polyQuad423(c,fx0,fy0,fx1,fy1,fx1+w*0.006f,fy1+h*0.007f,
+                fx0+w*0.006f,fy0+h*0.007f,0xFF0A1810,64);
+        }
+        for(int lay=0;lay<3;lay++){
+            float ext=h*(0.010f+0.012f*lay);
+            for(int i=0;i<pierEnd;i++){
+                float fx0=lowerCx[i]+lowerNx[i]*lowerDeckHalf427(i);
+                float fy0=Math.max(lowerCy[i]
+                    +lowerNy[i]*lowerDeckHalf427(i),waterY-h*0.004f);
+                float fx1=lowerCx[i+1]+lowerNx[i+1]*lowerDeckHalf427(i+1);
+                float fy1=Math.max(lowerCy[i+1]
+                    +lowerNy[i+1]*lowerDeckHalf427(i+1),waterY-h*0.004f);
+                polyQuad423(c,fx0,fy0+ext*0.4f,fx1,fy1+ext*0.4f,
+                    fx1,fy1+ext,fx0,fy0+ext,0xFF10222E,30-lay*8);
+            }
+        }
+        // 2) abutment batu + batu pantai di sambungan
+        //    dermaga->jalur dan pangkal dermaga (menyatu tepi)
+        for(int k=0;k<9;k++){
+            int i=pierEnd-6+k*2;
+            float fx=lowerCx[i]+lowerNx[i]*lowerDeckHalf427(i)*1.02f;
+            float fy=lowerCy[i]+lowerNy[i]*lowerDeckHalf427(i)*1.02f;
+            float r=w*(0.012f+0.010f*(float)LiveLogic.hash01(42711,k));
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(alpha(k%2==0?stone:stoneDk,255));
+            tmpRect.set(fx-r,fy-r*0.42f,fx+r,fy+r*0.42f);
+            c.drawOval(tmpRect,p);
+            p.setColor(alpha(0xFFF2F6F8,70));
+            tmpRect.set(fx-r*0.7f,fy-r*0.42f,fx+r*0.2f,fy-r*0.05f);
+            c.drawOval(tmpRect,p);
+        }
+        // 3) tiang pancang berpasangan + wale + bracing X +
+        //    pita basah garis air + streak pantulan
+        float prevFx=0,prevFy=0,prevBot=0; boolean havePrev=false;
+        for(int i=4;i<=pierEnd;i+=11){
+            float pw=w*(0.017f-0.009f*i/(float)LOWER_N);
             for(int sd=-1;sd<=1;sd+=2){
-                float px=lowerCx[i]+lowerNx[i]*lowerHalf[i]*0.78f*sd;
-                float py=lowerCy[i]+lowerNy[i]*lowerHalf[i]*0.78f*sd;
-                float pw=w*(0.016f-0.009f*i/(float)LOWER_N);
-                float top=py-h*0.008f,bot=py+lowerDepth[i]+h*0.026f;
+                float px=lowerCx[i]+lowerNx[i]*lowerDeckHalf427(i)*0.78f*sd;
+                float py=lowerCy[i]+lowerNy[i]*lowerDeckHalf427(i)*0.78f*sd;
+                float top=py-h*0.006f,bot=py+lowerDepth[i]+h*0.030f;
                 superLine(c,px,top,px,bot,pile,255,pw);
                 superLine(c,px-pw*0.22f,top+h*0.004f,px-pw*0.22f,bot,
                     pileLt,150,Math.max(1f,pw*0.3f));
+                // pita basah/alga di garis air
+                if(bot>waterY)
+                    superLine(c,px,Math.max(top,waterY-h*0.003f),px,bot,
+                        0xFF2E4A3E,170,pw*0.92f);
                 p.setStyle(Paint.Style.FILL);p.setColor(alpha(pileLt,255));
                 c.drawCircle(px,top,pw*0.52f,p);
                 if(snowF>0.03f){p.setColor(alpha(0xFFE8F0F4,
                     (int)(170*snowF)));c.drawCircle(px,top-h*0.0015f,pw*0.46f,p);}
+                if(sd>0){ // streak pantulan tiang depan di air
+                    superLine(c,px,waterY,px,Math.min(h,bot+h*0.012f),
+                        0xFF9FC4D4,52,Math.max(1f,pw*0.55f));
+                    if(havePrev){ // bracing X antar tiang depan
+                        superLine(c,prevFx,prevFy,px,bot,pile,220,
+                            Math.max(1.2f,pw*0.42f));
+                        superLine(c,prevFx,prevBot,px,top+h*0.010f,
+                            pile,220,Math.max(1.2f,pw*0.42f));
+                    }
+                    prevFx=px; prevFy=top+h*0.010f; prevBot=bot;
+                    havePrev=true;
+                }
             }
         }
-        // sisi depan ribbon (muka dek) kontinu pier->gerbang
+        // balok wale memanjang pengikat kepala tiang depan
+        for(int i=2;i<pierEnd;i++){
+            float fx0=lowerCx[i]+lowerNx[i]*lowerDeckHalf427(i)*0.78f;
+            float fy0=lowerCy[i]+lowerNy[i]*lowerDeckHalf427(i)*0.78f
+                +lowerDepth[i]*0.55f;
+            float fx1=lowerCx[i+1]+lowerNx[i+1]*lowerDeckHalf427(i+1)*0.78f;
+            float fy1=lowerCy[i+1]+lowerNy[i+1]*lowerDeckHalf427(i+1)*0.78f
+                +lowerDepth[i+1]*0.55f;
+            superLine(c,fx0,fy0,fx1,fy1,side,255,
+                Math.max(1.4f,w*0.005f));
+        }
+        // 4) fascia muka dek kontinu + sambungan papan vertikal
+        //    + baut berderet
         for(int i=0;i<LOWER_N-1;i++){
-            float fx0=lowerCx[i]+lowerNx[i]*lowerHalf[i];
-            float fy0=lowerCy[i]+lowerNy[i]*lowerHalf[i];
-            float fx1=lowerCx[i+1]+lowerNx[i+1]*lowerHalf[i+1];
-            float fy1=lowerCy[i+1]+lowerNy[i+1]*lowerHalf[i+1];
+            float fx0=lowerCx[i]+lowerNx[i]*lowerDeckHalf427(i);
+            float fy0=lowerCy[i]+lowerNy[i]*lowerDeckHalf427(i);
+            float fx1=lowerCx[i+1]+lowerNx[i+1]*lowerDeckHalf427(i+1);
+            float fy1=lowerCy[i+1]+lowerNy[i+1]*lowerDeckHalf427(i+1);
             polyQuad423(c,fx0,fy0,fx1,fy1,
                 fx1,fy1+lowerDepth[i+1],fx0,fy0+lowerDepth[i],side,255);
         }
-        // dek papan: segmen nada bergantian, tanpa seam join
-        for(int i=0;i<LOWER_N-1;i++){
-            float bx0=lowerCx[i]-lowerNx[i]*lowerHalf[i];
-            float by0=lowerCy[i]-lowerNy[i]*lowerHalf[i];
-            float bx1=lowerCx[i+1]-lowerNx[i+1]*lowerHalf[i+1];
-            float by1=lowerCy[i+1]-lowerNy[i+1]*lowerHalf[i+1];
-            float fx0=lowerCx[i]+lowerNx[i]*lowerHalf[i];
-            float fy0=lowerCy[i]+lowerNy[i]*lowerHalf[i];
-            float fx1=lowerCx[i+1]+lowerNx[i+1]*lowerHalf[i+1];
-            float fy1=lowerCy[i+1]+lowerNy[i+1]*lowerHalf[i+1];
-            int col=(i/4)%2==0?deck:lerpColor(deck,deckDk,0.30f);
+        for(int i=3;i<LOWER_N-2;i+=4){
+            float fx=lowerCx[i]+lowerNx[i]*lowerDeckHalf427(i);
+            float fy=lowerCy[i]+lowerNy[i]*lowerDeckHalf427(i);
+            superLine(c,fx,fy,fx,fy+lowerDepth[i],deckDk,150,
+                Math.max(0.8f,w*0.0018f));
+        }
+        p.setStyle(Paint.Style.FILL);
+        for(int i=6;i<LOWER_N-2;i+=8){
+            float fx=lowerCx[i]+lowerNx[i]*lowerDeckHalf427(i);
+            float fy=lowerCy[i]+lowerNy[i]*lowerDeckHalf427(i)
+                +lowerDepth[i]*0.5f;
+            p.setColor(alpha(0xFF2E2620,220));
+            c.drawCircle(fx,fy,Math.max(0.9f,w*0.0016f),p);
+        }
+        // 5) dek papan individual: nada tiap papan beda (hash
+        //    deterministik), celah gelap, jalur tengah aus
+        //    lebih terang, stringer memanjang, balok tepi
+        for(int i=0;i<LOWER_N-2;i+=2){
+            float hv=(float)LiveLogic.hash01(42701,i/2);
+            int col=hv<0.33f?lerpColor(deck,deckDk,0.45f)
+                :hv<0.72f?deck:lerpColor(deck,deckLt,0.55f);
+            float bx0=lowerCx[i]-lowerNx[i]*lowerDeckHalf427(i);
+            float by0=lowerCy[i]-lowerNy[i]*lowerDeckHalf427(i);
+            float bx1=lowerCx[i+2]-lowerNx[i+2]*lowerDeckHalf427(i+2);
+            float by1=lowerCy[i+2]-lowerNy[i+2]*lowerDeckHalf427(i+2);
+            float fx0=lowerCx[i]+lowerNx[i]*lowerDeckHalf427(i);
+            float fy0=lowerCy[i]+lowerNy[i]*lowerDeckHalf427(i);
+            float fx1=lowerCx[i+2]+lowerNx[i+2]*lowerDeckHalf427(i+2);
+            float fy1=lowerCy[i+2]+lowerNy[i+2]*lowerDeckHalf427(i+2);
             polyQuad423(c,bx0,by0,bx1,by1,fx1,fy1,fx0,fy0,col,255);
-            polyQuad423(c,bx0,by0,bx1,by1,
-                (bx1+lowerCx[i+1])/2f,(by1+lowerCy[i+1])/2f,
-                (bx0+lowerCx[i])/2f,(by0+lowerCy[i])/2f,deckLt,58);
+            // jalur tengah aus kena cahaya
+            polyQuad423(c,
+                lowerCx[i]-lowerNx[i]*lowerDeckHalf427(i)*0.34f,
+                lowerCy[i]-lowerNy[i]*lowerDeckHalf427(i)*0.34f,
+                lowerCx[i+2]-lowerNx[i+2]*lowerDeckHalf427(i+2)*0.34f,
+                lowerCy[i+2]-lowerNy[i+2]*lowerDeckHalf427(i+2)*0.34f,
+                lowerCx[i+2]+lowerNx[i+2]*lowerDeckHalf427(i+2)*0.34f,
+                lowerCy[i+2]+lowerNy[i+2]*lowerDeckHalf427(i+2)*0.34f,
+                lowerCx[i]+lowerNx[i]*lowerDeckHalf427(i)*0.34f,
+                lowerCy[i]+lowerNy[i]*lowerDeckHalf427(i)*0.34f,
+                deckLt,52);
             if(snowF>0.03f)polyQuad423(c,
-                lowerCx[i]-lowerNx[i]*lowerHalf[i]*0.7f,
-                lowerCy[i]-lowerNy[i]*lowerHalf[i]*0.7f,
-                lowerCx[i+1]-lowerNx[i+1]*lowerHalf[i+1]*0.7f,
-                lowerCy[i+1]-lowerNy[i+1]*lowerHalf[i+1]*0.7f,
-                lowerCx[i+1]+lowerNx[i+1]*lowerHalf[i+1]*0.7f,
-                lowerCy[i+1]+lowerNy[i+1]*lowerHalf[i+1]*0.7f,
-                lowerCx[i]+lowerNx[i]*lowerHalf[i]*0.7f,
-                lowerCy[i]+lowerNy[i]*lowerHalf[i]*0.7f,
+                lowerCx[i]-lowerNx[i]*lowerDeckHalf427(i)*0.7f,
+                lowerCy[i]-lowerNy[i]*lowerDeckHalf427(i)*0.7f,
+                lowerCx[i+2]-lowerNx[i+2]*lowerDeckHalf427(i+2)*0.7f,
+                lowerCy[i+2]-lowerNy[i+2]*lowerDeckHalf427(i+2)*0.7f,
+                lowerCx[i+2]+lowerNx[i+2]*lowerDeckHalf427(i+2)*0.7f,
+                lowerCy[i+2]+lowerNy[i+2]*lowerDeckHalf427(i+2)*0.7f,
+                lowerCx[i]+lowerNx[i]*lowerDeckHalf427(i)*0.7f,
+                lowerCy[i]+lowerNy[i]*lowerDeckHalf427(i)*0.7f,
                 0xFFE8F0F4,(int)(66*snowF));
         }
-        // sambungan papan melintang + alur memanjang + tepi
-        for(int i=3;i<LOWER_N-2;i+=4){
-            superLine(c,lowerCx[i]-lowerNx[i]*lowerHalf[i],
-                lowerCy[i]-lowerNy[i]*lowerHalf[i],
-                lowerCx[i]+lowerNx[i]*lowerHalf[i],
-                lowerCy[i]+lowerNy[i]*lowerHalf[i],deckDk,185,
-                Math.max(0.9f,w*0.0026f));
+        for(int i=2;i<LOWER_N-2;i+=2){ // celah antar papan
+            superLine(c,lowerCx[i]-lowerNx[i]*lowerDeckHalf427(i),
+                lowerCy[i]-lowerNy[i]*lowerDeckHalf427(i),
+                lowerCx[i]+lowerNx[i]*lowerDeckHalf427(i),
+                lowerCy[i]+lowerNy[i]*lowerDeckHalf427(i),deckDk,170,
+                Math.max(0.8f,w*0.0022f));
         }
-        for(int sd=-1;sd<=1;sd+=2)for(int i=0;i<LOWER_N-1;i++){
-            float o=sd==0?0f:0.45f*sd;
-            superLine(c,lowerCx[i]+lowerNx[i]*lowerHalf[i]*o,
-                lowerCy[i]+lowerNy[i]*lowerHalf[i]*o,
-                lowerCx[i+1]+lowerNx[i+1]*lowerHalf[i+1]*o,
-                lowerCy[i+1]+lowerNy[i+1]*lowerHalf[i+1]*o,
-                deckDk,80,Math.max(0.8f,w*0.0015f));
-            superLine(c,lowerCx[i]+lowerNx[i]*lowerHalf[i]*sd,
-                lowerCy[i]+lowerNy[i]*lowerHalf[i]*sd,
-                lowerCx[i+1]+lowerNx[i+1]*lowerHalf[i+1]*sd,
-                lowerCy[i+1]+lowerNy[i+1]*lowerHalf[i+1]*sd,
-                sd<0?deckLt:(sil>0.02f?0xFFFFB878:deckLt),
-                sd<0?175:(sil>0.02f?(int)(165*sil):140),
-                Math.max(1f,w*0.0024f));
+        for(int oi=0;oi<2;oi++){float o=oi==0?-0.62f:0.62f;
+            for(int i=0;i<LOWER_N-1;i++)
+                superLine(c,lowerCx[i]+lowerNx[i]*lowerDeckHalf427(i)*o,
+                    lowerCy[i]+lowerNy[i]*lowerDeckHalf427(i)*o,
+                    lowerCx[i+1]+lowerNx[i+1]*lowerDeckHalf427(i+1)*o,
+                    lowerCy[i+1]+lowerNy[i+1]*lowerDeckHalf427(i+1)*o,
+                    deckDk,72,Math.max(0.7f,w*0.0013f));
         }
-        // PAGAR diperbaiki rapi menyatu (koreksi Wahyu): rel
-        // atas+tengah kontinu mengikuti kurva induk di tepi
-        // depan dek (sisi air) dari dermaga sampai gerbang,
-        // baluster vertikal berirama rata + tiang pagar lebih
-        // kokoh di tiap tiang bendera/lampu. Warna kayu gelap
-        // sekeluarga dek, rel atas lebih terang kena cahaya.
-        int fence=lowerShadeSil423(0xFF6E4A2E,0xFF2E2118,t,sil,fog,winter);
-        int fenceLt=lowerShadeSil423(0xFF9A6C42,0xFF463322,t,sil,fog,winter);
-        for(int i=2;i<LOWER_N-2;i+=4){ // baluster
-            float fx=lowerCx[i]+lowerNx[i]*lowerHalf[i]*0.90f;
-            float fy=lowerCy[i]+lowerNy[i]*lowerHalf[i]*0.90f;
-            float fh=Math.max(h*0.009f,Math.min(h*0.024f,
-                lowerHalf[i]*0.78f));
-            superLine(c,fx,fy,fx,fy-fh,fence,235,
-                Math.max(1f,w*0.0026f));
-        }
-        for(int rl=0;rl<2;rl++){ // rel atas + tengah kontinu
-            float rf=rl==0?1f:0.52f;
-            for(int i=0;i<LOWER_N-1;i++){
-                float fh0=Math.max(h*0.009f,Math.min(h*0.024f,
-                    lowerHalf[i]*0.78f))*rf;
-                float fh1=Math.max(h*0.009f,Math.min(h*0.024f,
-                    lowerHalf[i+1]*0.78f))*rf;
-                superLine(c,
-                    lowerCx[i]+lowerNx[i]*lowerHalf[i]*0.90f,
-                    lowerCy[i]+lowerNy[i]*lowerHalf[i]*0.90f-fh0,
-                    lowerCx[i+1]+lowerNx[i+1]*lowerHalf[i+1]*0.90f,
-                    lowerCy[i+1]+lowerNy[i+1]*lowerHalf[i+1]*0.90f-fh1,
-                    rl==0?fenceLt:fence,rl==0?245:225,
-                    Math.max(1.1f,w*(rl==0?0.0034f:0.0024f)));
+        for(int sd=-1;sd<=1;sd+=2) // balok tepi kena cahaya
+            for(int i=0;i<LOWER_N-1;i++)
+                superLine(c,lowerCx[i]+lowerNx[i]*lowerDeckHalf427(i)*sd,
+                    lowerCy[i]+lowerNy[i]*lowerDeckHalf427(i)*sd,
+                    lowerCx[i+1]+lowerNx[i+1]*lowerDeckHalf427(i+1)*sd,
+                    lowerCy[i+1]+lowerNy[i+1]*lowerDeckHalf427(i+1)*sd,
+                    sd<0?deckLt:(sil>0.02f?0xFFFFB878:deckLt),
+                    sd<0?175:(sil>0.02f?(int)(165*sil):150),
+                    Math.max(1.1f,w*0.0030f));
+        // 6) batu tepi + fringe rumput jalur S menyatu vegetasi
+        for(int i=pierEnd;i<LOWER_N-3;i+=3){
+            for(int sd=-1;sd<=1;sd+=2){
+                float ex=lowerCx[i]+lowerNx[i]*lowerDeckHalf427(i)*1.04f*sd;
+                float ey=lowerCy[i]+lowerNy[i]*lowerDeckHalf427(i)*1.04f*sd;
+                float hv=(float)LiveLogic.hash01(42721,i*2+sd+1);
+                if(i%6==0){
+                    p.setStyle(Paint.Style.FILL);
+                    p.setColor(alpha(hv<0.5f?stone:stoneDk,235));
+                    float r=w*(0.005f+0.004f*hv);
+                    tmpRect.set(ex-r,ey-r*0.4f,ex+r,ey+r*0.4f);
+                    c.drawOval(tmpRect,p);
+                }
+                for(int b=-1;b<=1;b++)
+                    superLine(c,ex,ey,ex+b*w*0.003f,
+                        ey-h*(0.006f+0.005f*hv),grass,190,
+                        Math.max(0.8f,w*0.0015f));
             }
         }
-        // tiang pagar kokoh + topi kecil di tiap tiang barisan,
-        // menyambung pagar ke tiang bendera/lampu (satu ritme)
+        // 7) pagar: depan kontinu dermaga->gerbang (disetujui
+        //    Wahyu), belakang HANYA porsi dermaga (dermaga
+        //    sungguhan berpagar dua sisi, jalur satu sisi)
+        for(int sideI=0;sideI<2;sideI++){
+            float sd=sideI==0?1f:-1f;
+            int iEnd=sideI==0?LOWER_N-2:pierEnd;
+            for(int i=2;i<iEnd;i+=4){
+                float fx=lowerCx[i]+lowerNx[i]*lowerDeckHalf427(i)*0.90f*sd;
+                float fy=lowerCy[i]+lowerNy[i]*lowerDeckHalf427(i)*0.90f*sd;
+                float fh=Math.max(h*0.009f,Math.min(h*0.024f,
+                    lowerHalf[i]*0.78f));
+                superLine(c,fx,fy,fx,fy-fh,fence,235,
+                    Math.max(1f,w*0.0026f));
+            }
+            for(int rl=0;rl<2;rl++){
+                float rf=rl==0?1f:0.52f;
+                for(int i=0;i<iEnd;i++){
+                    float fh0=Math.max(h*0.009f,Math.min(h*0.024f,
+                        lowerHalf[i]*0.78f))*rf;
+                    float fh1=Math.max(h*0.009f,Math.min(h*0.024f,
+                        lowerHalf[i+1]*0.78f))*rf;
+                    superLine(c,
+                        lowerCx[i]+lowerNx[i]*lowerDeckHalf427(i)*0.90f*sd,
+                        lowerCy[i]+lowerNy[i]*lowerDeckHalf427(i)*0.90f*sd-fh0,
+                        lowerCx[i+1]+lowerNx[i+1]*lowerDeckHalf427(i+1)*0.90f*sd,
+                        lowerCy[i+1]+lowerNy[i+1]*lowerDeckHalf427(i+1)*0.90f*sd-fh1,
+                        rl==0?fenceLt:fence,rl==0?245:225,
+                        Math.max(1.1f,w*(rl==0?0.0034f:0.0024f)));
+                }
+            }
+        }
         for(int j=0;j<lowerPoleIdx.length;j++){
             int i=lowerPoleIdx[j];
-            float fx=lowerCx[i]+lowerNx[i]*lowerHalf[i]*0.90f;
-            float fy=lowerCy[i]+lowerNy[i]*lowerHalf[i]*0.90f;
+            float fx=lowerCx[i]+lowerNx[i]*lowerDeckHalf427(i)*0.90f;
+            float fy=lowerCy[i]+lowerNy[i]*lowerDeckHalf427(i)*0.90f;
             float fh=Math.max(h*0.009f,Math.min(h*0.024f,
                 lowerHalf[i]*0.78f));
             superLine(c,fx,fy,fx,fy-fh*1.06f,fence,255,
                 Math.max(1.6f,w*0.0042f));
             p.setStyle(Paint.Style.FILL);p.setColor(alpha(fenceLt,255));
-            float cr=Math.max(1.4f,w*0.0032f);
-            c.drawCircle(fx,fy-fh*1.06f,cr,p);
+            c.drawCircle(fx,fy-fh*1.06f,Math.max(1.4f,w*0.0032f),p);
         }
-        // socket/dudukan semua tiang barisan (statis, sama di
-        // semua mode); tiang+lengan+bendera/lampion/lampu
-        // digambar dinamis di atasnya per frame
+        // 8) bangku platform menghadap danau + bollard tambat
+        //    + gulungan tali + pelampung cincin di pagar
+        for(int benchK=0;benchK<2;benchK++){
+            int benchI=benchK==0?lowerMainIdx-19:lowerMainIdx+15;
+            int i=Math.max(4,Math.min(LOWER_N-5,benchI));
+            float cx=lowerCx[i]-lowerNx[i]*lowerDeckHalf427(i)*0.30f;
+            float cy=lowerCy[i]-lowerNy[i]*lowerDeckHalf427(i)*0.30f;
+            float ang=(float)Math.toDegrees(Math.atan2(
+                lowerCy[i+2]-lowerCy[i-2],lowerCx[i+2]-lowerCx[i-2]));
+            int sv=c.save();
+            try{
+            c.translate(cx,cy); c.rotate(ang);
+            float bl=w*0.082f,bd=h*0.011f;
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(alpha(0xFF0A1810,80));
+            tmpRect.set(-bl/2,bd*0.7f,bl/2,bd*1.5f); c.drawOval(tmpRect,p);
+            for(int sl=0;sl<3;sl++){ // sandaran
+                p.setColor(alpha(sl%2==0?fenceLt:fence,255));
+                tmpRect.set(-bl/2,-bd*(1.55f-sl*0.42f),
+                    bl/2,-bd*(1.25f-sl*0.42f));
+                c.drawRect(tmpRect,p);
+            }
+            for(int sl=0;sl<3;sl++){ // dudukan papan
+                p.setColor(alpha(sl%2==0?deckLt:deck,255));
+                tmpRect.set(-bl/2,-bd*0.25f+sl*bd*0.42f,
+                    bl/2,bd*0.08f+sl*bd*0.42f);
+                c.drawRect(tmpRect,p);
+            }
+            p.setColor(alpha(side,255)); // kaki
+            tmpRect.set(-bl*0.42f,bd*0.9f,-bl*0.34f,bd*1.7f);
+            c.drawRect(tmpRect,p);
+            tmpRect.set(bl*0.34f,bd*0.9f,bl*0.42f,bd*1.7f);
+            c.drawRect(tmpRect,p);
+            }finally{c.restoreToCount(sv);}
+        }
+        for(int i=10;i<=pierEnd;i+=16){ // bollard tambat
+            float fx=lowerCx[i]+lowerNx[i]*lowerDeckHalf427(i)*0.80f;
+            float fy=lowerCy[i]+lowerNy[i]*lowerDeckHalf427(i)*0.80f;
+            float bw2=w*0.0075f,bh2=h*0.013f;
+            polyQuad423(c,fx-bw2,fy,fx+bw2,fy,fx+bw2*0.72f,fy-bh2,
+                fx-bw2*0.72f,fy-bh2,side,255);
+            p.setStyle(Paint.Style.FILL);p.setColor(alpha(fenceLt,255));
+            tmpRect.set(fx-bw2*0.85f,fy-bh2-h*0.002f,
+                fx+bw2*0.85f,fy-bh2+h*0.002f);
+            c.drawOval(tmpRect,p);
+        }
+        { // gulungan tali di dek dekat bollard platform
+            int i=lowerMainIdx-8;
+            float fx=lowerCx[i]+lowerNx[i]*lowerDeckHalf427(i)*0.62f;
+            float fy=lowerCy[i]+lowerNy[i]*lowerDeckHalf427(i)*0.62f;
+            p.setStyle(Paint.Style.STROKE);
+            for(int rI=0;rI<3;rI++){
+                float r=w*(0.013f-rI*0.0035f);
+                p.setStrokeWidth(Math.max(1f,w*0.0022f));
+                p.setColor(alpha(0xFFC9B18A,235));
+                tmpRect.set(fx-r,fy-r*0.36f,fx+r,fy+r*0.36f);
+                c.drawOval(tmpRect,p);
+            }
+            p.setStyle(Paint.Style.FILL);
+        }
+        { // pelampung cincin oranye-putih menggantung di pagar
+            int i=lowerMainIdx+8;
+            float fx=lowerCx[i]+lowerNx[i]*lowerDeckHalf427(i)*0.90f;
+            float fy=lowerCy[i]+lowerNy[i]*lowerDeckHalf427(i)*0.90f
+                -h*0.016f;
+            float r=w*0.0125f;
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(alpha(0xFFF4F1E8,255)); c.drawCircle(fx,fy,r,p);
+            p.setColor(alpha(0xFFE86A2E,255));
+            for(int q=0;q<4;q++){
+                tmpRect.set(fx-r,fy-r,fx+r,fy+r);
+                c.drawArc(tmpRect,q*90+18,54,true,p);
+            }
+            p.setColor(alpha(deck,255)); c.drawCircle(fx,fy,r*0.52f,p);
+            superLine(c,fx,fy-r,fx,fy-r-h*0.006f,fence,235,
+                Math.max(0.9f,w*0.0018f));
+        }
+        // socket/dudukan semua tiang barisan (anchor pagar)
         for(int j=0;j<lowerPoleIdx.length;j++){
             int i=lowerPoleIdx[j];
             boolean main=Math.abs(i-lowerMainIdx)<=2;
-            float x=lowerCx[i]+lowerNx[i]*lowerHalf[i]*0.90f;
-            float y=lowerCy[i]+lowerNy[i]*lowerHalf[i]*0.90f;
+            float x=lowerCx[i]+lowerNx[i]*lowerDeckHalf427(i)*0.90f;
+            float y=lowerCy[i]+lowerNy[i]*lowerDeckHalf427(i)*0.90f;
             float sc=Math.max(0.42f,Math.min(1.35f,
                 lowerHalf[i]/(w*0.032f)));
             lowerPoleBase(c,x,y,main?1.25f:sc);
