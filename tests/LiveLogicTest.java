@@ -1645,9 +1645,9 @@ public final class LiveLogicTest {
             &&LiveLogic.widgetSubLine("Namsan Korea",
                 "Musim dingin",null,"Bulan purnama")
                 .contains("Musim dingin")
-            &&LiveLogic.widgetSubLine("Mercusuar Sailfish",
+            &&LiveLogic.widgetSubLine("Pesisir Mercusuar",
                 "Musim kemarau",null,null)
-                .equals("Mercusuar Sailfish \u00b7 Musim kemarau"),
+                .equals("Pesisir Mercusuar \u00b7 Musim kemarau"),
             "baris bawah widget hari besar/musim/fase bulan");
         // v4.0.9 Namsan rombak referensi: siluet senja + menara kedua
         isTrue(LiveLogic.namsanSilhouette409(0.01)>0.99
@@ -2373,6 +2373,123 @@ public final class LiveLogicTest {
                     java.util.Collections.emptyList(),nowT).isEmpty(),
                 "tanpa data train kosong, bukan karangan");
         }
+
+        // v4.0.29 mesin data: rencana refresh satu pintu
+        {
+            long n429=1_800_000_000_000L;
+            eq(0,LiveLogic.refreshPlan429(n429,n429-60000,n429-60000,0,
+                n429-60000,0,n429-60000,true,false,true),
+                "semua segar = tidak ada kerja jaringan");
+            isTrue((LiveLogic.refreshPlan429(n429,n429-20*60000L,0,0,
+                n429-60000,0,n429-60000,true,false,true)
+                &LiveLogic.CH_WEATHER)!=0,"cuaca basi jatuh tempo");
+            eq(0,LiveLogic.refreshPlan429(n429,0,0,0,0,0,0,
+                true,false,false),"offline tidak menghukum apa pun");
+            eq(0,LiveLogic.refreshPlan429(n429,n429-10*60000L,0,0,
+                0,0,0,false,false,true),
+                "layar mati data segar skip jaringan");
+            isTrue((LiveLogic.refreshPlan429(n429,n429-50*60000L,0,0,
+                0,0,0,false,false,true)&LiveLogic.CH_WEATHER)!=0,
+                "layar mati cuaca sangat basi tetap refresh");
+            eq(0,LiveLogic.refreshPlan429(n429,n429-20*60000L,
+                n429-60000,2,n429-60000,0,n429-60000,true,false,true),
+                "backoff gagal menahan cuaca, kanal lain segar");
+            int plan429=LiveLogic.refreshPlan429(n429,n429-60000,0,0,
+                n429-10*60000L,0,n429-60000,true,false,true);
+            isTrue((plan429&LiveLogic.CH_FLIGHT)!=0
+                &&(plan429&LiveLogic.CH_AUX)!=0
+                &&(plan429&LiveLogic.CH_WEATHER)==0,
+                "pesawat due + aux ikut, cuaca segar tidak dipukul");
+            eq(0,LiveLogic.cacheState429(n429-60000,n429,600000,3600000),
+                "cache segar");
+            eq(1,LiveLogic.cacheState429(n429-30*60000L,n429,600000,3600000),
+                "cache basi-bertahan stale-while-revalidate");
+            eq(2,LiveLogic.cacheState429(0,n429,600000,3600000),
+                "cache kosong kedaluwarsa");
+            eq(2,LiveLogic.cacheState429(n429+3600000L,n429,600000,3600000),
+                "cache masa depan jauh tidak dipercaya");
+            near(50,LiveLogic.providerHealthScore429(-1,0,0),0.001,
+                "provider tanpa riwayat netral");
+            isTrue(LiveLogic.providerHealthScore429(0.95,400,0)
+                >LiveLogic.providerHealthScore429(0.4,6000,2),
+                "provider sehat cepat di depan fallback");
+            near(0.3,LiveLogic.ewma429(0,1),0.001,"ewma sukses pertama");
+            near(700,LiveLogic.ewma429(1000,0),0.001,"ewma latensi");
+        }
+        // v4.0.29 widget 10 varian: logika murni baris widget
+        isTrue("Utara".equals(LiveLogic.compassId429(0)),"kompas utara");
+        isTrue("Timur".equals(LiveLogic.compassId429(90)),"kompas timur");
+        isTrue("Barat".equals(LiveLogic.compassId429(270)),"kompas barat");
+        isTrue("Barat Laut".equals(LiveLogic.compassId429(-45)),"kompas negatif wrap");
+        isTrue("".equals(LiveLogic.compassId429(Double.NaN)),"kompas NaN kosong");
+        isTrue(LiveLogic.windLine429(14,270,30,true)
+            .contains("14 km/jam dari Barat"),"baris angin arah");
+        isTrue(LiveLogic.windLine429(14,270,30,true)
+            .contains("hembusan 30"),"baris angin hembusan");
+        isTrue(!LiveLogic.windLine429(14,270,16,true)
+            .contains("hembusan"),"hembusan tipis tidak disebut");
+        isTrue(LiveLogic.windLine429(0,0,0,false)
+            .contains("memuat"),"angin belum ada data jujur");
+        isTrue("07.36".equals(LiveLogic.clockMinLabel429(456)),"label terbit");
+        isTrue("--.--".equals(LiveLogic.clockMinLabel429(-1)),"label menit kosong");
+        isTrue("AQI 42 Baik".equals(LiveLogic.aqiLabel429(42)),"label AQI baik");
+        isTrue("".equals(LiveLogic.aqiLabel429(-1)),"label AQI kosong");
+        // v4.0.29 widget interaktif: fase langit/progres/hitung
+        // mundur/satuan/halaman/sparkline/chip scene teruji
+        eq(1,LiveLogic.skyPhase429(456,456,1035),"fajar saat terbit");
+        eq(2,LiveLogic.skyPhase429(720,456,1035),"siang tengah hari");
+        eq(3,LiveLogic.skyPhase429(1035,456,1035),"senja saat tenggelam");
+        eq(0,LiveLogic.skyPhase429(60,456,1035),"malam dini hari");
+        eq(2,LiveLogic.skyPhase429(720,-1,-1),"siang tebakan tanpa data");
+        eq(0,LiveLogic.daylightProgress429(456,456,1035),"progres terbit 0");
+        eq(100,LiveLogic.daylightProgress429(1100,456,1035),"progres malam 100");
+        eq(-1,LiveLogic.daylightProgress429(720,-1,-1),"progres tanpa data");
+        isTrue(LiveLogic.daylightProgress429(745,456,1035)>45
+            &&LiveLogic.daylightProgress429(745,456,1035)<55,
+            "progres tengah hari ~50");
+        isTrue("tenggelam 2j 14m lagi".equals(
+            LiveLogic.sunCountdown429(901,456,1035)),"hitung mundur tenggelam");
+        isTrue("terbit 5j 36m lagi".equals(
+            LiveLogic.sunCountdown429(120,456,1035)),"hitung mundur terbit");
+        isTrue("".equals(LiveLogic.sunCountdown429(720,-1,-1)),
+            "hitung mundur tanpa data kosong");
+        isTrue("14 km/jam".equals(LiveLogic.windSpeedLabel429(14,0)),
+            "satuan angin km/jam");
+        isTrue("4 m/detik".equals(LiveLogic.windSpeedLabel429(14,1)),
+            "satuan angin m/detik");
+        isTrue("8 knot".equals(LiveLogic.windSpeedLabel429(14,2)),
+            "satuan angin knot");
+        eq(0,LiveLogic.windCategory429(2),"windsock tenang");
+        eq(1,LiveLogic.windCategory429(14),"windsock sepoi");
+        eq(2,LiveLogic.windCategory429(30),"windsock kencang");
+        eq(3,LiveLogic.windCategory429(48),"windsock badai");
+        isTrue("-2\u00b0C".equals(LiveLogic.tempLabel429(-2,false,true)),
+            "suhu celsius");
+        isTrue("28\u00b0F".equals(LiveLogic.tempLabel429(-2,true,true)),
+            "suhu fahrenheit");
+        isTrue("--\u00b0".equals(LiveLogic.tempLabel429(-2,false,false)),
+            "suhu belum ada data jujur");
+        double[] ft=LiveLogic.forecastTemps429(
+            "0,5,-2.0;2,40,-1.5;rusak;61,90,0.5",12);
+        eq(3,ft.length,"sparkline lewati entri rusak");
+        near(-1.5,ft[1],0.001,"sparkline nilai tengah");
+        eq(0,LiveLogic.forecastTemps429("",12).length,
+            "sparkline csv kosong");
+        eq(1,LiveLogic.widgetPageNext429(0,4),"halaman widget maju");
+        eq(0,LiveLogic.widgetPageNext429(3,4),"halaman widget memutar");
+        eq(0,LiveLogic.widgetPageNext429(2,1),"halaman tunggal diam");
+        isTrue("\u25cf\u25cb\u25cb".equals(
+            LiveLogic.widgetDots429(0,3)),"titik halaman awal");
+        isTrue("\u25cb\u25cf\u25cb".equals(
+            LiveLogic.widgetDots429(1,3)),"titik halaman tengah");
+        isTrue(LiveLogic.sceneChipSelected429(null,""),
+            "chip GPS terpilih tanpa kunci");
+        isTrue(LiveLogic.sceneChipSelected429("KR","KR"),
+            "chip Korea terpilih terkunci");
+        isTrue(!LiveLogic.sceneChipSelected429("KR","JP"),
+            "chip Jepang tidak terpilih");
+        eq(0xFFFFC978,LiveLogic.weatherAccent429(0),"aksen cerah emas");
+        eq(0xFF7FC4E8,LiveLogic.weatherAccent429(61),"aksen hujan biru");
         System.out.println("Uji LiveLogic/LiveState: "+checks+" pemeriksaan, "
             +failures+" gagal");
         if(failures>0)System.exit(1);

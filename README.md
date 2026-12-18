@@ -1,6 +1,6 @@
-# Sailfish Live Wallpaper
+# Living Geographic Ambience
 
-Live wallpaper Android gaya **Sailfish OS Ambience** yang benar-benar hidup:
+Live wallpaper Android **Living Geographic Ambience** yang benar-benar hidup:
 tiga lanskap berlapis (Korea, Jepang, Mercusuar) yang mengikuti **waktu,
 cuaca, musim, astronomi, hari libur, dan data live asli** — bukan gambar
 konsep yang ditempel. Matahari dan bulan bergerak di posisi azimuth/elevasi
@@ -9,17 +9,19 @@ mencair, pesawat asli melintas mengikuti negara lanskap, dan panel simulasi
 di aplikasi bisa memutar satu hari, satu tahun musim, sampai ramalan cuaca
 24 jam.
 
-> Proyek pribadi Wahyu untuk pemakaian sendiri. Terinspirasi bahasa desain
-> Sailfish OS (ambience, tipografi ringan); bukan produk Jolla dan tidak
-> memakai aset proprietary Sailfish UI/Silica.
+> Proyek pribadi Wahyu untuk pemakaian sendiri. Nama tampil resmi
+> **Living Geographic Ambience** (bukan Sailfish lagi); package internal
+> tetap `id.wahyu.sailfishwallpaper` supaya update menimpa instalasi
+> sebelumnya dan data tidak hilang.
 
 ## Versi terakhir
 
 | Hal | Nilai |
 |---|---|
-| Versi | **v4.0.28** |
-| versionCode | **159** |
-| versionName | **4.0.28** |
+| Versi | **v4.0.29** |
+| versionCode | **160** |
+| versionName | **4.0.29** |
+| APK v4.0.29 | `Living-Geographic-Ambience-v4.0.29.apk` 81.922.408 byte, SHA256 `21b58efd4b9abf4469de8d45d6ae27ff75c402733b905f896731e956993ed661`, package berdampingan `id.wahyu.sailfishwallpaper.test` 160/4.0.29, label "Living Geographic Ambience" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK v4.0.28 | `Sailfish-Live-Wallpaper-v4.0.28.apk` 81.953.174 byte, SHA256 `0e7f7da324f175d83260bc2668c3cc6d97d3bd011762991d21b8da548c34e54f`, package berdampingan `id.wahyu.sailfishwallpaper.test` 159/4.0.28, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK v4.0.27 | `Sailfish-Live-Wallpaper-v4.0.27.apk` 81.936.790 byte, SHA256 `7394fd043857518bf907489de5444b61d727e8387b8d6f6a675e6c12c224966e`, package berdampingan `id.wahyu.sailfishwallpaper.test` 158/4.0.27, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK v4.0.26 | `Sailfish-Live-Wallpaper-v4.0.26.apk` 81.928.598 byte, SHA256 `bab8471ce7c1d954d8daaf7f3995e7fbaa4c3dd5feb4649139f1508b632e7682`, package berdampingan `id.wahyu.sailfishwallpaper.test` 157/4.0.26, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
@@ -27,9 +29,9 @@ di aplikasi bisa memutar satu hari, satu tahun musim, sampai ramalan cuaca
 | APK v4.0.24 | `Sailfish-Live-Wallpaper-v4.0.24.apk` 81.916.310 byte, SHA256 `bb0e58f440b39af38a27294c7b47ae737f3ea4ce0112b72e45cdf3ef47c81698`, package berdampingan `id.wahyu.sailfishwallpaper.test` 155/4.0.24, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK v4.0.23 | `Sailfish-Live-Wallpaper-v4.0.23.apk` 81.932.694 byte, SHA256 `8e0c1c20d6d29c36804d8e51f825048ecdac0f39cca5c213665e40a11bc5b748`, package berdampingan `id.wahyu.sailfishwallpaper.test` 154/4.0.23, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK v4.0.22 | `Sailfish-Live-Wallpaper-v4.0.22.apk` 81.899.926 byte, SHA256 `b5243d7a32bfae645e1092c50dedc9f4de08f4c715fed9281f0c5c259ed2b202`, package berdampingan `id.wahyu.sailfishwallpaper.test` 153/4.0.22, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
-| Package | `id.wahyu.sailfishwallpaper` (final); build berdampingan internal tetap `id.wahyu.sailfishwallpaper.test` supaya menimpa instalasi sebelumnya dan v4.0.11 tidak disentuh — nama file APK `Sailfish-Live-Wallpaper-v4.0.22.apk` dan label aplikasi TANPA kata Tes/Test |
+| Package | `id.wahyu.sailfishwallpaper` (final); build berdampingan internal tetap `id.wahyu.sailfishwallpaper.test` supaya menimpa instalasi sebelumnya dan v4.0.11 tidak disentuh — nama file APK `Living-Geographic-Ambience-v4.0.29.apk` dan label aplikasi TANPA kata Tes/Test |
 | Platform | Android, Java murni + Canvas, minSdk 26, targetSdk 34 |
-| Uji otomatis | **703 pemeriksaan, 0 gagal**; aset 46/46 cocok manifest |
+| Uji otomatis | **766 pemeriksaan, 0 gagal**; aset 46/46 cocok manifest |
 | ZIP/APK v4.0.21 | APK tes `id.wahyu.sailfishwallpaper.test` 152/4.0.21-test, menimpa APK tes sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK tes v4.0.21 | 81.875.350 byte. SHA256 `872d87341e8b40baf690212886cb2e019c160d683b9896b09dfc6bb7cb3c0f17`, sertifikat tes sama `6a0b7b6d…553f` |
 | ZIP v4.0.11 | 80.455.049 byte. SHA256 `6529c660daa5be7527f5de86b4498b7b257e9366b5937b1472b656b814ba56c8` |
@@ -41,6 +43,105 @@ dibuka di HP Wahyu (lihat v4.0.22). Final package asli tetap
 ditahan sampai Wahyu eksplisit meminta final.
 
 ## Perubahan per versi (ditambah / diperbaiki / dibuang)
+
+### v4.0.29 (160)
+
+- NAMA BARU: label aplikasi, wallpaper, dan widget menjadi
+  **Living Geographic Ambience** (bukan Sailfish lagi);
+  nama file APK
+  `Living-Geographic-Ambience-v4.0.29.apk`. Package internal
+  tetap `id.wahyu.sailfishwallpaper` (+ berdampingan `.test`)
+  supaya menimpa instalasi sebelumnya, data/pengaturan tidak
+  hilang, v4.0.11 lama tidak disentuh.
+- PANEL didesain ulang: hero nama + pil versi, bingkai
+  pratinjau membulat bertepi cahaya, kartu kaca bergradasi
+  beraksen garis cahaya, judul kelompok simulasi, chip
+  terpilih gradasi teal, tombol/slider/field kaca, bar
+  navigasi melayang senada, baris changelog lama di panel
+  data live dibuang.
+- WIDGET didesain ulang: kartu kaca gradasi, merek kecil di
+  atas, jam ringan + tanggal kiri, garis pemisah, tempat/
+  cuaca + scene/hari besar kanan (aksen hangat).
+- WIDGET SEPULUH VARIAN (permintaan Wahyu: dulu cuma 1):
+  Klasik 4x2 (provider lama, widget terpasang tidak
+  berubah), Jam Mini 1x1, Suhu Mini 1x1, Jam + Cuaca 2x1,
+  Angin 2x1 (kecepatan/arah/hembusan live), Cuaca Detail
+  2x2 (lembap/UV/AQI/peluang hujan/jarak pandang),
+  Matahari + Bulan 2x2 (terbit/tenggelam + fase), Bar
+  Tipis 4x1, Hari Besar 4x2 (hari besar/musim/lanskap),
+  Dashboard 4x3 (semua sekaligus). Satu mesin update
+  bersama, jam TextClock hidup, data cache live yang sama,
+  belum ada data = jujur "memuat"; scheduler mengenali
+  varian mana pun; previewLayout untuk pemilih widget
+  Android baru. Logika murni kompas/angin/terbit/AQI
+  teruji, tes 731/0 (+13).
+- WIDGET INTERAKTIF (permintaan Wahyu "lebih interaktif
+  dan josss"): latar LANGIT HIDUP bitmap mengikuti fase
+  jam asli (malam berbintang/fajar/siang/senja) + cuaca
+  (hujan bergaris, salju berbintik, kabut, badai),
+  pendaran matahari bergerak mengikuti progres
+  terbit->tenggelam; tombol refresh paksa data live
+  dengan keadaan memperbarui terlihat; chip scene
+  GPS/Korea/Jepang/Mercusuar (Klasik/Hari Besar/
+  Dashboard) ketuk langsung mengunci lanskap wallpaper;
+  tombol halaman menggilir info per widget terpasang
+  (ringkas/angin-detail/langit/ramalan, titik halaman);
+  panah windsock bitmap arah tiup + warna kategori
+  kecepatan, ketuk Angin menggilir satuan
+  km/jam-m/detik-knot; ketuk Suhu Mini/Jam+Cuaca
+  menggilir °C/°F; gambar fase bulan asli + bar
+  perjalanan matahari + hitung mundur terbit/tenggelam;
+  sparkline suhu ramalan 12 jam data hourly asli; ketuk
+  jam membuka panel simulasi aplikasi. Subclass widget
+  jadi nested public static (manifest receiver harus
+  bisa diinstansiasi sistem). Logika murni fase
+  langit/progres/hitung mundur/satuan/halaman/
+  sparkline/chip teruji, tes 766/0 (+35).
+- IKON didesain ulang VEKTOR murni (adaptive icon latar +
+  depan XML): langit gradasi, matahari gradasi + sabit
+  bulan, gunung berlapis, danau, Namsan gemuk, dahan
+  sakura + magpie, bendera kecil. PNG mercusuar lama
+  dibuang — ikon kini ikut repo, tidak lagi hanya lokal.
+- MESIN DATA refresh/cache/provider didesain ulang: satu
+  rencana refresh murni teruji `refreshPlan429` (kanal
+  cuaca/pesawat/ISS/aux, offline/layar-mati/doze tidak
+  menghukum throttle/backoff/breaker), kanal aux + pesawat
+  jalan PARALEL dengan rantai cuaca di executor berbatas 3
+  thread (dulu berurutan satu thread), urutan fallback
+  cuaca mengikuti skor kesehatan provider (EWMA sukses +
+  latensi persisten, provider utama dipin, breaker tetap
+  gerbang keras), cache HTTP bersyarat ETag/Last-Modified
+  untuk aux kecil (JMA/METAR/Kp/hari libur/terbit-terbenam,
+  304 = badan cache, hemat data), keadaan cache
+  stale-while-revalidate eksplisit, panel menampilkan
+  kesehatan provider + refresh terakhir. User-Agent nama
+  baru. Tes 718/0 (+15 tes mesin data).
+- GUNUNG LIMA PUNCAK (일월오봉도) didesain ulang: lapisan
+  jauh lima puncak asimetris lebar, tertinggi bergeser dari
+  tengah (x0,475), pelana lembah di antaranya, faset
+  cahaya/bayangan per puncak, palet pigmen mineral
+  azurit-sage/malakit/cheongnok dilembutkan aerial
+  perspective. Tanpa border line/outline, siluet tegas
+  beda warna bidang, cache statis + z-order apartemen di
+  depan gunung + windsock puncak depan tidak berubah.
+- RANTING MENEMPEL (koreksi Wahyu: ranting tidak
+  menempel kaya mengambang): batang induk tebal masuk
+  dari pojok kiri atas keluar layar, semua dahan
+  berangkat dari simpul/collar di batang itu, bunga/
+  daun/kuncup bertangkai ke titik dahan/ranting, lapisan
+  daun acak + kuncup acak + sprite sakura acak dibuang,
+  daun mengarah keluar mengikuti tangkai, area hinggap
+  dikosongkan dan dahan hinggap persis di bawah kaki
+  magpie; tupai, lampion dahan, dan bokjumeoni
+  diselaraskan ke dahan baru.
+- Preview: `preview-v4.0.29-panel-widget-ikon.jpg` +
+  `preview-v4.0.29-gunung-lima-puncak.jpg` +
+  `preview-v4.0.29-ranting-menempel.jpg` +
+  `preview-v4.0.29-ranting-crop.jpg` +
+  `preview-v4.0.29-widget-10-varian.jpg` +
+  `preview-v4.0.29-widget-interaktif.jpg` (komposit
+  representatif, bukan screenshot HP). APK/ZIP/commit/push
+  TIDAK dibuat, menunggu perintah Wahyu.
 
 ### v4.0.28 (159)
 

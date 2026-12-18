@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v4.0.29 widget INTERAKTIF Living Geographic Ambience:
+     latar langit hidup (bitmap fase jam+cuaca), tombol
+     refresh, chip scene, halaman info. Ketuk badan = buka
+     aplikasi; tombol/chip punya aksi sendiri. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg">
+    <ImageView
+        android:id="@+id/widget_bg_img"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:contentDescription="@null"/>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:gravity="center_vertical"
+        android:padding="16dp">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="LIVING GEOGRAPHIC AMBIENCE"
+            android:textColor="#5AC8F0"
+            android:textSize="10sp"
+            android:textStyle="bold"
+            android:letterSpacing="0.18"
+            android:maxLines="1"
+            android:ellipsize="end"/>
+            <View android:layout_width="0dp" android:layout_height="1dp"
+                android:layout_weight="1"/>
+        <TextView
+            android:id="@+id/widget_refresh"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingLeft="9dp" android:paddingRight="9dp"
+            android:paddingTop="3dp" android:paddingBottom="3dp"
+            android:background="@drawable/widget_btn"
+            android:text="⟳"
+            android:textColor="#D6EAF5"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:maxLines="1"/>
+        </LinearLayout>
+        <TextClock
+            android:id="@+id/widget_clock"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:format24Hour="HH:mm"
+            android:format12Hour="HH:mm"
+            android:textColor="#FFFFFF"
+            android:textSize="42sp"
+            android:fontFamily="sans-serif-light"
+            android:includeFontPadding="false"
+            android:maxLines="1"/>
+        <TextClock
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:format24Hour="EEEE, d MMMM"
+            android:format12Hour="EEEE, d MMMM"
+            android:textColor="#BFE3F2"
+            android:textSize="13sp"
+            android:includeFontPadding="false"
+            android:maxLines="1"/>
+        <TextView
+            android:id="@+id/widget_place"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:textColor="#FFFFFF"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:maxLines="2"
+            android:ellipsize="end"/>
+        <TextView
+            android:id="@+id/widget_sub"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:textColor="#FFC978"
+            android:textSize="13sp"
+            android:maxLines="2"
+            android:ellipsize="end"/>
+        <TextView
+            android:id="@+id/widget_extra"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:textColor="#BFE3F2"
+            android:textSize="13sp"
+            android:maxLines="2"
+            android:ellipsize="end"/>
+        <TextView
+            android:id="@+id/widget_extra2"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:textColor="#BFE3F2"
+            android:textSize="13sp"
+            android:maxLines="2"
+            android:ellipsize="end"/>
+        <ImageView
+            android:id="@+id/widget_spark_img"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:layout_marginTop="6dp"
+            android:scaleType="fitXY"
+            android:contentDescription="@null"/>
+        <ProgressBar
+            android:id="@+id/widget_sun_progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="6dp"
+            android:layout_marginTop="7dp"
+            android:max="100"
+            android:progress="0"
+            android:progressDrawable="@drawable/widget_progress"/>
+        <TextView
+            android:id="@+id/widget_countdown"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textColor="#8FE3FF"
+            android:textSize="12sp"
+            android:maxLines="1"
+            android:ellipsize="end"/>
+        <TextView
+            android:id="@+id/widget_dots"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textColor="#8FE3FF"
+            android:textSize="10sp"
+            android:maxLines="1"
+            android:ellipsize="end"/>
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="9dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+            <TextView
+                android:id="@+id/widget_chip_gps"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginRight="6dp"
+                android:paddingLeft="10dp" android:paddingRight="10dp"
+                android:paddingTop="4dp" android:paddingBottom="4dp"
+                android:background="@drawable/widget_chip"
+                android:text="GPS"
+                android:textColor="#D6EAF5"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:maxLines="1"/>
+            <TextView
+                android:id="@+id/widget_chip_kr"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginRight="6dp"
+                android:paddingLeft="10dp" android:paddingRight="10dp"
+                android:paddingTop="4dp" android:paddingBottom="4dp"
+                android:background="@drawable/widget_chip"
+                android:text="Korea"
+                android:textColor="#D6EAF5"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:maxLines="1"/>
+            <TextView
+                android:id="@+id/widget_chip_jp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginRight="6dp"
+                android:paddingLeft="10dp" android:paddingRight="10dp"
+                android:paddingTop="4dp" android:paddingBottom="4dp"
+                android:background="@drawable/widget_chip"
+                android:text="Jepang"
+                android:textColor="#D6EAF5"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:maxLines="1"/>
+            <TextView
+                android:id="@+id/widget_chip_other"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginRight="6dp"
+                android:paddingLeft="10dp" android:paddingRight="10dp"
+                android:paddingTop="4dp" android:paddingBottom="4dp"
+                android:background="@drawable/widget_chip"
+                android:text="Mercusuar"
+                android:textColor="#D6EAF5"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:maxLines="1"/>
+            <View android:layout_width="0dp" android:layout_height="1dp"
+                android:layout_weight="1"/>
+        <TextView
+            android:id="@+id/widget_page"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingLeft="9dp" android:paddingRight="9dp"
+            android:paddingTop="3dp" android:paddingBottom="3dp"
+            android:background="@drawable/widget_btn"
+            android:text="›"
+            android:textColor="#D6EAF5"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:maxLines="1"/>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

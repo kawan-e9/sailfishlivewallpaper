@@ -361,14 +361,29 @@ public final class MainActivity extends Activity {
         super.onCreate(b);
         LiveEngine.restoreSettingsIfNeeded(this); // v3.5.4 pengaturan tersimpan
         LinearLayout col=new LinearLayout(this); col.setOrientation(LinearLayout.VERTICAL);
-        col.setBackgroundColor(0xFF03101F);
+        // v4.0.29 desain ulang panel: latar gradasi atmosfer
+        // dalam, hero nama baru, kartu kaca, chip/tombol satu
+        // bahasa desain dengan widget + ikon.
+        col.setBackground(glassBg(new int[]{0xFF04101F,0xFF082238,0xFF03101F},0));
         // v3.9.7 ruang bawah untuk bar navigasi melayang
-        col.setPadding(dp(22),dp(28),dp(22),dp(96));
-        TextView title=text("Sailfish Live Wallpaper v4.0.28",28,true); col.addView(title);
-        TextView sub=text("Korea \u00b7 Jepang \u00b7 Mercusuar \u2014 cuaca, langit, "
-            +"pesawat, musim, dan hari besar live.",14,false);
-        sub.setTextColor(0xFF9FC6DE);
-        sub.setPadding(0,dp(6),0,dp(14)); col.addView(sub);
+        col.setPadding(dp(20),dp(30),dp(20),dp(100));
+        TextView eyebrow=text("L I V I N G   G E O G R A P H I C",11,true);
+        eyebrow.setTextColor(0xFF5AC8F0); col.addView(eyebrow);
+        TextView title=text("Living Geographic\nAmbience",34,true);
+        title.setLineSpacing(0,1.02f);
+        title.setPadding(0,dp(4),0,0); col.addView(title);
+        TextView sub=text("Denyut geografis Seoul, kawasan Fuji, dan pesisir "
+            +"Mercusuar \u2014 cahaya, cuaca, musim, astronomi, dan hari "
+            +"besar yang hidup apa adanya.",14,false);
+        sub.setTextColor(0xFFB9D9EA);
+        sub.setPadding(0,dp(8),0,dp(12)); col.addView(sub);
+        TextView verPill=text("v4.0.29  \u00b7  Korea \u00b7 Jepang \u00b7 Mercusuar",12,true);
+        verPill.setTextColor(0xFFFFC978); verPill.setGravity(Gravity.CENTER);
+        verPill.setPadding(dp(12),dp(6),dp(12),dp(6));
+        verPill.setBackground(glassBg(new int[]{0x334A2E0A,0x220A2438},16));
+        LinearLayout.LayoutParams pillLp=new LinearLayout.LayoutParams(-2,-2);
+        pillLp.setMargins(0,0,0,dp(16)); verPill.setLayoutParams(pillLp);
+        col.addView(verPill);
         TextView credits=text("Aset lisensi terbuka CC0/MIT (FreeSVG/OpenClipart, "
             +"Wikimedia Commons, Microsoft Fluent Emoji); Namsan gambar sendiri. "
             +"Detail: assets/sprites/LICENSES.txt.",12,false);
@@ -379,7 +394,19 @@ public final class MainActivity extends Activity {
         // sebagai tekstur, scroll tinggal menggeser tekstur itu
         // (bukan menggambar ulang scene tiap frame fling).
         preview.setLayerType(View.LAYER_TYPE_HARDWARE,null);
-        col.addView(preview,new LinearLayout.LayoutParams(-1,-2));
+        // bingkai pratinjau membulat bertepi cahaya tipis
+        preview.setClipToOutline(true);
+        preview.setOutlineProvider(new ViewOutlineProvider(){
+            public void getOutline(View v,Outline o){
+                o.setRoundRect(0,0,v.getWidth(),v.getHeight(),dp(26)); } });
+        LinearLayout previewFrame=new LinearLayout(this);
+        previewFrame.setOrientation(LinearLayout.VERTICAL);
+        previewFrame.setPadding(dp(5),dp(5),dp(5),dp(5));
+        previewFrame.setBackground(glassBg(
+            new int[]{0xFF123A56,0xFF0A2438},30));
+        previewFrame.setElevation(dp(6));
+        previewFrame.addView(preview,new LinearLayout.LayoutParams(-1,-2));
+        col.addView(previewFrame,new LinearLayout.LayoutParams(-1,-2));
         LinearLayout summaryCard=card(col,"Sekarang",null);
         phaseInfo=text("",15,true); phaseInfo.setTextColor(0xFF8FE3FF);
         phaseInfo.setPadding(0,0,0,dp(6)); summaryCard.addView(phaseInfo);
@@ -413,7 +440,7 @@ public final class MainActivity extends Activity {
                 invalidatePreview(); scheduleUpdateInfo(0);
             }
         });
-        summaryCard.addView(timeSlider);
+        tintSlider(timeSlider); summaryCard.addView(timeSlider);
         LinearLayout skyCard=card(col,"Langit & koordinat",null);
         geoInfo=text("",14,false); skyCard.addView(geoInfo);
         LinearLayout liveCard=card(col,"Data live",
@@ -434,7 +461,7 @@ public final class MainActivity extends Activity {
             +"mengikuti lokasi, cuaca, dan bulan aslimu.",13,false);
         simNote.setTextColor(0xFF9FC6DE);
         simNote.setPadding(0,0,0,dp(8)); simCard.addView(simNote);
-        simCard.addView(text("\u2460 Lanskap & cuaca",15,true));
+        simCard.addView(section("\u2460 Lanskap & cuaca"));
         simCard.addView(text("Negara / lanskap",14,true));
         simCard.addView(chipRow(new String[][]{{"Asli",""},{"Korea","KR"},{"Jepang","JP"},{"Mercusuar","OTHER"}},"country"));
         simCard.addView(text("Cuaca",14,true));
@@ -480,7 +507,7 @@ public final class MainActivity extends Activity {
         // v3.9.5 simulasi vegetasi 12 bulan eksplisit: chip
         // Jan-Des (permintaan Wahyu) + slider di bawahnya,
         // keduanya tersinkron lewat setSimMonth.
-        simCard.addView(text("\u2461 Musim & bulan",15,true));
+        simCard.addView(section("\u2461 Musim & bulan"));
         simCard.addView(text("Simulasi vegetasi 12 bulan",14,true));
         simCard.addView(chipRow(new String[][]{
             {"Asli","0"},{"Jan","1"},{"Feb","2"},{"Mar","3"},
@@ -501,7 +528,7 @@ public final class MainActivity extends Activity {
             public void onStopTrackingTouch(SeekBar sb){
                 userInteracting=false; invalidatePreview(); }
         });
-        simCard.addView(monthSlider);
+        tintSlider(monthSlider); simCard.addView(monthSlider);
         // v4.0.1 permintaan Wahyu: perpindahan musim langsung
         // diputar seperti simulasi 1 hari -- gugur -> dingin
         // gundul -> kuncup -> mekar semi -> daun muda tumbuh
@@ -528,7 +555,7 @@ public final class MainActivity extends Activity {
             invalidatePreview(); scheduleUpdateInfo(0);
         });
         simCard.addView(yearPlayButton);
-        simCard.addView(text("\u2462 Hari besar Korea & Jepang",15,true));
+        simCard.addView(section("\u2462 Hari besar Korea & Jepang"));
         // v4.0.25 memilih hari libur menyesuaikan scene,
         // musim, bulan daun, jam khas, angin, dan cuaca
         // otomatis; chip Asli memulihkan keadaan sebelumnya
@@ -576,7 +603,7 @@ public final class MainActivity extends Activity {
         simCard.addView(chipRow(new String[][]{
             {"Auto",""},{"Off (hari biasa)","OFF"},
             {"Major","MAJOR"},{"Minor","MINOR"}},"eventoverride"));
-        simCard.addView(text("\u2463 Langit, gerak & reset",15,true));
+        simCard.addView(section("\u2463 Langit, gerak & reset"));
         simCard.addView(text("Pesawat melintas (radar asli OpenSky)",14,true));
         simCard.addView(chipRow(new String[][]{
             {"Radar asli","0"},{"Simulasi melintas","1"},{"Tidak ada","2"},{"Starlink & heli","3"}},"plane"));
@@ -696,7 +723,7 @@ public final class MainActivity extends Activity {
                 applyDimLater.run();
             }
         });
-        lockCard.addView(dimSlider);
+        tintSlider(dimSlider); lockCard.addView(dimSlider);
         LinearLayout ambienceCard=card(col,"Ambience",null);
         String[][] modes={{"Hidup Otomatis — satu gambar, matahari & bulan berjalan","auto"},
             {"Water","element-water.webp"},{"Earth","element-earth.webp"},
@@ -728,7 +755,7 @@ public final class MainActivity extends Activity {
             try{ startActivity(i); }
             catch(Throwable t){
                 try{ startActivity(new Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)); }
-                catch(Throwable t2){ toast("Buka Pengaturan vivo → Wallpaper → Wallpaper hidup → Sailfish"); }
+                catch(Throwable t2){ toast("Buka Pengaturan vivo → Wallpaper → Wallpaper hidup → Living Geographic Ambience"); }
             }
         }));
         installCard.addView(button("Daftar wallpaper hidup",v->{
@@ -771,12 +798,16 @@ public final class MainActivity extends Activity {
             et.setInputType(android.text.InputType.TYPE_CLASS_TEXT
                 |android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
             et.setTextColor(Color.WHITE); et.setHintTextColor(0xFF9FC6DE);
+            et.setPadding(dp(14),dp(12),dp(14),dp(12));
+            et.setBackground(glassBg(new int[]{0x66123A56,0x440A2438},14));
             keyFields[i]=et; keyCard.addView(et);
         }
         final EditText proxyField=new EditText(this);
         proxyField.setHint("URL proxy https opsional (key di backend/env)");
         proxyField.setText(DataProviders.proxyBase(this));
         proxyField.setTextColor(Color.WHITE); proxyField.setHintTextColor(0xFF9FC6DE);
+        proxyField.setPadding(dp(14),dp(12),dp(14),dp(12));
+        proxyField.setBackground(glassBg(new int[]{0x66123A56,0x440A2438},14));
         keyCard.addView(proxyField);
         keyCard.addView(button("Simpan API key / proxy",v->{
             for(int i=0;i<keyFields.length;i++){
@@ -860,7 +891,7 @@ public final class MainActivity extends Activity {
             try{ startActivity(i); }
             catch(Throwable t){
                 try{ startActivity(new Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)); }
-                catch(Throwable t2){ toast("Buka Pengaturan vivo \u2192 Wallpaper \u2192 Wallpaper hidup \u2192 Sailfish"); }
+                catch(Throwable t2){ toast("Buka Pengaturan vivo \u2192 Wallpaper \u2192 Wallpaper hidup \u2192 Living Geographic Ambience"); }
             }
         }));
         TextView note=text(brandGuideText(),12,false);
@@ -880,15 +911,14 @@ public final class MainActivity extends Activity {
         // Bawah) -- sekali ketuk langsung melompat, dari posisi
         // scroll mana pun, tanpa menggulir jauh.
         FrameLayout root=new FrameLayout(this);
-        root.setBackgroundColor(0xFF03101F);
+        root.setBackground(glassBg(new int[]{0xFF04101F,0xFF082238},0));
         root.addView(sv,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout nav=new LinearLayout(this);
         nav.setOrientation(LinearLayout.HORIZONTAL);
         nav.setPadding(dp(6),dp(6),dp(6),dp(6));
-        android.graphics.drawable.GradientDrawable navBg=
-            new android.graphics.drawable.GradientDrawable();
-        navBg.setColor(0xF20A2438); navBg.setCornerRadius(dp(28));
-        navBg.setStroke(dp(1),0xFF1E5A7A); nav.setBackground(navBg);
+        nav.setBackground(glassBg(
+            new int[]{0xF2143A56,0xF2081E33},30));
+        nav.setElevation(dp(10));
         nav.addView(navButton("\u2191 Atas",false,
             v->scrollToY397(0)));
         nav.addView(navButton("\u25c9 Simulasi",true,
@@ -913,6 +943,7 @@ public final class MainActivity extends Activity {
         // seketika, tidak menunggu ambil data saat diketuk
         Weather.ensureForecast408(this,null);
         updateInfo();
+        handleOpenSection429(getIntent());
         // v4.0.22 sesudah ditolak permanen jangan minta lagi
         // tiap cold open: sistem menolak seketika dan toast
         // "tanpa izin lokasi" muncul berulang. Pengguna tetap
@@ -938,6 +969,30 @@ public final class MainActivity extends Activity {
                     ?"Lokasi aktif — wallpaper mengikuti tempatmu"
                     :"Tanpa izin lokasi: cadangan Daeso · Eumseong");}));
         }
+    }
+    /** v4.0.29 widget interaktif: ketuk jam widget membuka
+     *  panel simulasi langsung; ketuk badan widget ke atas. */
+    @Override protected void onNewIntent(Intent intent){
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleOpenSection429(intent);
+    }
+    private void handleOpenSection429(Intent intent){
+        try{
+            if(intent==null)return;
+            String section=intent.getStringExtra("openSection");
+            if(section==null)return;
+            intent.removeExtra("openSection");
+            if(handler==null)return;
+            handler.postDelayed(()->{
+                try{
+                    if("simulasi".equals(section)
+                            &&simCardView!=null)
+                        scrollToY397(simCardView.getTop()-dp(10));
+                    else scrollToY397(0);
+                }catch(Throwable ignored){}
+            },350);
+        }catch(Throwable ignored){}
     }
     @Override protected void onResume(){super.onResume();LiveScheduler.schedule(this);
         choreographer().removeFrameCallback(tickFrame);
@@ -1078,27 +1133,27 @@ public final class MainActivity extends Activity {
             +"utama (dan Layar kunci bila mau).";
         if(brandFamily().equals("samsung"))
             return "Samsung One UI: Pengaturan \u2192 Aplikasi \u2192 "
-                +"Sailfish Live Wallpaper \u2192 Baterai \u2192 Tanpa "
+                +"Living Geographic Ambience \u2192 Baterai \u2192 Tanpa "
                 +"batas. Lalu Pengaturan \u2192 Perawatan perangkat "
                 +"\u2192 Baterai \u2192 Batas penggunaan latar belakang: "
-                +"keluarkan Sailfish dari Aplikasi tidur / tidur nyenyak, "
+                +"keluarkan Ambience dari Aplikasi tidur / tidur nyenyak, "
                 +"dan tambahkan ke Aplikasi yang tidak pernah tidur. "
                 +"Matikan juga \u201cLetakkan aplikasi tak terpakai ke "
                 +"tidur\u201d bila wallpaper berhenti memperbarui."
                 +common;
         if(vivoChinaRom())
             return "vivo OriginOS China ROM: iManager \u2192 App manager "
-                +"\u2192 Autostart: nyalakan Sailfish. iManager \u2192 "
+                +"\u2192 Autostart: nyalakan Ambience. iManager \u2192 "
                 +"Battery \u2192 Background power consumption: izinkan "
-                +"Sailfish jalan di latar. Pengaturan \u2192 Apps \u2192 "
-                +"Sailfish \u2192 Permissions: lokasi selalu, mulai di "
-                +"latar, pop-up latar. Kunci Sailfish di layar aplikasi "
+                +"Ambience jalan di latar. Pengaturan \u2192 Apps \u2192 "
+                +"Ambience \u2192 Permissions: lokasi selalu, mulai di "
+                +"latar, pop-up latar. Kunci Ambience di layar aplikasi "
                 +"terbaru (geser turun / ikon gembok) agar tidak dibersihkan."
                 +common;
         if(brandFamily().equals("vivo"))
             return "vivo OriginOS: Pengaturan \u2192 Aplikasi \u2192 "
-                +"Sailfish \u2192 Baterai \u2192 tanpa batas; nyalakan "
-                +"Auto-start / Background Running; kunci Sailfish di "
+                +"Ambience \u2192 Baterai \u2192 tanpa batas; nyalakan "
+                +"Auto-start / Background Running; kunci Ambience di "
                 +"layar aplikasi terbaru agar tidak dibersihkan."
                 +common;
         return "vivo OriginOS: nyalakan Auto-start/Background Running "
@@ -1139,7 +1194,7 @@ public final class MainActivity extends Activity {
             try{
                 Intent i=new Intent(); i.setComponent(new ComponentName(t[0],t[1]));
                 i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(i);
-                toast("Batas latar belakang: keluarkan Sailfish dari aplikasi "
+                toast("Batas latar belakang: keluarkan Ambience dari aplikasi "
                     +"tidur, tambahkan ke tidak pernah tidur");
                 return;
             }catch(Throwable ignored){}
@@ -1147,7 +1202,7 @@ public final class MainActivity extends Activity {
         try{
             startActivity(new Intent(
                 android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
-            toast("Pilih Sailfish \u2192 Tanpa batas, lalu cek aplikasi tidur "
+            toast("Pilih Ambience \u2192 Tanpa batas, lalu cek aplikasi tidur "
                 +"di Perawatan perangkat \u2192 Baterai");
         }catch(Throwable t){ openAppSettings(); }
     }
@@ -1155,7 +1210,7 @@ public final class MainActivity extends Activity {
         try{ startActivity(new Intent(
             android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
             android.net.Uri.parse("package:"+getPackageName())));
-        }catch(Throwable ignored){ toast("Buka Pengaturan \u2192 Aplikasi \u2192 Sailfish Live Wallpaper"); }
+        }catch(Throwable ignored){ toast("Buka Pengaturan \u2192 Aplikasi \u2192 Living Geographic Ambience"); }
     }
     /** Layar auto-start OriginOS/iQOO; nama komponen beda antar versi,
      *  dicoba berurutan, cadangan terakhir Info aplikasi. */
@@ -1172,7 +1227,7 @@ public final class MainActivity extends Activity {
             try{
                 Intent i=new Intent(); i.setComponent(new ComponentName(t[0],t[1]));
                 i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(i);
-                toast("Nyalakan Auto-start / Background Running untuk Sailfish");
+                toast("Nyalakan Auto-start / Background Running untuk Ambience");
                 return;
             }catch(Throwable ignored){}
         }
@@ -1705,12 +1760,9 @@ public final class MainActivity extends Activity {
                 simBadge.setText(act?"\u25cf MODE SIMULASI AKTIF"
                     :"\u25cf DATA CUACA ASLI");
                 simBadge.setTextColor(act?0xFFFFC978:0xFF9FE8B0);
-                android.graphics.drawable.GradientDrawable bg=
-                    new android.graphics.drawable.GradientDrawable();
-                bg.setColor(act?0x664A2E0A:0x660A3A2A);
-                bg.setCornerRadius(dp(14));
-                bg.setStroke(dp(1),act?0xFFFFC978:0xFF9FE8B0);
-                simBadge.setBackground(bg);
+                simBadge.setBackground(glassBg(act
+                    ?new int[]{0x994A2E0A,0x662E1C06}
+                    :new int[]{0x990A3A2A,0x6606221A},16));
             }
         }
         if(simStatus!=null){
@@ -1777,11 +1829,9 @@ public final class MainActivity extends Activity {
             Boolean prev=chipSelState.get(chip);
             if(prev==null||prev.booleanValue()!=sel){
                 chipSelState.put(chip,sel);
-                android.graphics.drawable.GradientDrawable g=
-                    new android.graphics.drawable.GradientDrawable();
-                g.setColor(sel?0xFF0E5A7A:0x660A2A52);
-                g.setCornerRadius(dp(18)); g.setStroke(dp(1),sel?0xFF8FE3FF:0xFF5AC8F0);
-                chip.setBackground(g);
+                chip.setBackground(glassBg(sel
+                    ?new int[]{0xFF12809E,0xFF0E5A7A}
+                    :new int[]{0x55123A56,0x330A2438},20));
                 chip.setTextColor(sel?Color.WHITE:0xFFD6EAF5);
             }
         }
@@ -1800,16 +1850,20 @@ public final class MainActivity extends Activity {
         TextView b=text(label,15,true);
         b.setGravity(Gravity.CENTER);
         b.setTextColor(primary?Color.WHITE:0xFFD6EAF5);
-        android.graphics.drawable.GradientDrawable g=
-            new android.graphics.drawable.GradientDrawable();
-        g.setColor(primary?0xFF0E5A7A:0x00000000);
-        g.setCornerRadius(dp(22));
-        if(primary)g.setStroke(dp(1),0xFF5AC8F0);
-        b.setBackground(g); b.setClickable(true); b.setFocusable(true);
+        if(primary)b.setBackground(glassBg(
+            new int[]{0xFF12809E,0xFF0E5A7A},24));
+        b.setClickable(true); b.setFocusable(true);
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(
             0,-1,1f);
         lp.setMargins(dp(3),0,dp(3),0); b.setLayoutParams(lp);
         b.setOnClickListener(click); return b;
+    }
+    private void tintSlider(SeekBar sb){
+        android.content.res.ColorStateList accent=
+            android.content.res.ColorStateList.valueOf(0xFF5AC8F0);
+        sb.setProgressTintList(accent); sb.setThumbTintList(accent);
+        sb.setProgressBackgroundTintList(
+            android.content.res.ColorStateList.valueOf(0xFF1E5A7A));
     }
     private int dp(int v){return Math.round(v*getResources().getDisplayMetrics().density);}
     private TextView text(String s,int sp,boolean bold){
@@ -1821,18 +1875,46 @@ public final class MainActivity extends Activity {
     }
     /** v3.7.6 kartu berkelompok: judul + subjudul opsional, isi
      *  ditambah pemanggil. Satu gaya untuk semua panel. */
+    /** v4.0.29 latar kaca bergradasi satu bahasa desain:
+     *  panel, chip, tombol, bar navigasi, widget, ikon. */
+    private android.graphics.drawable.GradientDrawable glassBg(
+            int[] colors,int radiusDp){
+        android.graphics.drawable.GradientDrawable g=
+            new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable
+                    .Orientation.TL_BR,colors);
+        g.setCornerRadius(dp(radiusDp));
+        if(radiusDp>0)g.setStroke(dp(1),0x405AC8F0);
+        return g;
+    }
+    /** Judul kelompok simulasi: aksen garis cahaya + teks. */
+    private TextView section(String s){
+        TextView t=text(s,16,true);
+        t.setTextColor(0xFF8FE3FF);
+        t.setPadding(0,dp(14),0,dp(6));
+        return t;
+    }
     private LinearLayout card(LinearLayout parent,String title,String subtitle){
         LinearLayout c=new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
-        c.setPadding(dp(16),dp(14),dp(16),dp(12));
-        android.graphics.drawable.GradientDrawable bg=
-            new android.graphics.drawable.GradientDrawable();
-        bg.setColor(0xFF0A2438); bg.setCornerRadius(dp(14));
-        bg.setStroke(dp(1),0xFF1E5A7A); c.setBackground(bg);
+        c.setPadding(dp(18),dp(16),dp(18),dp(14));
+        c.setBackground(glassBg(
+            new int[]{0xF20E2A42,0xE6081B2E},24));
+        c.setElevation(dp(4));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
-        lp.setMargins(0,dp(12),0,0); c.setLayoutParams(lp);
+        lp.setMargins(0,dp(14),0,0); c.setLayoutParams(lp);
         parent.addView(c);
-        TextView t=text(title,17,true); t.setPadding(0,0,0,dp(8)); c.addView(t);
+        LinearLayout head=new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        View accent=new View(this);
+        accent.setBackground(glassBg(
+            new int[]{0xFF5AC8F0,0xFF12809E},3));
+        LinearLayout.LayoutParams accLp=new LinearLayout.LayoutParams(dp(4),dp(20));
+        accLp.setMargins(0,0,dp(10),0); accent.setLayoutParams(accLp);
+        head.addView(accent);
+        head.addView(text(title,18,true));
+        head.setPadding(0,0,0,dp(8)); c.addView(head);
         if(subtitle!=null){
             TextView st=text(subtitle,13,false);
             st.setTextColor(0xFF9FC6DE); st.setPadding(0,0,0,dp(8)); c.addView(st);
@@ -1841,10 +1923,9 @@ public final class MainActivity extends Activity {
     }
     private TextView button(String label,View.OnClickListener click){
         TextView b=text(label,15,false); b.setGravity(Gravity.CENTER_VERTICAL);
-        b.setMinHeight(dp(54)); b.setPadding(dp(16),dp(13),dp(16),dp(13));
-        android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable();
-        g.setColor(0x660A2A52); g.setCornerRadius(dp(12)); g.setStroke(dp(1),0xFF5AC8F0);
-        b.setBackground(g); b.setClickable(true); b.setFocusable(true);
+        b.setMinHeight(dp(56)); b.setPadding(dp(16),dp(13),dp(16),dp(13));
+        b.setBackground(glassBg(new int[]{0xCC123A56,0x990A2438},16));
+        b.setClickable(true); b.setFocusable(true);
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
         lp.setMargins(0,dp(4),0,dp(4)); b.setLayoutParams(lp);
         b.setOnClickListener(click); return b;

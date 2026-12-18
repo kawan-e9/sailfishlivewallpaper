@@ -9246,11 +9246,19 @@ if(starA>0.02f){
     // tinggi/berbentuk gunung nyata (Wahyu: terlalu landai,
     // kurang gunung): puncak tumpul lebih tegas, lembah
     // lebih dalam, tetap bukan lima kerucut.
+    // v4.0.29 DESAIN ULANG gunung LIMA PUNCAK (일월오봉도):
+    // lapisan jauh lima puncak asimetris, tertinggi bergeser
+    // dari tengah (x0,47), pelana lembah di antaranya, bahu
+    // menurun ke tepi; lapisan tengah/depan tetap bahu
+    // hutan supaya lima puncak terbaca di langit, bukan lima
+    // kerucut identik. Tanpa border line/outline: siluet
+    // tegas dari beda warna bidang + faset cahaya per puncak.
     private static final float[][] MTN_FAR421={
-        {-.030f,.592f},{.050f,.566f},{.120f,.540f},{.180f,.522f},
-        {.250f,.536f},{.320f,.568f},{.390f,.540f},{.470f,.502f},
-        {.550f,.528f},{.630f,.572f},{.700f,.542f},{.780f,.518f},
-        {.860f,.544f},{.940f,.578f},{1.030f,.590f}};
+        {-.030f,.598f},{.030f,.568f},{.085f,.545f},{.145f,.562f},
+        {.205f,.572f},{.255f,.535f},{.315f,.558f},{.375f,.572f},
+        {.425f,.536f},{.475f,.505f},{.530f,.538f},{.590f,.572f},
+        {.650f,.548f},{.705f,.530f},{.760f,.556f},{.820f,.572f},
+        {.875f,.548f},{.930f,.568f},{1.030f,.594f}};
     private static final float[][] MTN_MID421={
         {-.030f,.650f},{.080f,.632f},{.170f,.604f},{.280f,.585f},
         {.370f,.606f},{.470f,.638f},{.560f,.606f},{.660f,.578f},
@@ -9261,8 +9269,9 @@ if(starA>0.02f){
         {.930f,.664f},{1.030f,.692f}};
     // puncak faset per lapisan: x,y puncak, x kaki kiri/kanan
     private static final float[][][] MTN_PEAKS421={
-        {{.180f,.522f,-.030f,.320f},{.470f,.502f,.320f,.630f},
-         {.780f,.518f,.630f,1.030f}},
+        {{.085f,.545f,-.030f,.205f},{.255f,.535f,.205f,.375f},
+         {.475f,.505f,.375f,.590f},{.705f,.530f,.590f,.820f},
+         {.875f,.548f,.820f,1.030f}},
         {{.280f,.585f,-.030f,.470f},{.660f,.578f,.470f,1.030f}},
         {{.340f,.642f,-.030f,.580f},{.820f,.638f,.580f,1.030f}}};
     // palet dasar siang kaya per lapisan (atas,bawah):
@@ -9281,8 +9290,11 @@ if(starA>0.02f){
     // tangga nilai diperlebar (jauh sage terang, tengah hijau
     // dalam, depan paling gelap) + gradasi mulai di punggungan
     // tiap lapis, bukan dari y0,50 yang sama untuk semua.
+    // palet pigmen mineral 일월오봉도 dilembutkan aerial
+    // perspective: jauh azurit-sage, tengah malakit dalam,
+    // depan cheongnok paling gelap
     private static final int[][] MTN_PAL421={
-        {0xFF9BD2AE,0xFF6FB287},{0xFF14663F,0xFF0F5234},
+        {0xFF8FC7B4,0xFF5E9A86},{0xFF14663F,0xFF0F5234},
         {0xFF0A4A2E,0xFF06351F}};
     private static final float MTN_BASE421=.718f;
     // path faset cahaya + punggungan di-cache per ukuran
@@ -9362,7 +9374,7 @@ if(starA>0.02f){
             c.save(); c.clipPath(mask);
             // gradasi vertikal kaya: terang di punggungan,
             // dalam di kaki
-            float gradTop=li==0?.500f:li==1?.575f:.635f;
+            float gradTop=li==0?.495f:li==1?.575f:.635f;
             mp.setShader(new LinearGradient(0,h*gradTop,0,
                 MTN_BASE421*h,new int[]{
                     lerpColor(MTN_PAL421[li][0],0xFFFFFFFF,.10f),
@@ -10678,16 +10690,25 @@ if(starA>0.02f){
      *  merah muda, daun muda, hijau pekat, warna gugur,
      *  gundul bersih tanpa salju di ranting). Satu pivot
      *  goyang yang sama dengan anchor magpie/daun/lampion.
-     *  Tanpa saveLayer. */
+     *  Tanpa saveLayer.
+     *  v4.0.29 koreksi Wahyu (ranting tidak menempel kaya
+     *  mengambang): batang induk tebal masuk dari pojok
+     *  kiri atas keluar layar, SEMUA dahan berangkat dari
+     *  simpul di batang itu, bunga/daun/kuncup bertangkai
+     *  ke titik dahan/ranting (tidak disebar acak), dahan
+     *  hinggap persis di bawah kaki magpie (0,252/0,097),
+     *  tupai/lampion/bokjumeoni diselaraskan ke dahan baru. */
     private void drawKoreaBranch428(Canvas c,int w,int h,long nowMs,
                                     float[] ph,float dim,float sway){
         // dahan: {x0,y0,x1,y1,x2,y2,lebar pangkal} kurva quad
+        // pangkal tiap dahan = simpul di batang induk
+        // (batang digambar di bawah, masuk dari pojok)
         float[][] limbs={
-            {-0.035f,0.006f,0.14f,0.028f,0.34f,0.052f,0.020f},
-            {0.02f,0.020f,0.20f,0.010f,0.46f,0.030f,0.011f},
-            {0.04f,0.038f,0.252f,0.086f,0.47f,0.108f,0.012f},
-            {0.06f,0.055f,0.20f,0.110f,0.38f,0.148f,0.009f},
-            {0.16f,0.040f,0.34f,0.070f,0.55f,0.082f,0.007f}};
+            {-0.010f,-0.005f,0.16f,0.008f,0.40f,0.030f,0.013f},
+            {0.025f,0.018f,0.24f,0.022f,0.52f,0.052f,0.010f},
+            {0.045f,0.040f,0.235f,0.118f,0.47f,0.122f,0.012f},
+            {0.065f,0.062f,0.21f,0.125f,0.40f,0.160f,0.009f},
+            {0.085f,0.080f,0.26f,0.145f,0.46f,0.175f,0.007f}};
         int bark=0xFF4A3428, barkDk=0xFF33241C, barkLt=0xFF6E5040;
         float bloom=ph[1], young=ph[3], green=Math.max(ph[4],ph[5]);
         float aut=Math.max(ph[6],ph[7]*0.7f);
@@ -10698,16 +10719,62 @@ if(starA>0.02f){
         // gumpalan daun/bunga belakang dahan (kedalaman)
         for(int li=0;li<limbs.length;li++){
             float[] L=limbs[li];
-            for(int i=0;i<16;i++){
-                float u=0.18f+0.82f*i/15f;
+            for(int i=0;i<10;i++){
+                float u=0.18f+0.82f*i/9f;
                 float hv=(float)LiveLogic.hash01(42810+li,i);
-                float x=quad428(L[0],L[2],L[4],u)
-                    +(hv-0.5f)*0.030f;
-                float y=quad428(L[1],L[3],L[5],u)
-                    +((float)LiveLogic.hash01(42820+li,i)-0.5f)*0.020f
-                    -0.006f;
-                branchCluster428(c,w,h,x,y,li*16+i,bloom,young,
-                    green,aut,dim,0.75f);
+                float ax=quad428(L[0],L[2],L[4],u);
+                float ay=quad428(L[1],L[3],L[5],u);
+                if(ax>0.18f&&ax<0.33f&&ay>0.065f&&ay<0.125f)
+                    continue; // area hinggap magpie kosong
+                float dir=i%2==0?-1f:1f;
+                float x=ax+(hv-0.5f)*0.014f;
+                float y=ay+dir*(0.007f+0.006f*hv);
+                branchCluster428(c,w,h,x,y,ax,ay,li*16+i,bloom,
+                    young,green,aut,dim,0.75f);
+            }
+        }
+        // BATANG INDUK: massa tebal masuk dari pojok kiri
+        // atas keluar layar, semua pangkal dahan menempel
+        // di badannya (tidak ada dahan mulai di udara)
+        {
+            Path trunk=new Path();
+            trunk.moveTo(-0.10f*w,-0.035f*h);
+            trunk.lineTo(0.004f*w,-0.030f*h);
+            trunk.quadTo(0.048f*w,0.010f*h,0.092f*w,0.072f*h);
+            trunk.quadTo(0.108f*w,0.092f*h,0.088f*w,0.098f*h);
+            trunk.quadTo(0.040f*w,0.062f*h,-0.010f*w,0.038f*h);
+            trunk.lineTo(-0.10f*w,0.030f*h);
+            trunk.close();
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(alpha(barkDk,(int)(255*dim)));
+            c.drawPath(trunk,p);
+            Path trunkFace=new Path();
+            trunkFace.moveTo(-0.10f*w,-0.035f*h);
+            trunkFace.lineTo(-0.004f*w,-0.030f*h);
+            trunkFace.quadTo(0.040f*w,0.008f*h,0.082f*w,0.068f*h);
+            trunkFace.quadTo(0.092f*w,0.086f*h,0.076f*w,0.090f*h);
+            trunkFace.quadTo(0.032f*w,0.054f*h,-0.016f*w,0.032f*h);
+            trunkFace.lineTo(-0.10f*w,0.024f*h);
+            trunkFace.close();
+            p.setColor(alpha(bark,(int)(255*dim)));
+            c.drawPath(trunkFace,p);
+            // alur kulit memanjang mengikuti batang + sorot tepi
+            for(int i=0;i<4;i++){
+                float t=i/3f;
+                line383(c,(-0.06f+0.05f*t)*w,(-0.012f+0.030f*t)*h,
+                    (0.045f+0.038f*t)*w,(0.045f+0.040f*t)*h,
+                    i%2==0?barkDk:barkLt,(int)(150*dim),
+                    Math.max(1f,w*0.0022f));
+            }
+            line383(c,0.012f*w,-0.028f*h,0.090f*w,0.072f*h,
+                barkLt,(int)(170*dim),Math.max(1.2f,w*0.003f));
+            // simpul/collar di pangkal tiap dahan
+            for(float[] L:limbs){
+                p.setColor(alpha(barkDk,(int)(240*dim)));
+                float nr=w*L[6]*0.85f;
+                tmpRect.set(L[0]*w-nr,L[1]*h-nr*0.72f,
+                    L[0]*w+nr,L[1]*h+nr*0.72f);
+                c.drawOval(tmpRect,p);
             }
         }
         // dahan utama menirus: segmen bayang lalu badan+sorot
@@ -10748,23 +10815,55 @@ if(starA>0.02f){
                 c.drawPath(lowerPath413,p);
                 p.setStyle(Paint.Style.FILL);
                 // ujung ranting: kuncup/bunga/daun kecil
-                branchCluster428(c,w,h,ex,ey,900+li*7+i,bloom,
-                    young,green,aut,dim,0.55f);
+                branchCluster428(c,w,h,
+                    ex+(ex-bx)*0.10f,ey+(ey-by)*0.10f,ex,ey,
+                    900+li*7+i,bloom,young,green,aut,dim,0.55f);
             }
         }
         // gumpalan depan lebih terang di sepanjang dahan
         for(int li=0;li<limbs.length;li++){
             float[] L=limbs[li];
-            for(int i=0;i<13;i++){
-                float u=0.24f+0.76f*i/12f;
+            for(int i=0;i<8;i++){
+                float u=0.24f+0.76f*i/7f;
                 float hv=(float)LiveLogic.hash01(42840+li,i);
                 if(hv>0.25f+0.75f*Math.max(bloom,leafAmt))continue;
-                float x=quad428(L[0],L[2],L[4],u)
-                    +(hv-0.5f)*0.024f;
-                float y=quad428(L[1],L[3],L[5],u)
-                    +((float)LiveLogic.hash01(42850+li,i)-0.5f)*0.016f;
-                branchCluster428(c,w,h,x,y,500+li*13+i,bloom,
-                    young,green,aut,dim,1f);
+                float ax=quad428(L[0],L[2],L[4],u);
+                float ay=quad428(L[1],L[3],L[5],u);
+                // area hinggap magpie dikosongkan: kaki dan
+                // dahan terlihat jelas menempel
+                if(ax>0.18f&&ax<0.33f&&ay>0.065f&&ay<0.125f)
+                    continue;
+                float dir=i%2==0?1f:-1f;
+                float x=ax+(hv-0.5f)*0.012f;
+                float y=ay+dir*(0.008f+0.006f*hv);
+                branchCluster428(c,w,h,x,y,ax,ay,500+li*13+i,
+                    bloom,young,green,aut,dim,1f);
+            }
+        }
+        // kuncup akhir dingin: menempel bertangkai pendek
+        // di sepanjang dahan, bukan titik acak mengambang
+        if(ph[0]>0.05f){
+            for(int li=0;li<limbs.length;li++){
+                float[] L=limbs[li];
+                int nb=(int)(7*ph[0]);
+                for(int i=0;i<nb;i++){
+                    float u=0.22f+0.72f*(i+0.5f)/Math.max(1,nb);
+                    float ax=quad428(L[0],L[2],L[4],u);
+                    float ay=quad428(L[1],L[3],L[5],u);
+                    float dir=i%2==0?-1f:1f;
+                    float x=ax+0.004f, y=ay+dir*0.009f;
+                    line383(c,ax*w,ay*h,x*w,y*h,0xFF5A4030,
+                        (int)(220*dim),Math.max(0.8f,w*0.0016f));
+                    float r=w*(0.0045f+0.004f*ph[0]);
+                    p.setStyle(Paint.Style.FILL);
+                    p.setColor(alpha(0xFFB85C70,
+                        (int)(220*dim*Math.min(1f,ph[0]*1.5f))));
+                    tmpRect.set(x*w-r*0.7f,y*h-r,x*w+r*0.7f,y*h+r);
+                    c.drawOval(tmpRect,p);
+                    p.setColor(alpha(0xFFF2AECB,
+                        (int)(160*dim*ph[0])));
+                    c.drawCircle(x*w,y*h-r*0.45f,r*0.42f,p);
+                }
             }
         }
         }finally{c.restoreToCount(sv);}
@@ -10774,10 +10873,15 @@ if(starA>0.02f){
     }
     /** Satu gumpalan bunga sakura / daun di ranting 428. */
     private void branchCluster428(Canvas c,int w,int h,float fx,
-            float fy,int seed,float bloom,float young,float green,
-            float aut,float dim,float scale){
+            float fy,float ax,float ay,int seed,float bloom,
+            float young,float green,float aut,float dim,float scale){
         float hv=(float)LiveLogic.hash01(42860,seed);
         float x=fx*w, y=fy*h;
+        // tangkai/petiole dari titik dahan ke gumpalan:
+        // bunga/daun selalu terlihat menempel, tidak
+        // mengambang di udara
+        line383(c,ax*w,ay*h,x,y,0xFF5A4632,(int)(215*dim),
+            Math.max(0.8f,w*0.0018f));
         if(bloom>0.04f&&hv<bloom+0.25f){
             float r=w*(0.013f+0.009f*hv)*scale
                 *(0.55f+0.45f*bloom);
@@ -10798,16 +10902,25 @@ if(starA>0.02f){
         float r=w*(0.014f+0.010f*hv)*scale*(0.6f+0.4f*amt);
         int sv=c.save();
         try{
-        c.translate(x,y); c.rotate(hv*360f);
+        // daun mengarah keluar mengikuti tangkainya
+        float ang=(float)Math.toDegrees(Math.atan2(
+            y-ay*h,x-ax*w))+90f+(hv-0.5f)*36f;
+        c.translate(x,y); c.rotate(ang);
         p.setStyle(Paint.Style.FILL);
         p.setColor(alpha(col,(int)(225*dim)));
-        tmpRect.set(-r*0.55f,-r,r*0.55f,r);
-        c.drawOval(tmpRect,p);
+        Path leaf=new Path();
+        leaf.moveTo(0,r*0.55f);
+        leaf.quadTo(r*0.62f,-r*0.10f,0,-r*1.15f);
+        leaf.quadTo(-r*0.62f,-r*0.10f,0,r*0.55f);
+        leaf.close(); c.drawPath(leaf,p);
         p.setColor(alpha(lerpColor(col,0xFFFFFFFF,0.28f),
             (int)(150*dim)));
-        tmpRect.set(-r*0.34f,-r*0.82f,r*0.10f,r*0.30f);
-        c.drawOval(tmpRect,p);
-        line383(c,0,-r*0.9f,0,r*0.9f,
+        Path leafLt=new Path();
+        leafLt.moveTo(0,r*0.30f);
+        leafLt.quadTo(r*0.34f,-r*0.16f,0,-r*0.92f);
+        leafLt.quadTo(-r*0.10f,-r*0.16f,0,r*0.30f);
+        leafLt.close(); c.drawPath(leafLt,p);
+        line383(c,0,r*0.5f,0,-r*1.05f,
             lerpColor(col,0xFF1E3A24,0.45f),(int)(170*dim),
             Math.max(0.8f,w*0.0016f));
         }finally{c.restoreToCount(sv);}
@@ -10852,31 +10965,11 @@ if(starA>0.02f){
         // sprite cabang lama (aset sprite tetap di manifest)
         drawKoreaBranch428(c,w,h,nowMs,ph,dim,sway);
         boolean drew=true;
-        if(drew)drawCanopyLeaves420(c,w,h,lush,yel,peak,0.005f,0.60f,
-            0.002f,0.145f,150,dim,17,nowMs,sway,BR_PIVOT_X,BR_PIVOT_Y);
+        // v4.0.29: lapisan daun acak persegi + kuncup acak +
+        // sprite sakura acak DIBUANG (sumber kesan mengambang
+        // tidak menempel, koreksi Wahyu); semua bunga/daun/
+        // kuncup kini bertangkai ke dahan di drawKoreaBranch428
         if(drew){
-            // kuncup kecil cokelat-merah muda di ujung ranting
-            // (akhir dingin, sebelum mekar) membesar ikut tanggal
-            if(ph[0]>0.05f){
-                int nb=(int)(26*ph[0]);
-                for(int i=0;i<nb;i++){
-                    double h1=Math.abs(Math.sin(i*197.3)*43758.5453)%1.0;
-                    double h2=Math.abs(Math.sin(i*89.7)*12543.123)%1.0;
-                    float x=w*(0.01f+0.54f*(float)h1);
-                    float y=h*(0.008f+0.120f*(float)h2);
-                    LiveLogic.branchAnchorOffset420(sway,
-                        x-BR_PIVOT_X*w,y-BR_PIVOT_Y*h,branchOff420);
-                    x+=branchOff420[0]; y+=branchOff420[1];
-                    float r=w*(0.0045f+0.004f*ph[0]);
-                    p.setStyle(Paint.Style.FILL);
-                    p.setColor(alpha(0xFFB85C70,
-                        (int)(220*dim*Math.min(1f,ph[0]*1.5f))));
-                    c.drawOval(new RectF(x-r*0.7f,y-r,x+r*0.7f,y+r),p);
-                    p.setColor(alpha(0xFFF2AECB,
-                        (int)(160*dim*ph[0])));
-                    c.drawCircle(x,y-r*0.45f,r*0.42f,p);
-                }
-            }
             // puncak panas: bintik cahaya matahari menembus daun
             // berdenyut pelan (ciri khas musim panas, halus)
             if(ph[5]>0.05f&&nightF<0.4f){
@@ -10894,19 +10987,6 @@ if(starA>0.02f){
             // v3.8.4 koreksi Wahyu: salju di ranting DIBUANG
             // (segmen putih + gumpalan percabangan v3.6.4 dihapus);
             // ranting dingin gundul bersih.
-            if(ph[1]>0.04f){ // kuntum sakura sebanding mekarnya
-                for(int i=0;i<Math.max(1,(int)(12*ph[1]));i++){
-                    double h1=Math.abs(Math.sin(i*127.1)*43758.5453)%1.0;
-                    double h2=Math.abs(Math.sin(i*311.7)*12543.123)%1.0;
-                    float x=w*(0.00f+0.55f*(float)h1);
-                    float y=h*(0.010f+0.115f*(float)h2);
-                    LiveLogic.branchAnchorOffset420(sway,
-                        x-BR_PIVOT_X*w,y-BR_PIVOT_Y*h,branchOff420);
-                    x+=branchOff420[0]; y+=branchOff420[1];
-                    drawSprite(c,"sakura",x,y,w*0.052f,false,(float)(h1*360),
-                        (int)(240*dim*Math.min(1f,ph[1]*1.6f)),0,1f);
-                }
-            }
             // kelopak/daun jatuh sebanding fase: kelopak sesudah
             // mekar, daun berguguran menjelang dingin; hujan
             // mempercepat gugur kelopak/daun (interaktif cuaca)
@@ -12725,7 +12805,7 @@ if(starA>0.02f){
         float s=1.35f*(w/540f);
         float sway=(float)Math.sin(nowMs/1600.0)*3f*s*(0.4f+windFactor())
             +windEast()*windFactor()*4f*s;
-        float x=w*0.205f+sway, y=h*0.150f, r=17*s;
+        float x=w*0.205f+sway, y=h*0.139f, r=17*s; // v4.0.29 tali menempel dahan hinggap
         line383(c,w*0.205f,y-r*2.6f,x,y-r*0.75f,0xFF783C28,255,2*s);
         poly383(c,new float[]{x-r*0.42f,y-r*0.55f,x+r*0.42f,y-r*0.55f,
             x+r*0.2f,y-r,x-r*0.2f,y-r},0xFFD63A2F,255);
@@ -12956,8 +13036,8 @@ if(starA>0.02f){
     private void drawBranchLanterns421(Canvas c,int w,int h,
             long nowMs,float nightF,String name,float f){
         if(f<=0.02f||!LiveLogic.branchLanternMode(name))return;
-        float[][] pos={{0.088f,0.082f,0.030f},{0.362f,0.066f,0.042f},
-                       {0.505f,0.092f,0.026f}};
+        float[][] pos={{0.088f,0.070f,0.030f},{0.362f,0.114f,0.042f},
+                       {0.505f,0.050f,0.026f}}; // v4.0.29 titik di dahan baru
         int[][] cols;
         switch(name){
             case "Chuseok": // cheongsachorong merah-biru-krem
@@ -13051,8 +13131,8 @@ if(starA>0.02f){
     private void drawSeollalSquareLanterns397(Canvas c,int w,int h,
             long nowMs,float nightF){
         // titik gantung di ranting dahan kiri atas + panjang tali
-        float[][] pos={{0.088f,0.082f,0.030f},{0.362f,0.066f,0.042f},
-                       {0.505f,0.092f,0.026f}};
+        float[][] pos={{0.088f,0.070f,0.030f},{0.362f,0.114f,0.042f},
+                       {0.505f,0.050f,0.026f}}; // v4.0.29 titik di dahan baru
         float wf=windFactor();
         float branchSway=branchSwayDeg(nowMs);
         for(int i=0;i<3;i++){ // tepat 3 lampion kotak
@@ -14097,8 +14177,12 @@ if(starA>0.02f){
         double walkF=LiveLogic.squirrelWalk(tSec,Math.PI);
         float mx=w*(0.150f+0.030f*(float)walkM);
         float fx=w*(0.320f+0.026f*(float)walkF);
-        float my=h*(0.084f-0.1125f*(mx/w-0.150f));
-        float fy=h*(0.066f-0.1125f*(fx/w-0.320f));
+        // v4.0.29 kaki di kurva dahan hinggap baru
+        // (0,045/0,040)-(0,235/0,118)-(0,47/0,122)
+        float um=Math.max(0f,Math.min(1f,(mx/w-0.045f)/0.425f));
+        float uf=Math.max(0f,Math.min(1f,(fx/w-0.045f)/0.425f));
+        float my=h*(quad428(0.040f,0.118f,0.122f,um)-0.004f);
+        float fy=h*(quad428(0.040f,0.118f,0.122f,uf)-0.004f);
         float dirM=Math.cos(tSec*Math.PI*2.0/48.0)>=0?1f:-1f;
         float dirF=Math.cos(tSec*Math.PI*2.0/48.0+Math.PI)>=0?1f:-1f;
         drawSquirrel383(c,mx,my,w*0.054f,dirM,nowMs,0,dim,sway);

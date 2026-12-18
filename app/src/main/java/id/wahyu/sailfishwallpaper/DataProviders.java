@@ -71,7 +71,8 @@ public final class DataProviders {
         // v3.8.7 key baru langsung dicoba: throttle/breaker lama
         // (dari key salah) tidak menahan sampai 60 mnt-4 jam
         e.remove("try_"+id).remove("brkFail_"+id)
-         .remove("brkOpen_"+id).remove("weatherTryAt")
+         .remove("brkOpen_"+id).remove("weatherTryAt");
+        resetHealth429(e,id); e
          .remove("weatherFailStreak").remove("flightTryAt")
          .remove("flightRetryAfter");
         e.apply();
@@ -99,8 +100,8 @@ public final class DataProviders {
         else e.putString("providerProxyBase",v);
         // v3.8.7 proxy baru langsung dicoba semua provider
         for(String id:KEY_IDS)
-            e.remove("try_"+id).remove("brkFail_"+id)
-             .remove("brkOpen_"+id);
+            { e.remove("try_"+id).remove("brkFail_"+id)
+             .remove("brkOpen_"+id); resetHealth429(e,id); }
         e.remove("weatherTryAt").remove("weatherFailStreak")
          .remove("flightTryAt").remove("flightRetryAfter");
         e.apply();
@@ -161,5 +162,50 @@ public final class DataProviders {
     public static String flightChainLabel(){
         return "OpenSky \u2192 adsb.fi \u2192 AirLabs \u2192 "
             +"AviationStack \u2192 cache";
+    }
+
+    /** v4.0.29 kesehatan provider: EWMA sukses + latensi
+     *  persisten per provider. Urutan fallback cuaca mengikuti
+     *  skor ini; breaker tetap gerbang keras di atasnya.
+     *  Key/proxy baru mereset kesehatan (saveKey/saveProxyBase
+     *  ikut menghapusnya lewat resetHealth429). */
+    public static synchronized void recordHealth429(Context c,
+            String id,boolean ok,long latencyMs){
+        SharedPreferences p=prefs(c);
+        double okEwma=LiveLogic.ewma429(
+            p.getFloat("healthOk_"+id,-1f),ok?1.0:0.0);
+        double msEwma=LiveLogic.ewma429(
+            p.getFloat("healthMs_"+id,-1f),
+            Math.max(0,Math.min(latencyMs,60000L)));
+        p.edit().putFloat("healthOk_"+id,(float)okEwma)
+            .putFloat("healthMs_"+id,(float)msEwma)
+            .putLong("healthAt_"+id,System.currentTimeMillis())
+            .apply();
+    }
+    public static double healthScore429(Context c,String id){
+        SharedPreferences p=prefs(c);
+        return LiveLogic.providerHealthScore429(
+            p.getFloat("healthOk_"+id,-1f),
+            p.getFloat("healthMs_"+id,-1f),
+            p.getInt("brkFail_"+id,0));
+    }
+    static void resetHealth429(SharedPreferences.Editor e,String id){
+        e.remove("healthOk_"+id).remove("healthMs_"+id)
+         .remove("healthAt_"+id);
+    }
+    /** Baris panel: provider cuaca terskor, tanpa nilai key. */
+    public static String healthPanel429(Context c){
+        String[] ids={"openMeteo","metNorway","noaa",
+            "visualCrossing","tomorrow","weatherApi","accuWeather"};
+        String[] labels={"Open-Meteo","MET","NOAA","Visual Crossing",
+            "Tomorrow","WeatherAPI","AccuWeather"};
+        StringBuilder b=new StringBuilder();
+        for(int i=0;i<ids.length;i++){
+            if(prefs(c).getLong("healthAt_"+ids[i],0)<=0)continue;
+            if(b.length()>0)b.append(" \u00b7 ");
+            b.append(labels[i]).append(" ")
+             .append(Math.round(healthScore429(c,ids[i])));
+        }
+        return b.length()==0?"belum ada riwayat provider":b.toString();
     }
 }

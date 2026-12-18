@@ -44,11 +44,9 @@ public final class LiveScheduler {
             }
             // widget saja (tanpa wallpaper): data widget tetap
             // harus segar, jadi tick latar tetap jalan.
-            android.appwidget.AppWidgetManager awm=
-                android.appwidget.AppWidgetManager.getInstance(c);
-            int[] ids=awm==null?null:awm.getAppWidgetIds(
-                new ComponentName(c,SailfishWidgetProvider.class));
-            return ids!=null&&ids.length>0;
+            // v4.0.29 sepuluh varian widget: varian mana
+            // pun terpasang menjaga data tetap segar.
+            return SailfishWidgetProvider.anyInstalled429(c);
         }catch(Throwable t){ return false; }
     }
     private static boolean matches(Context c,WallpaperInfo info){

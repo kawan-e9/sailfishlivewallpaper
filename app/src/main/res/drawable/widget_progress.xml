@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v4.0.29 bar perjalanan matahari widget -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@android:id/background">
+        <shape android:shape="rectangle">
+            <corners android:radius="3dp"/>
+            <solid android:color="#33405A6E"/>
+        </shape>
+    </item>
+    <item android:id="@android:id/progress">
+        <clip>
+            <shape android:shape="rectangle">
+                <corners android:radius="3dp"/>
+                <gradient android:type="linear" android:angle="0"
+                    android:startColor="#FFFF9E57"
+                    android:centerColor="#FFFFC978"
+                    android:endColor="#FF5AC8F0"/>
+            </shape>
+        </clip>
+    </item>
+</layer-list>

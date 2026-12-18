@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v4.0.29 ikon Living Geographic Ambience (depan):
+     Namsan gemuk di tengah (kepala berdek, tiang putih,
+     antena merah-krem), dahan sakura + magpie kiri atas,
+     bendera kecil di teras. Semua di zona aman adaptif. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- dahan sakura kiri atas -->
+    <path android:strokeColor="#3A2A22" android:strokeWidth="2.2"
+        android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M14,20 Q28,26 42,24 M24,23 Q30,30 38,32 M30,25 Q34,20 40,18"/>
+    <path android:fillColor="#F6C6D8"
+        android:pathData="M20,18a3.4,3.4 0,1 1,-0.1,0zM30,21a3,3 0,1 1,-0.1,0zM40,20a2.6,2.6 0,1 1,-0.1,0zM35,29a2.4,2.4 0,1 1,-0.1,0z"/>
+    <!-- magpie di dahan -->
+    <path android:fillColor="#12202E"
+        android:pathData="M27,24 q5,-4 9,-1 q-3,3 -6,3 l4,5 q-5,-1 -8,-4 q-3,0 -4,-2 q3,0 5,-1z"/>
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M29,25.4 q3,-1.6 5.4,-0.6 q-2,1.8 -4.2,1.8z"/>
+    <!-- antena merah-krem -->
+    <path android:fillColor="#E8E2D4" android:pathData="M53.2,22h1.6l0.7,12h-3z"/>
+    <path android:fillColor="#D64541" android:pathData="M53.5,26h1l0.3,4h-1.6zM53.3,31h1.4l0.2,3h-1.8z"/>
+    <!-- mahkota + dek atas -->
+    <path android:fillColor="#F2EFE6" android:pathData="M47,34h14l1.2,3.4h-16.4z"/>
+    <path android:fillColor="#12809E" android:pathData="M44.5,37.4h19l1,5.6h-21z"/>
+    <!-- dek bawah gemuk -->
+    <path android:fillColor="#0E6E8C" android:pathData="M42,43h24l1.6,7.4q-13.6,2.4 -27.2,0z"/>
+    <path android:fillColor="#BFE3F2" android:fillAlpha="0.85"
+        android:pathData="M45,45.4h2.6v3h-2.6zM50,45.4h2.6v3h-2.6zM55,45.4h2.6v3h-2.6zM60,45.4h2.6v3h-2.6z"/>
+    <!-- tiang putih -->
+    <path android:fillColor="#EDEAE0" android:pathData="M51.6,50.4h4.8l0.8,26h-6.4z"/>
+    <!-- gedung dasar + teras -->
+    <path android:fillColor="#D8D2C2" android:pathData="M44,76.4h20v8h-20z"/>
+    <path android:fillColor="#12809E" android:fillAlpha="0.8"
+        android:pathData="M46.4,78.6h2.4v3.4h-2.4zM51,78.6h2.4v3.4h-2.4zM55.6,78.6h2.4v3.4h-2.4zM60.2,78.6h2.4v3.4h-2.4z"/>
+    <path android:fillColor="#8A7A5E" android:pathData="M40,84.4h28v2.6h-28z"/>
+    <!-- bendera Taegeukgi kecil di teras -->
+    <path android:strokeColor="#EDEAE0" android:strokeWidth="1.1"
+        android:fillColor="#00000000" android:pathData="M41,84.4V74"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M41,74h7v4.6h-7z"/>
+    <path android:fillColor="#CD2E3A" android:pathData="M44.5,75.1a1.5,1.5 0,0 1,0,3z"/>
+    <path android:fillColor="#0047A0" android:pathData="M44.5,75.1a1.5,1.5 0,0 0,0,3z"/>
+</vector>

@@ -4150,6 +4150,46 @@ public final class LiveLogic {
         }
         return b.toString();
     }
+    /** v4.0.29 arah mata angin Bahasa Indonesia dari derajat
+     *  asal angin (0=utara, 90=timur). Murni, teruji. */
+    public static String compassId429(double deg){
+        if(!Double.isFinite(deg))return "";
+        String[] n={"Utara","Timur Laut","Timur","Tenggara",
+            "Selatan","Barat Daya","Barat","Barat Laut"};
+        double d=((deg%360)+360)%360;
+        return n[(int)Math.round(d/45.0)%8];
+    }
+    /** v4.0.29 baris angin widget: kecepatan + arah asal +
+     *  hembusan bila terasa. Data belum ada = jujur memuat. */
+    public static String windLine429(double speedKmh,
+            double dirDeg,double gustKmh,boolean hasData){
+        if(!hasData)return "memuat angin\u2026";
+        StringBuilder b=new StringBuilder();
+        b.append(Math.round(Math.max(0,speedKmh)))
+         .append(" km/jam");
+        String c=compassId429(dirDeg);
+        if(!c.isEmpty())b.append(" dari ").append(c);
+        if(Double.isFinite(gustKmh)
+                &&gustKmh>speedKmh+5)
+            b.append(" \u00b7 hembusan ")
+             .append(Math.round(gustKmh));
+        return b.toString();
+    }
+    /** v4.0.29 menit sejak tengah malam -> "HH.mm";
+     *  -1/tidak sah = "--.--" (belum ada data, bukan karangan). */
+    public static String clockMinLabel429(int min){
+        if(min<0||min>=24*60)return "--.--";
+        int h=min/60,m=min%60;
+        return (h<10?"0":"")+h+"."+(m<10?"0":"")+m;
+    }
+    /** v4.0.29 label kualitas udara ringkas widget. */
+    public static String aqiLabel429(int aqi){
+        if(aqi<0)return "";
+        String q=aqi<=50?"Baik":aqi<=100?"Sedang"
+            :aqi<=150?"Kurang sehat":aqi<=200?"Tidak sehat"
+            :"Sangat tidak sehat";
+        return "AQI "+aqi+" "+q;
+    }
     /** v4.0.9 faktor siluet Namsan saat matahari persis di
      *  horizon (senja/fajar foto referensi): puncak 1 di elevasi
      *  ~0,01, nol di siang tinggi dan malam gelap. Murni. */
@@ -4166,5 +4206,201 @@ public final class LiveLogic {
      * dekat Namsan dan diperbesar atas permintaan Wahyu. */
     public static double secondTowerRatio409(){
         return (0.752-0.455)/(0.799-0.230);
+    }
+
+    // ===== v4.0.29 desain ulang mesin data refresh/cache/provider =====
+    // Satu rencana refresh murni: kanal mana yang jatuh tempo
+    // diputuskan di SATU tempat teruji (dulu LiveEngine menebak
+    // skip dari umur, Weather menghitung ulang due sendiri,
+    // aux menumpang gerbang cuaca). Cache stale-while-
+    // revalidate: data lama tetap digambar renderer, refresh
+    // berjalan di latar, hasil baru menimpa atomik per kanal.
+    public static final int CH_WEATHER=1,CH_FLIGHT=2,CH_ISS=4,CH_AUX=8;
+    /** Rencana refresh: bitmask kanal jatuh tempo, 0 = tidak
+     *  ada kerja jaringan. Offline/layar-mati-data-segar/doze
+     *  = 0 tanpa menghukum throttle/backoff/breaker apa pun. */
+    public static int refreshPlan429(long nowMs,long weatherAtMs,
+            long weatherTryAtMs,int weatherFailStreak,
+            long flightTryAtMs,long flightRetryAfterMs,
+            long issTryAtMs,boolean screenOn,boolean deviceIdle,
+            boolean online){
+        if(!online)return 0;
+        long weatherAge=ageMinutes(weatherAtMs,nowMs);
+        if(shouldSkipNetwork(screenOn,weatherAge,0))return 0;
+        if(deviceIdle&&weatherAge<360)return 0;
+        int plan=0;
+        boolean weatherDue=!ttlFresh(weatherAtMs,nowMs,10*60*1000L)
+            &&!ttlFresh(weatherTryAtMs,nowMs,
+                backoffMinutes(weatherFailStreak)*60*1000L);
+        if(weatherDue)plan|=CH_WEATHER;
+        if(!ttlFresh(flightTryAtMs,nowMs,5*60*1000L))plan|=CH_FLIGHT;
+        if(!ttlFresh(issTryAtMs,nowMs,5*60*1000L))plan|=CH_ISS;
+        // aux self-throttle per fetcher; ikut siklus kanal mana
+        // pun yang jalan (membaca prefs saja bila belum due)
+        if(plan!=0)plan|=CH_AUX;
+        return plan;
+    }
+    /** Keadaan cache satu kanal: 0 segar (pakai, jangan fetch),
+     *  1 basi-bertahan (gambar cache, refresh latar),
+     *  2 kedaluwarsa/kosong (refresh, cache hanya cadangan). */
+    public static int cacheState429(long atMs,long nowMs,
+            long ttlMs,long staleMs){
+        if(ttlFresh(atMs,nowMs,ttlMs))return 0;
+        if(atMs>0&&atMs-nowMs<=5*60*1000L
+                &&nowMs-atMs<Math.max(ttlMs,staleMs))return 1;
+        return 2;
+    }
+    /** Skor kesehatan provider 0..100 dari EWMA sukses +
+     *  latensi EWMA + gagal beruntun: urutan fallback cuaca
+     *  mengikuti skor ini (provider utama tetap dipin),
+     *  provider lambat/sering gagal turun sendiri tanpa
+     *  menunggu breaker terbuka penuh. Belum ada riwayat
+     *  (okEwma<0) = netral 50. */
+    public static double providerHealthScore429(double okEwma,
+            double latencyMs,int failStreak){
+        double base=okEwma<0?50.0:100.0*clamp(okEwma,0,1,0.5);
+        double lat=Double.isFinite(latencyMs)&&latencyMs>0
+            ?Math.min(40.0,latencyMs/250.0):0;
+        double score=base-lat-Math.max(0,failStreak)*15.0;
+        return Math.max(0,Math.min(100,score));
+    }
+    /** EWMA satu sampel: alpha 0,3, sampel pertama = nilai itu. */
+    public static double ewma429(double prev,double sample){
+        if(!Double.isFinite(sample))return prev;
+        if(prev<0||!Double.isFinite(prev))return sample;
+        return prev+0.3*(sample-prev);
+    }
+
+    // ===== v4.0.29 widget INTERAKTIF (permintaan Wahyu:
+    // "widgetnya buat lebih interaktif dan josss") =====
+    // Semua keputusan tampilan/aksi widget murni di sini,
+    // provider tinggal menggambar + memasang PendingIntent.
+    /** Fase langit widget dari menit lokal + terbit/tenggelam:
+     *  0 malam, 1 fajar (±45 mnt sekitar terbit), 2 siang,
+     *  3 senja (±45 mnt sekitar tenggelam). Data terbit/
+     *  tenggelam belum ada = tebak kasar dari jam (jujur:
+     *  hanya warna latar, bukan angka tampil). */
+    public static int skyPhase429(int nowMin,int sunriseMin,
+            int sunsetMin){
+        int now=((nowMin%1440)+1440)%1440;
+        if(sunriseMin<0||sunsetMin<0||sunsetMin<=sunriseMin){
+            if(now>=360&&now<420)return 1;
+            if(now>=420&&now<1050)return 2;
+            if(now>=1050&&now<1110)return 3;
+            return 0;
+        }
+        if(now>=sunriseMin-45&&now<sunriseMin+45)return 1;
+        if(now>=sunsetMin-45&&now<sunsetMin+45)return 3;
+        if(now>sunriseMin&&now<sunsetMin)return 2;
+        return 0;
+    }
+    /** Progres perjalanan matahari 0..100 (terbit->tenggelam);
+     *  malam = 0 sebelum terbit, 100 sesudah tenggelam;
+     *  data belum ada = -1 (bar disembunyikan). */
+    public static int daylightProgress429(int nowMin,
+            int sunriseMin,int sunsetMin){
+        if(sunriseMin<0||sunsetMin<=sunriseMin)return -1;
+        int now=((nowMin%1440)+1440)%1440;
+        if(now<=sunriseMin)return 0;
+        if(now>=sunsetMin)return 100;
+        return (int)Math.round(100.0*(now-sunriseMin)
+            /(sunsetMin-sunriseMin));
+    }
+    /** Hitung mundur matahari berikutnya: "tenggelam 2j 14m
+     *  lagi" / "terbit 5j 3m lagi"; data belum ada = "". */
+    public static String sunCountdown429(int nowMin,
+            int sunriseMin,int sunsetMin){
+        if(sunriseMin<0||sunsetMin<=sunriseMin)return "";
+        int now=((nowMin%1440)+1440)%1440;
+        String what; int diff;
+        if(now<sunriseMin){ what="terbit"; diff=sunriseMin-now; }
+        else if(now<sunsetMin){ what="tenggelam";
+            diff=sunsetMin-now; }
+        else{ what="terbit"; diff=1440-now+sunriseMin; }
+        int h=diff/60,m=diff%60;
+        return what+" "+(h>0?h+"j ":"")+m+"m lagi";
+    }
+    /** Label kecepatan angin per satuan pilihan pengguna:
+     *  0 km/jam, 1 m/detik, 2 knot. Ketuk widget Angin
+     *  menggilir satuan ini. */
+    public static String windSpeedLabel429(double kmh,int unit){
+        double v=Math.max(0,Double.isFinite(kmh)?kmh:0);
+        if(unit==1)return Math.round(v/3.6)+" m/detik";
+        if(unit==2)return Math.round(v/1.852)+" knot";
+        return Math.round(v)+" km/jam";
+    }
+    /** Kategori warna windsock widget: 0 tenang (<6),
+     *  1 sepoi (6-19), 2 kencang (20-38), 3 badai (>=39)
+     *  km/jam — ambang sama rasa simulasi angin panel. */
+    public static int windCategory429(double kmh){
+        double v=Double.isFinite(kmh)?kmh:0;
+        if(v<6)return 0;
+        if(v<20)return 1;
+        if(v<39)return 2;
+        return 3;
+    }
+    /** Label suhu °C/°F pilihan pengguna (ketuk Suhu Mini /
+     *  Jam+Cuaca menggilir). Belum ada data = "--°". */
+    public static String tempLabel429(double celsius,
+            boolean fahrenheit,boolean hasData){
+        if(!hasData||!Double.isFinite(celsius))return "--\u00b0";
+        double v=fahrenheit?celsius*9.0/5.0+32:celsius;
+        return Math.round(v)+"\u00b0"+(fahrenheit?"F":"C");
+    }
+    /** Suhu ramalan jam-jaman dari csv "code,cloud,temp;.."
+     *  (Weather.forecastCsv406) untuk sparkline widget;
+     *  entri rusak dilewati, maks max titik pertama. */
+    public static double[] forecastTemps429(String csv,int max){
+        if(csv==null||csv.isEmpty()||max<=0)return new double[0];
+        String[] parts=csv.split(";");
+        java.util.ArrayList<Double> out=
+            new java.util.ArrayList<>();
+        for(String p:parts){
+            if(out.size()>=max)break;
+            String[] f=p.split(",");
+            if(f.length<3)continue;
+            try{
+                double t=Double.parseDouble(f[2].trim());
+                if(Double.isFinite(t))out.add(t);
+            }catch(NumberFormatException ignored){}
+        }
+        double[] r=new double[out.size()];
+        for(int i=0;i<r.length;i++)r[i]=out.get(i);
+        return r;
+    }
+    /** Halaman widget berikutnya (ketuk tombol › menggilir
+     *  halaman info per widget terpasang). */
+    public static int widgetPageNext429(int page,int pages){
+        if(pages<=1)return 0;
+        int p=((page%pages)+pages)%pages;
+        return (p+1)%pages;
+    }
+    /** Titik halaman widget: "●○○" halaman aktif terisi. */
+    public static String widgetDots429(int page,int pages){
+        if(pages<=1)return "";
+        int p=((page%pages)+pages)%pages;
+        StringBuilder b=new StringBuilder();
+        for(int i=0;i<pages;i++)
+            b.append(i==p?"\u25cf":"\u25cb");
+        return b.toString();
+    }
+    /** Chip scene widget terpilih? lock null = GPS asli. */
+    public static boolean sceneChipSelected429(String lock,
+            String key){
+        if(key==null||key.isEmpty())return lock==null;
+        return key.equals(lock);
+    }
+    /** Warna aksen kondisi cuaca widget (ARGB): cerah emas,
+     *  berawan biru muda, mendung abu-biru, hujan biru,
+     *  salju putih-biru, kabut abu, badai ungu. */
+    public static int weatherAccent429(int code){
+        if(code==0||code==1)return 0xFFFFC978;
+        if(code==45||code==48)return 0xFFB8C4CC;
+        if(code>=71&&code<=77||code==85||code==86)
+            return 0xFFE8F4FF;
+        if(code>=95)return 0xFFC9A7EB;
+        if(code>=51)return 0xFF7FC4E8;
+        if(code==3)return 0xFF9FB6C4;
+        return 0xFF5AC8F0;
     }
 }

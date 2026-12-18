@@ -82,24 +82,24 @@ public final class LiveEngine {
         // sampai proses dibunuh). Sekarang selalu finish().
         try{
             restoreSettingsIfNeeded(app);
+            // v4.0.29 satu rencana refresh murni memutuskan
+            // semua: offline (mode pesawat/tunnel/boot sebelum
+            // Wi-Fi siap) TIDAK menghukum backoff/breaker/
+            // throttle apa pun, layar mati data segar/doze
+            // tidak membangunkan jaringan, kanal segar tidak
+            // dipukul. INTERNET (bukan VALIDATED) supaya
+            // captive portal/VPN tidak salah dilewati. Rencana
+            // dihitung ulang di Weather sesudah lokasi segar.
             long now=System.currentTimeMillis();
-            long weatherAge=LiveLogic.ageMinutes(prefs(app).getLong("at",0),now);
-            long flightAge=LiveLogic.ageMinutes(prefs(app).getLong("flightTryAt",0),now);
-            if(LiveLogic.shouldSkipNetwork(isScreenOn(app),weatherAge,flightAge)
-                    ||isDeviceIdle(app)&&weatherAge<360){
-                // layar mati data segar / doze dalam: jangan bangunkan
-                // jaringan; refresh saat terlihat menutup kesegaran
-                finish(gen,done);
-                return;
-            }
-            // v3.8.7 offline (mode pesawat/tunnel/boot sebelum
-            // Wi-Fi siap) TIDAK menghukum apa pun: dulu satu
-            // refresh offline mengonsumsi backoff 30-120 mnt,
-            // circuit breaker semua provider, dan throttle aux/
-            // ber-key, jadi sesudah online lagi data tetap basi
-            // berjam-jam. INTERNET (bukan VALIDATED) supaya
-            // captive portal/VPN tidak salah dilewati.
-            if(!hasInternet(app)){ finish(gen,done); return; }
+            SharedPreferences pr=prefs(app);
+            int plan=LiveLogic.refreshPlan429(now,
+                pr.getLong("at",0),pr.getLong("weatherTryAt",0),
+                pr.getInt("weatherFailStreak",0),
+                pr.getLong("flightTryAt",0),
+                pr.getLong("flightRetryAfter",0),
+                pr.getLong("issTryAt",0),
+                isScreenOn(app),isDeviceIdle(app),hasInternet(app));
+            if(plan==0){ finish(gen,done); return; }
             Weather.doRefresh(app,gen,()->{
                 try{
                     // generasi lama yang selesai belakangan
@@ -321,7 +321,7 @@ public final class LiveEngine {
     // beruntun yang terkoalesi tetap menyimpan nilai terakhir.
     private static final ExecutorService backupExec=
         Executors.newSingleThreadExecutor(r->{
-            Thread t=new Thread(r,"sailfish-settings-backup");
+            Thread t=new Thread(r,"ambience-settings-backup");
             t.setDaemon(true); return t; });
     private static final AtomicBoolean backupPending=new AtomicBoolean();
     /** Dipanggil tiap pengaturan berubah (mode/peneduh/kunci). */
@@ -445,22 +445,6 @@ public final class LiveEngine {
             ?Math.round(kasaEff*100)+"% \u00b7 ramalan "
                 +LiveLogic.ageLabel(p.getLong("kasagumoAt",0),now)
             :"tidak tampil");
-        b.append("\n\u2022 v3.9.0: hari libur Jepang nasional +")
-         .append(" tradisional interaktif (koinobori/tanabata/obon")
-         .append(" ikut angin-cuaca, Hinomaru, nama Jepang di")
-         .append(" pesawat), prewarm bitmap, drawWisp hemat,")
-         .append(" aset maksimal tidak pecah");
-        b.append("\n\u2022 Audit v3.8.7: pacing 60 fps semua refresh")
-         .append(" rate, slider/panel anti-lag, live/latar diaudit");
-        b.append("\n\u2022 Hari libur Korea v3.8.3: nasional +")
-         .append(" tradisional interaktif (bendera angin teras")
-         .append(" Namsan, kembang api sblm jam 12, Sinterklas")
-         .append(" malam Natal)");
-        b.append("\n\u2022 Starlink train data asli TLE CelesTrak;")
-         .append(" capung/layang-layang dibetulkan")
-         .append(" (sekali per 2 jam, heli bergantian)");
-        b.append("\n\u2022 Panel v3.8.1: pilih/slider tanpa lag")
-         .append(" (pratinjau 30 fps, simpan peneduh ditunda)");
         int jma=p.getInt("jmaFujiCode",0);
         if(jma>0&&LiveLogic.ttlFresh(p.getLong("jmaFujiAt",0),now,
                 3*60*60*1000L))
@@ -514,6 +498,15 @@ public final class LiveEngine {
         b.append("\n\u2022 Provider ber-key: ")
          .append(DataProviders.configuredKeyProviders(ctx))
          .append(" \u00b7 TTL cuaca 10 mnt, pesawat/ISS 5 mnt");
+        b.append("\n\u2022 Kesehatan provider: ")
+         .append(DataProviders.healthPanel429(ctx));
+        if(p.getLong("lastRefreshAt429",0)>0)
+            b.append("\n\u2022 Refresh terakhir: ")
+             .append(LiveLogic.ageLabel(
+                 p.getLong("lastRefreshAt429",0),now))
+             .append(" \u00b7 ")
+             .append(Math.max(0,p.getLong("lastRefreshMs429",0))/1000)
+             .append(" dtk \u00b7 kanal paralel");
         long lastGood=p.getLong("lastGoodAt",0);
         b.append("\n\u2022 Cache: ")
          .append(lastGood>0?"ada, "+LiveLogic.ageLabel(lastGood,now):"belum ada")

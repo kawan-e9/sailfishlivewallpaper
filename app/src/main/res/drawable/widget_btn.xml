@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v4.0.29 tombol kecil widget (refresh/halaman) -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <corners android:radius="14dp"/>
+    <solid android:color="#402E5A78"/>
+    <stroke android:width="1dp" android:color="#405AC8F0"/>
+</shape>

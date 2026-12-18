@@ -1,5 +1,14 @@
 <resources>
- <string name="wallpaper_desc">Ambience Sailfish hidup: lanskap mengikuti negara, matahari berjalan sesuai jam setempat, malam bulan berfase dan bintang jelas, cuaca setempat, pesawat asli sesekali melintas.</string>
- <color name="ic_bg">#0B2A52</color>
- <string name="widget_desc">Jam, cuaca live, musim, dan hari besar scene Sailfish</string>
+ <string name="wallpaper_desc">Living Geographic Ambience: denyut geografis Seoul, kawasan Fuji, dan pesisir Mercusuar yang hidup mengikuti cahaya, cuaca, musim, astronomi, dan hari besar asli.</string>
+ <color name="ic_bg">#071E33</color>
+ <string name="widget_desc">Jam, cuaca live, musim, dan hari besar Living Geographic Ambience</string>
+ <string name="widget_desc_jam_mini">Jam dan tanggal ringkas 1x1</string>
+ <string name="widget_desc_suhu_mini">Suhu dan kondisi cuaca 1x1</string>
+ <string name="widget_desc_jam_cuaca">Jam, tempat, dan cuaca ringkas 2x1</string>
+ <string name="widget_desc_angin">Arah dan kecepatan angin live 2x1</string>
+ <string name="widget_desc_cuaca_detail">Cuaca detail: kelembapan, UV, kualitas udara 2x2</string>
+ <string name="widget_desc_matahari_bulan">Terbit-tenggelam matahari dan fase bulan 2x2</string>
+ <string name="widget_desc_bar_tipis">Bar tipis jam dan cuaca 4x1</string>
+ <string name="widget_desc_hari_besar">Hari besar, musim, dan lanskap scene 4x2</string>
+ <string name="widget_desc_dashboard">Dashboard lengkap jam, cuaca, angin, matahari 4x3</string>
 </resources>
