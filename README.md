@@ -17,9 +17,10 @@ di aplikasi bisa memutar satu hari, satu tahun musim, sampai ramalan cuaca
 
 | Hal | Nilai |
 |---|---|
-| Versi | **v4.0.27** |
-| versionCode | **158** |
-| versionName | **4.0.27** |
+| Versi | **v4.0.28** |
+| versionCode | **159** |
+| versionName | **4.0.28** |
+| APK v4.0.28 | `Sailfish-Live-Wallpaper-v4.0.28.apk` 81.953.174 byte, SHA256 `0e7f7da324f175d83260bc2668c3cc6d97d3bd011762991d21b8da548c34e54f`, package berdampingan `id.wahyu.sailfishwallpaper.test` 159/4.0.28, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK v4.0.27 | `Sailfish-Live-Wallpaper-v4.0.27.apk` 81.936.790 byte, SHA256 `7394fd043857518bf907489de5444b61d727e8387b8d6f6a675e6c12c224966e`, package berdampingan `id.wahyu.sailfishwallpaper.test` 158/4.0.27, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK v4.0.26 | `Sailfish-Live-Wallpaper-v4.0.26.apk` 81.928.598 byte, SHA256 `bab8471ce7c1d954d8daaf7f3995e7fbaa4c3dd5feb4649139f1508b632e7682`, package berdampingan `id.wahyu.sailfishwallpaper.test` 157/4.0.26, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK v4.0.25 | `Sailfish-Live-Wallpaper-v4.0.25.apk` 81.936.790 byte, SHA256 `cb6593f4de438d6df210bfde51b67d0b3660834b819859cf2508f6b08576dbfc`, package berdampingan `id.wahyu.sailfishwallpaper.test` 156/4.0.25, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
@@ -40,6 +41,40 @@ dibuka di HP Wahyu (lihat v4.0.22). Final package asli tetap
 ditahan sampai Wahyu eksplisit meminta final.
 
 ## Perubahan per versi (ditambah / diperbaiki / dibuang)
+
+### v4.0.28 (159)
+
+- DESAIN ULANG enam elemen (Wahyu: terapkan desain ulang,
+  jelek balik versi sebelumnya; cadangan v4.0.27 disimpan
+  di rollback-v4027): menara kecil lattice empat kaki
+  kokoh menyatu bukit (kaki belakang gelap, X ganda +
+  K-bracing, gusset berbaut, tangga panjat, platform
+  berailing, mast empat chord + antena panel/parabola,
+  fondasi beton tertanam + semak kaki + bayang bukit);
+  pondasi gedung dasar Namsan (plinth batu, pilaster,
+  tangga masuk + lampu, taman atap); kepala Namsan
+  (rusuk radial underside, band peralatan berventilasi,
+  ring jendela mahkota; lebar gemuk tidak berubah);
+  teras pondasi dua tingkat (undakan apron, sambungan
+  batu berselang, railing kayu, planter bunga musiman,
+  tangga berdinding, lampu tanah malam); ranting sakura
+  vektor kerangka dahan hidup menggantikan sprite cabang
+  (magpie tetap hinggap 0,252/0,086, fenologi kontinu,
+  gundul bersih); danau (pantulan streak beriak, buih
+  scallop, teratai musim panas, keping es musim dingin);
+  jalan setapak lempeng granit berselang celah rumput
+  (dermaga tetap dek papan v4.0.27, kurva/pagar/anchor
+  13 tiang tidak berubah); langit kedalaman atmosfer
+  (zenith dalam, sabuk anti-senja + Belt of Venus, haze
+  horizon, sinar krepuskular samar); awan kumulus
+  berstruktur dasar datar + menara gumpalan + silver
+  lining senja dan cirrus helai melengkung lapisan
+  tinggi; magpie vektor kilau iridescent berbulu primer
+  (sprite diganti, hinggap/terbang/flick tetap); ikon
+  bergerak diperinci (layang-layang garis bulu+mata,
+  capung kilau ruas, angsa pipi putih+jari sayap,
+  pesawat punuk antena+APU, layangan bangpaeyeon segi
+  empat berlubang taegeuk mini).
 
 ### v4.0.27 (158)
 
