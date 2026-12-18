@@ -50,7 +50,14 @@ public final class LiveEngine {
             if(refreshing&&!LiveLogic.refreshStuck(refreshStartedAt,now0)){
                 // v3.6.0 audit: antrean waiter dibatasi; pemanggil
                 // berulang (frame/tick) tidak menumpuk tanpa batas
-                if(done!=null&&waiters.size()<16)waiters.add(done);
+                if(done!=null){
+                    // v4.0.22 callback tidak boleh hilang diam-
+                    // diam: antrean penuh = panggil langsung
+                    // (data cache dipakai, refresh berikutnya
+                    // menutup), bukan menggantung pemanggil.
+                    if(waiters.size()<64)waiters.add(done);
+                    else try{done.run();}catch(Throwable ignored){}
+                }
                 return;
             }
             // v3.7.5 watchdog: refresh yang macet >120 dtk (rantai
@@ -83,11 +90,15 @@ public final class LiveEngine {
             // berjam-jam. INTERNET (bukan VALIDATED) supaya
             // captive portal/VPN tidak salah dilewati.
             if(!hasInternet(app)){ finish(gen,done); return; }
-            Weather.doRefresh(app,()->{
+            Weather.doRefresh(app,gen,()->{
                 try{
-                    sanitize(app);
-                    if(prefs(app).getLong("at",0)>0)saveLastGood(app);
-                    else{ restoreLastGood(app); sanitize(app); }
+                    // generasi lama yang selesai belakangan
+                    // tidak menyentuh data generasi baru
+                    if(Weather.isCurrentGeneration(gen)){
+                        sanitize(app);
+                        if(prefs(app).getLong("at",0)>0)saveLastGood(app);
+                        else{ restoreLastGood(app); sanitize(app); }
+                    }
                 }catch(Throwable ignored){}
                 finish(gen,done);
             });
@@ -111,8 +122,11 @@ public final class LiveEngine {
             if(done!=null)try{done.run();}catch(Throwable ignored){}
             return;
         }
-        // v4.0.7 widget mengikuti data cuaca terbaru
-        SailfishWidgetProvider.updateAll(appCtx407);
+        // v4.0.7 widget mengikuti data cuaca terbaru;
+        // v4.0.22 force: update sesudah refresh tidak boleh
+        // kena throttle update sebelum refresh.
+        try{ SailfishWidgetProvider.updateAll(appCtx407,true); }
+        catch(Throwable ignored){}
         // satu waiter yang melempar tidak boleh membatalkan sisanya
         if(done!=null)try{done.run();}catch(Throwable ignored){}
         for(Runnable r:w)try{r.run();}catch(Throwable ignored){}

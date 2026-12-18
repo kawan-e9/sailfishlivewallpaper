@@ -25,20 +25,38 @@ public final class LiveScheduler {
         return PendingIntent.getBroadcast(c,req,i,
             PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
     }
-    /** Alarm tepat tidak lagi dipakai: tick latar cukup 15 menit,
-     *  kesegaran saat wallpaper terlihat dijaga loop frame engine. */
-    public static boolean exactAlarmAllowed(Context c){ return true; }
     /** Kerja latar hanya bila wallpaper ini benar-benar terpasang,
      *  supaya HP tidak dibangunkan selamanya setelah pengguna
      *  mengganti wallpaper lain. */
     public static boolean isWallpaperActive(Context c){
         try{
             WallpaperManager wm=(WallpaperManager)c.getSystemService(Context.WALLPAPER_SERVICE);
-            WallpaperInfo info=wm==null?null:wm.getWallpaperInfo();
-            return info!=null&&info.getComponent()!=null
-                &&SailfishWallpaperService.class.getName()
-                    .equals(info.getComponent().getClassName());
+            if(wm!=null){
+                // v4.0.22 cocokkan PACKAGE + class: instalasi
+                // berdampingan (v4.0.11 / .test) class-nya sama,
+                // dulu tick paket ini hidup padahal wallpaper
+                // aktif milik paket sebelah.
+                if(matches(c,wm.getWallpaperInfo()))return true;
+                // wallpaper layar kunci saja juga dihitung
+                if(Build.VERSION.SDK_INT>=27
+                        &&matches(c,wm.getWallpaperInfo(
+                            WallpaperManager.FLAG_LOCK)))return true;
+            }
+            // widget saja (tanpa wallpaper): data widget tetap
+            // harus segar, jadi tick latar tetap jalan.
+            android.appwidget.AppWidgetManager awm=
+                android.appwidget.AppWidgetManager.getInstance(c);
+            int[] ids=awm==null?null:awm.getAppWidgetIds(
+                new ComponentName(c,SailfishWidgetProvider.class));
+            return ids!=null&&ids.length>0;
         }catch(Throwable t){ return false; }
+    }
+    private static boolean matches(Context c,WallpaperInfo info){
+        return info!=null&&info.getComponent()!=null
+            &&c.getPackageName().equals(
+                info.getComponent().getPackageName())
+            &&SailfishWallpaperService.class.getName()
+                .equals(info.getComponent().getClassName());
     }
     private static void cancelAll(Context app){
         try{
@@ -52,7 +70,7 @@ public final class LiveScheduler {
         // pernah dipasang lagi; reset penanda pemasangan.
         try{ app.getSharedPreferences("sailfish_wallpaper",
                 Context.MODE_PRIVATE).edit()
-            .remove("lastScheduleAt").apply(); }catch(Throwable ignored){}
+            .remove("lastScheduleAt").remove("nextAlarmAt").apply(); }catch(Throwable ignored){}
     }
     public static void schedule(Context ctx){ schedule(ctx,false); }
     /** v3.7.5: pemasangan alarm/job di-throttle (lihat
@@ -67,8 +85,27 @@ public final class LiveScheduler {
         if(!LiveLogic.shouldReschedule(app.getSharedPreferences(
                 "sailfish_wallpaper",Context.MODE_PRIVATE)
                 .getLong("lastScheduleAt",0),now,force)){
+            // v4.0.22 audit: jalur throttle TIDAK memasang
+            // ulang alarm tiap panggilan (dulu alarm terus
+            // dimundurkan 15 mnt dan tidak pernah jatuh
+            // tempo). Pasang ulang hanya bila waktu alarm
+            // tercatat sudah lewat (hilang/terlewat).
+            try{
+                long nextAlarm=app.getSharedPreferences(
+                    "sailfish_wallpaper",Context.MODE_PRIVATE)
+                    .getLong("nextAlarmAt",0);
+                if(alarms!=null&&nextAlarm<=now){
+                    alarms.setInexactRepeating(AlarmManager.RTC,
+                        now+15*60_000L,
+                        AlarmManager.INTERVAL_FIFTEEN_MINUTES,
+                        pi(app,REQ_TICK));
+                    app.getSharedPreferences("sailfish_wallpaper",
+                        Context.MODE_PRIVATE).edit()
+                        .putLong("nextAlarmAt",now+15*60_000L).apply();
+                }
+            }catch(Throwable ignored){}
             // v3.8.7 job hilang di tengah jalan (OEM killer)
-            // dipasang ulang saja, alarm repeating tidak di-reset
+            // dipasang ulang saja
             try{
                 if(jobs!=null&&jobs.getPendingJob(JOB_ID)==null)
                     jobs.schedule(new JobInfo.Builder(JOB_ID,
@@ -81,6 +118,7 @@ public final class LiveScheduler {
             return;
         }
         boolean installed=false;
+        try{
         if(alarms!=null){
             // Satu alarm inexact 15 menit saja (dulu: exact tiap menit +
             // heartbeat). Fase matahari saat terlihat digambar loop frame
@@ -94,6 +132,7 @@ public final class LiveScheduler {
             alarms.cancel(pi(app,REQ_HEART));
             installed=true;
         }
+        }catch(Throwable ignored){}
         if(jobs!=null&&(force||jobs.getPendingJob(JOB_ID)==null)){
             try{ int r=jobs.schedule(new JobInfo.Builder(JOB_ID,
                     new ComponentName(app,LiveJobService.class))
@@ -108,7 +147,8 @@ public final class LiveScheduler {
         // gagal tidak terkunci throttle 6 jam
         if(installed)
             app.getSharedPreferences("sailfish_wallpaper",Context.MODE_PRIVATE)
-                .edit().putLong("lastScheduleAt",now).apply();
+                .edit().putLong("lastScheduleAt",now)
+                .putLong("nextAlarmAt",now+15*60_000L).apply();
     }
     /** Satu tick latar: segarkan data, catat waktu, minta wallpaper redraw. */
     public static void tick(final Context ctx){ tick(ctx,null); }
@@ -126,9 +166,14 @@ public final class LiveScheduler {
         }
         app.getSharedPreferences("sailfish_wallpaper",Context.MODE_PRIVATE)
             .edit().putLong("lastTick",System.currentTimeMillis()).apply();
-        schedule(app);
-        redraw(app); // fase matahari menit ini langsung tampil
-        Weather.refreshAsync(app,()->{ redraw(app); if(done!=null)done.run(); });
+        try{ schedule(app); }catch(Throwable ignored){}
+        try{ redraw(app); }catch(Throwable ignored){}
+        try{
+            Weather.refreshAsync(app,()->{
+                try{ redraw(app); }catch(Throwable ignored){}
+                if(done!=null)done.run();
+            });
+        }catch(Throwable t){ if(done!=null)done.run(); }
     }
     private static void redraw(Context app){
         Intent i=new Intent(ACTION_REDRAW); i.setPackage(app.getPackageName());

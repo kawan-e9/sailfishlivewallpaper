@@ -17,7 +17,7 @@ public final class LiveLogicTest {
     }
     private static void near(double want,double got,double eps,String name){
         checks++;
-        if(Math.abs(want-got)>eps){
+        if(!(Math.abs(want-got)<=eps)){ // v4.0.22 NaN harus GAGAL, bukan lolos
             failures++;
             System.out.println("GAGAL "+name+": mau="+want+" dapat="+got);
         }
@@ -643,6 +643,22 @@ public final class LiveLogicTest {
             &&!LiveLogic.flagHalfMast("Hangeul")
             &&!LiveLogic.flagHalfMast(null),
             "setengah tiang hanya Hyeonchungil");
+        isTrue(LiveLogic.lowerPierMode("Gwangbokjeol")==1
+            &&LiveLogic.lowerPierMode("Samiljeol")==1
+            &&LiveLogic.lowerPierMode("Hyeonchungil")==1
+            &&LiveLogic.lowerPierMode("Gaecheonjeol")==1
+            &&LiveLogic.lowerPierMode("Hangeul")==1,
+            "lower pier nasional bendera tiang utama");
+        isTrue(LiveLogic.lowerPierMode("Seollal")==2
+            &&LiveLogic.lowerPierMode("Chuseok")==2
+            &&LiveLogic.lowerPierMode("Buddha")==2
+            &&LiveLogic.lowerPierMode("Dongji")==2,
+            "lower pier tradisional lampion");
+        isTrue(LiveLogic.lowerPierMode(null)==0
+            &&LiveLogic.lowerPierMode("Hari Anak")==0
+            &&LiveLogic.lowerPierMode("Natal")==0
+            &&LiveLogic.lowerPierMode("Tahun Baru")==0,
+            "lower pier biasa lampu pendar");
         near(1.0,LiveLogic.flagWindFactor(30),0.001,
             "bendera berangin berkibar penuh");
         near(0.0,LiveLogic.flagWindFactor(Double.NaN),0.001,
@@ -1861,6 +1877,65 @@ public final class LiveLogicTest {
                 &&!LiveLogic.branchLanternMode("Hangeul")
                 &&!LiveLogic.branchLanternMode(null),
                 "lampion dahan hanya perayaan lampion, hari biasa mati");
+        }
+        {   // v4.0.22 audit: ISS dead reckoning tidak terpotong
+            double[] iss=LiveLogic.deadReckon(0,0,90,27600,60);
+            isTrue(iss[1]>3.5&&iss[1]<4.5,
+                "deadReckon ISS 27600 km/jam 60 dtk ~4 derajat");
+            // epoch konteks membungkus batas hari: jam asli
+            // 23, override 1 = +2 jam (bukan -22 jam)
+            long now422=1765940400000L;
+            LiveLogic.SceneContext wrap=LiveLogic.sceneContext(
+                "KR",0,0,9,now422,23,351,1,-1,0,null);
+            isTrue(wrap.epochMs-now422==2L*3600*1000,
+                "sceneContext override jam membungkus tengah malam");
+            // batas tahun: doy asli 365, target 1 = +1 hari
+            LiveLogic.SceneContext wrapY=LiveLogic.sceneContext(
+                "KR",0,0,9,now422,12,365,12,1,0,null);
+            isTrue(wrapY.epochMs-now422==86400000L,
+                "sceneContext target doy membungkus tahun baru");
+            // decode korup ditolak/dijepit
+            String good=new LiveState(2,12.5,40,10,20,30,8,270,15,
+                55,3,20,2,42,51,0.4,0.0f,-1,430,1050,true,
+                36.97,127.54,"Daeso","KR","KAL901",90f,10000f,
+                now422-600000,now422-600000,"Open-Meteo").encode();
+            isTrue(LiveState.decode(good.replace("lat=36.97","lat=NaN"))==null,
+                "decode lat NaN ditolak");
+            isTrue(LiveState.decode(good.replace("temp=12.5","temp=Infinity"))==null,
+                "decode temp Infinity ditolak");
+            LiveState clamped=LiveState.decode(
+                good.replace("cloud=40","cloud=999")
+                    .replace("wind=8.0","wind=NaN"));
+            isTrue(clamped!=null&&clamped.cloudCover==100
+                    &&clamped.windSpeed==0,
+                "decode rentang mustahil dijepit");
+        }
+        {   // v4.0.22 audit lanjutan: kabisat/date-line/NaN
+            long now422b=1798761600000L;
+            LiveLogic.SceneContext leap=LiveLogic.sceneContext(
+                "KR",0,0,9,now422b,12,366,12,-1,0,null);
+            isTrue(leap.epochMs==now422b,
+                "sceneContext 31 Des kabisat doy366 epoch tidak mundur");
+            double[] dl=LiveLogic.sunTimesForDoy(172,1.87,-157.4,14);
+            isTrue(dl[0]>=0&&dl[0]<24&&dl[1]>=0&&dl[1]<24
+                    &&dl[1]>dl[0],
+                "sunTimes Kiritimati date-line dalam 0..24");
+            LiveLogic.SceneContext kir=LiveLogic.sceneContext(
+                "OTHER",1.87,-157.4,14,now422b,12,172,12,-1,0,null);
+            isTrue(kir.isDay(),"Kiritimati tengah hari isDay");
+            StringBuilder nanCsv=new StringBuilder();
+            for(int i=0;i<25;i++)nanCsv.append("NaN,NaN,NaN;");
+            isTrue(!LiveLogic.forecastUsable(nanCsv.toString()),
+                "forecast 25 baris NaN tidak usable");
+            isTrue(LiveLogic.forecastAt("2,40,9999;2,40,15",0.5)==null,
+                "forecast suhu mustahil ditolak");
+            isTrue(LiveLogic.isKoreaHolidayName("Yeondeunghoe")
+                    &&"Yeondeunghoe".equals(LiveLogic.resolveKoreaHoliday(
+                        2026,5,16,"Yeondeunghoe")),
+                "Yeondeunghoe nama dikenal resolver");
+            LiveSchema.AstronomyData astro=new LiveSchema.AstronomyData(
+                10,180,20,200,Double.NaN,360,1080,-1,-1);
+            isTrue(astro.moonPhase==0.0,"moonPhase NaN jadi 0");
         }
         System.out.println("Uji LiveLogic/LiveState: "+checks+" pemeriksaan, "
             +failures+" gagal");

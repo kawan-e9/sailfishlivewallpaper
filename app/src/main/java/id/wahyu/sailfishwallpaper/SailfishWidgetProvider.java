@@ -18,17 +18,38 @@ public final class SailfishWidgetProvider
         extends AppWidgetProvider {
     private static volatile long lastUpdateMs=0;
 
+    @Override public void onEnabled(Context ctx){
+        // v4.0.22 audit: widget pertama dipasang memasang
+        // scheduler + refresh, tidak menunggu 30 menit.
+        try{ LiveScheduler.schedule(ctx,true); }catch(Throwable ignored){}
+        try{ Weather.refreshAsync(ctx,()->updateAll(ctx,true)); }
+        catch(Throwable ignored){}
+    }
     @Override public void onUpdate(Context ctx,
             AppWidgetManager mgr,int[] ids){
         for(int id:ids)updateOne(ctx,mgr,id);
         lastUpdateMs=System.currentTimeMillis();
+        try{ LiveScheduler.schedule(ctx); }catch(Throwable ignored){}
+        if(!LiveLogic.ttlFresh(Weather.weatherAt(ctx),
+                System.currentTimeMillis(),10*60*1000L))
+            try{ Weather.refreshAsync(ctx,()->updateAll(ctx,true)); }
+            catch(Throwable ignored){}
     }
 
     /** Update semua widget terpasang (throttle 60 dtk). */
     public static void updateAll(Context ctx){
+        updateAll(ctx,false);
+    }
+
+    /** v4.0.22 force=true sesudah refresh selesai: data baru
+     *  harus tampil seketika. Dulu tick meng-update widget
+     *  SEBELUM refresh (data basi) lalu update sesudah refresh
+     *  kena throttle 60 dtk, jadi widget tertinggal satu
+     *  siklus. Pemanggil biasa tetap kena throttle. */
+    public static void updateAll(Context ctx,boolean force){
         if(ctx==null)return;
         long now=System.currentTimeMillis();
-        if(now-lastUpdateMs<60_000L)return;
+        if(!force&&now-lastUpdateMs<60_000L)return;
         try{
             Context app=ctx.getApplicationContext();
             AppWidgetManager mgr=AppWidgetManager.getInstance(app);
@@ -52,8 +73,12 @@ public final class SailfishWidgetProvider
             double temp=Weather.temp(ctx);
             String cond=LiveLogic.weatherLabelId(
                 Weather.code(ctx));
+            // belum ada data live: jangan tampilkan suhu
+            // default seolah live.
             rv.setTextViewText(R.id.widget_place,
-                place+" \u00b7 "+Math.round(temp)+"\u00b0 "+cond);
+                Weather.weatherAt(ctx)<=0
+                    ?place+" \u00b7 memuat cuaca\u2026"
+                    :place+" \u00b7 "+Math.round(temp)+"\u00b0 "+cond);
             String holiday=null;
             if("KR".equals(key)||"JP".equals(key)){
                 holiday=LiveLogic.resolveHolidayName(key,

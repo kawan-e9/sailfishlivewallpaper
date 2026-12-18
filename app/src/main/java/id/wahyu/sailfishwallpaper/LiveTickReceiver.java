@@ -24,7 +24,11 @@ public final class LiveTickReceiver extends BroadcastReceiver {
         };
         finishRef[0]=finish;
         HANDLER.postDelayed(finish,9000);
-        SailfishWidgetProvider.updateAll(c); // v4.0.7 widget
+        // v4.0.22 JANGAN update widget sebelum refresh: itu
+        // menampilkan data basi sekaligus menyalakan throttle
+        // 60 dtk sehingga update data baru sesudah refresh
+        // tertahan. Widget di-update force di LiveEngine
+        // .finish() begitu refresh selesai.
         LiveScheduler.tick(c,finish);
     }
 }

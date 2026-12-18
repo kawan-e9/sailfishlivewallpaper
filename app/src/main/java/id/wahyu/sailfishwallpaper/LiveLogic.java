@@ -58,7 +58,15 @@ public final class LiveLogic {
             this.epochMs=epochMs; this.hour=hour; this.dayOfYear=doy;
             this.sunrise=sunrise; this.sunset=sunset;
         }
-        public boolean isDay(){ return hour>=sunrise&&hour<=sunset; }
+        public boolean isDay(){
+            // v4.0.22 audit date-line: sunrise/sunset hasil
+            // wrap bisa sunset<sunrise (mis. Kiritimati
+            // terbit 06.4 tenggelam 18.6 sesudah normalisasi
+            // noon; polar/day-line lain bisa menyeberang
+            // tengah malam) — perbandingan harus wrap-aware.
+            if(sunset>=sunrise)return hour>=sunrise&&hour<=sunset;
+            return hour>=sunrise||hour<=sunset;
+        }
     }
     public static double sceneLat(String key,double deviceLat){
         if("KR".equals(key))return 37.5665;
@@ -86,7 +94,14 @@ public final class LiveLogic {
             -1.5*Math.sin(b);
         double noon=12.0-(sanitizeLon(lon)-tzOffsetHours*15.0)/15.0
             -eqMin/60.0;
-        return new double[]{noon-half,noon+half};
+        // v4.0.22 audit date-line: bujur -157 + zona +14
+        // (Kiritimati) membuat noon ~36,5; normalkan ke
+        // 0..24 supaya sunrise/sunset jam scene masuk akal.
+        noon=((noon%24.0)+24.0)%24.0;
+        double sr=noon-half, ss=noon+half;
+        sr=((sr%24.0)+24.0)%24.0;
+        ss=((ss%24.0)+24.0)%24.0;
+        return new double[]{sr,ss};
     }
     /** Bangun konteks scene. Prioritas tanggal: putar tahun
      *  pecahan (kontinu, tanpa lompat batas bulan) > slider
@@ -112,9 +127,24 @@ public final class LiveLogic {
         else if(seasonDoy(simSeason)>0)
             targetDoy=seasonDoy(simSeason);
         else targetDoy=Math.max(1,Math.min(365,sceneRealDoy));
+        // v4.0.22 bungkus batas hari/tahun: delta jam dipilih
+        // terdekat (-12,12] dan delta doy terdekat [-182,182],
+        // supaya epoch tidak melompat sehari/setahun dari
+        // tanggal scene yang dimaksud (bulan/bintang/libur
+        // membaca epoch ini).
+        double dh=hour-sceneRealHour;
+        while(dh<=-12.0)dh+=24.0;
+        while(dh>12.0)dh-=24.0;
+        // v4.0.22 audit kabisat: 31 Des doy=366 harus
+        // diperlakukan sama dengan target clamp 365, bukan
+        // dd=-1 yang memundurkan epoch sehari.
+        double realDoy=Math.max(1,Math.min(365,sceneRealDoy));
+        double dd=targetDoy-realDoy;
+        while(dd<-182.0)dd+=365.0;
+        while(dd>182.0)dd-=365.0;
         long epoch=nowMs
-            +Math.round((hour-sceneRealHour)*3600000.0)
-            +Math.round((targetDoy-sceneRealDoy)*86400000.0);
+            +Math.round(dh*3600000.0)
+            +Math.round(dd*86400000.0);
         double[] st=sunTimesForDoy(targetDoy,lat,lon,tzOff);
         return new SceneContext(country,sceneTimeZoneId(country),
             lat,lon,tzOff,epoch,hour,targetDoy,st[0],st[1]);
@@ -991,7 +1021,7 @@ public final class LiveLogic {
         if(Double.isNaN(headingDeg)||Double.isInfinite(headingDeg))headingDeg=90;
         if(Double.isNaN(speedKmh)||Double.isInfinite(speedKmh))speedKmh=0;
         if(Double.isNaN(elapsedSec)||Double.isInfinite(elapsedSec))elapsedSec=0;
-        double distKm=Math.max(0,Math.min(speedKmh,3000.0))
+        double distKm=Math.max(0,Math.min(speedKmh,30000.0)) // v4.0.22 ISS 27.600 km/jam, cap lama 3.000 memotongnya
             *Math.max(0,Math.min(elapsedSec,3600.0))/3600.0;
         double ang=distKm/6371.0, br=Math.toRadians(headingDeg);
         double phi1=Math.toRadians(lat), lam1=Math.toRadians(lon);
@@ -1131,6 +1161,7 @@ public final class LiveLogic {
             case "Daeboreum": case "Samjinnal": case "Hansik":
             case "Dano": case "Yudu": case "Chilseok":
             case "Baekjung": case "Jungyangjeol": case "Dongji":
+            case "Yeondeunghoe":
                 return true;
             default: return false;
         }
@@ -1427,6 +1458,24 @@ public final class LiveLogic {
      *  peringatan pahlawan); hari bendera lain penuh. */
     public static boolean flagHalfMast(String name){
         return "Hyeonchungil".equals(name);
+    }
+    /** Mode LowerPierAndTrailLayer anti-tabrakan:
+     *  1=hari nasional/bendera Korea: Taegeukgi tiang utama
+     *  sisi kanan dermaga; 2=hari tradisional Korea:
+     *  lampion interaktif tiang utama; 0=hari biasa: tiang
+     *  lampu pendar. Satu mode saja, tidak menumpuk. */
+    public static int lowerPierMode(String name){
+        if(isKoreaFlagDay(name))return 1;
+        if(name==null)return 0;
+        switch(name){
+            case "Seollal": case "Daeboreum": case "Buddha":
+            case "Yeondeunghoe": case "Chuseok": case "Dongji":
+            case "Ipchun": case "Samjinnal": case "Hansik":
+            case "Dano": case "Yudu": case "Chilseok":
+            case "Baekjung": case "Jungyangjeol":
+                return 2;
+            default: return 0;
+        }
     }
     /** Faktor kibar bendera dari kecepatan angin km/jam asli:
      *  <=2 tenang total (kain terkulai rapat tiang, tidak
@@ -2837,8 +2886,17 @@ public final class LiveLogic {
         try{
             String[] p=row.split(",");
             if(p.length<3)return null;
-            return new double[]{Double.parseDouble(p[0]),
-                Double.parseDouble(p[1]),Double.parseDouble(p[2])};
+            double code=Double.parseDouble(p[0]);
+            double cloud=Double.parseDouble(p[1]);
+            double temp=Double.parseDouble(p[2]);
+            // v4.0.22 audit: baris NaN/Infinity/9999 dulu
+            // dihitung valid; 25 baris NaN membuat ramalan
+            // "usable" lalu suhu NaN masuk renderer.
+            if(!Double.isFinite(code)||!Double.isFinite(cloud)
+                    ||!Double.isFinite(temp))return null;
+            if(code<0||code>99||cloud<0||cloud>100
+                    ||temp<-60||temp>60)return null;
+            return new double[]{code,cloud,temp};
         }catch(Throwable t){ return null; }
     }
     /** Hujan meteor kalender asli: faktor 0..1 memuncak di

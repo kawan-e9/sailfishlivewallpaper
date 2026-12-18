@@ -17,22 +17,176 @@ di aplikasi bisa memutar satu hari, satu tahun musim, sampai ramalan cuaca
 
 | Hal | Nilai |
 |---|---|
-| Versi | **v4.0.21** (APK tes berdampingan, atas perintah Wahyu) |
-| versionCode | **152** |
-| versionName | **4.0.21** |
-| Package | `id.wahyu.sailfishwallpaper` |
+| Versi | **v4.0.22** (audit total + dermaga perspektif + jalan setapak S sewarna dermaga; APK berdampingan dibangun atas perintah Wahyu 2026-12-18) |
+| versionCode | **153** |
+| versionName | **4.0.22** |
+| APK v4.0.22 | `Sailfish-Live-Wallpaper-v4.0.22.apk` 81.899.926 byte, SHA256 `b5243d7a32bfae645e1092c50dedc9f4de08f4c715fed9281f0c5c259ed2b202`, package berdampingan `id.wahyu.sailfishwallpaper.test` 153/4.0.22, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
+| Package | `id.wahyu.sailfishwallpaper` (final); build berdampingan internal tetap `id.wahyu.sailfishwallpaper.test` supaya menimpa instalasi sebelumnya dan v4.0.11 tidak disentuh — nama file APK `Sailfish-Live-Wallpaper-v4.0.22.apk` dan label aplikasi TANPA kata Tes/Test |
 | Platform | Android, Java murni + Canvas, minSdk 26, targetSdk 34 |
-| Uji otomatis | **629 pemeriksaan, 0 gagal** |
+| Uji otomatis | **645 pemeriksaan, 0 gagal**; sweep renderer 1.744 kombinasi, 0 gagal; aset 46/46 cocok manifest |
 | ZIP/APK v4.0.21 | APK tes `id.wahyu.sailfishwallpaper.test` 152/4.0.21-test, menimpa APK tes sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK tes v4.0.21 | 81.875.350 byte. SHA256 `872d87341e8b40baf690212886cb2e019c160d683b9896b09dfc6bb7cb3c0f17`, sertifikat tes sama `6a0b7b6d…553f` |
 | ZIP v4.0.11 | 80.455.049 byte. SHA256 `6529c660daa5be7527f5de86b4498b7b257e9366b5937b1472b656b814ba56c8` |
 | APK v4.0.11 | 81.625.413 byte. SHA256 `13baa9d4c1e0b13fa53a927acb669085a5c64f0be138cd5ee7c9276d2c6293e4` |
 
 ZIP v4.0.21 atas perintah Wahyu berisi APK tes + gambar preview +
-README ini + `SHA256SUMS.txt`. Final package asli tetap ditahan
-sampai Wahyu eksplisit meminta final.
+README ini + `SHA256SUMS.txt`, tetapi APK tes v4.0.21 CRASH saat
+dibuka di HP Wahyu (lihat v4.0.22). Final package asli tetap
+ditahan sampai Wahyu eksplisit meminta final.
 
 ## Perubahan per versi (ditambah / diperbaiki / dibuang)
+
+### v4.0.22 (153)
+- Vegetasi bawah Namsan diperbagus lagi (koreksi Wahyu titik
+  x0,38 y0,44 lembar barisan = lereng bawah gedung dasar):
+  jujur tidak terhapus dari kode, tetapi clearance pondasi
+  menekan pohon kanan jadi pita gelap kosong. Lapisan khusus
+  namsanBaseVeg422 mengembalikan hutan rimbun 3 baris pinus
+  bertingkat + tajuk gugur multi-lobus di bawah teras, warna
+  musim kontinu, puncak selalu di bawah y0,826 sehingga
+  slab/muka pondasi/railing/jendela gedung dasar utuh.
+- LowerPierAndTrailLayer dibuat ulang dari nol (koreksi Wahyu): purge pier/road/lampPos lama, satu kurva induk dermaga→jalan S→gerbang, cache geometri per resolusi, tanpa saveLayer berlapis. Koreksi lanjutan: bendera+tiang DIBANYAKIN jadi 13 tiang rapat sepanjang dermaga-jalan-gerbang (nasional bendera semua tiang / tradisional lampion semua tiang / biasa lampu+lampion semua tiang, anti-tabrakan, Hyeonchungil setengah tiang), PAGAR rel atas+tengah kontinu + baluster berirama di tepi depan dek menyatu sampai gerbang, semua tiang sebelah kiri di-anchor persis di pos pagar dermaga (socket menempel), proporsi tiang-bendera diseimbangkan (tiang utama lebih tinggi, kain tidak kebesaran). Preview barisan bendera + crop nasional/biasa.
+- Diperbaiki CRASH startup v4.0.21: c.restore() liar sisa
+  copy-paste drawNamsan di drawSecondTower409 (menara samping)
+  membuat restore underflow IllegalStateException tiap frame
+  Korea — aplikasi mental saat dibuka, wallpaper biru polos.
+  Restore liar dibuang; harness stub Android menjalankan
+  renderer.draw 1.744 kombinasi scene/musim/cuaca/jam/hari
+  libur, semua lolos saveCount seimbang.
+- Diperbaiki pertahanan: PreviewView.onDraw kini menangkap
+  Throwable seperti wallpaper service, frame gagal ditutup
+  warna langit, aplikasi tidak mental lagi karena satu bug
+  renderer.
+- Audit profesional semua scene (Korea/Jepang/Mercusuar),
+  panel, widget, scheduler, data — bug PASTI diperbaiki:
+  race generasi refresh (thread lama yang diambil alih
+  watchdog tidak lagi menimpa data baru: semua tulis prefs
+  generasi lama dibuang, budget aux/pesawat dicek ulang
+  sebelum tiap tahap, callback selalu dipanggil via
+  finally, waiter penuh tidak hilang diam-diam);
+  fetchHolidays batas tahun per kalender perangkat/Seoul/
+  Tokyo (bukan year/month maksimum terpisah); kasagumo
+  Fuji tidak lagi menimpa minutesSinceRainEnd lokal;
+  deadReckon cap 3.000 -> 30.000 km/jam (ISS 27.600);
+  flight2 basi dibersihkan provider ber-key satu pesawat;
+  AccuWeather/provider ber-key/NOAA respons kosong bukan
+  sukses palsu (field wajib divalidasi); isWallpaperActive
+  cocokkan package+class (instalasi berdampingan) +
+  wallpaper layar kunci + widget saja; SceneRenderer.
+  release() melepas moonSprite405/flakeSprites/vegCache421,
+  cache vegetasi+gunung guard OOM/recycled; NaN ditolak
+  di fetchIss/alt+heading pesawat; LiveState.decode
+  validasi+sanitasi snapshot korup; sceneContext epoch
+  membungkus batas hari/tahun; tests near() NaN kini
+  GAGAL; build-apk.sh tanpa fallback kunci debug/password
+  hardcoded — keystore/file password hilang = build gagal
+  jelas, password dibaca dari file dan tidak dicetak.
+- Dermaga desain ulang inspirasi foto Wahyu: kayu cokelat
+  perspektif dari kiri depan masuk tepi layar, dek papan
+  melintang berperspektif + alur memanjang, sisi dek
+  gelap, tiang pancang tegak berpasangan masuk air ujung
+  menonjol, pangkal menyatu jalur/tembok (apron tanah +
+  rumput). TANPA riak lingkaran keras (referensi tidak
+  ditiru): riak lembut memanjang berdenyut di kaki tiang.
+  Siang/senja/malam/salju hidup (salju selimut dek +
+  topi tiang, pantulan hangat temaram senja/malam).
+- Koreksi Wahyu atas preview audit: tembok parapet
+  DIBUANG (aneh), kembali jalan setapak berbentuk S
+  landai dari tangga teras menyambung pangkal dermaga,
+  papan kayu WARNA SAMA dermaga (sisi gelap, sambungan
+  melintang, tepi terang, salju tipis). Lampu pinggir
+  dermaga menyambung terus mengikuti jalan S sampai
+  pelataran Namsan (11 lampu taman hangat satu warna
+  seperti sebelumnya, perspektif mengecil ke pelataran,
+  cahaya temaram; lampion perayaan menempel tiang).
+  Lampu Namsan tidak warna-warni: magenta gedung dasar
+  dibuang (semua jendela hangat amber), tiang satu rona
+  AQI lembut memudar putih, glow dikecilkan. Menara
+  kecil diperkokoh (kaki/mast/bracing lebih lebar dan
+  tebal) dan komposisi warna merah-putih dipertegas.
+- Barisan tiang dermaga->pelataran berganti rupa mengikuti
+  hari (koreksi Wahyu): hari nasional/bendera seperti
+  Gwangbokjeol = barisan Taegeukgi dari ujung bawah kiri
+  samping dermaga sampai gerbang/pelataran Namsan sebelah
+  tiang bendera gede, ukuran perspektif jarak sebenarnya
+  (foreground besar, pelataran kecil), kibar mengikuti
+  angin live+gust (tenang terkulai, kencang berkibar
+  penuh, arah ikut angin, Hyeonchungil setengah tiang);
+  tanpa bendera (semua scene/panel) = tiang lampu cahaya
+  pendar temaram DAN lampion hangat menempel tiang;
+  Seollal/Chuseok = lampion KOTAK interaktif
+  (atap, hanji hangat, dancheong, goyang angin, glow
+  temaram) menggantikan lampion oval di barisan itu.
+  Perayaan lampion lain tetap lampion lamanya.
+- Sisa vektor setapak sebelumnya DIBUANG total (tepi
+  tanah, warna tanah/batu, apron tanah pucat pangkal
+  dermaga, fungsi jalan mati, tabel posisi tiang bebas):
+  sambungan dermaga->jembatan papan langsung tanpa
+  bercak tanah. Posisi 11 tiang diturunkan dari geometri
+  dermaga+jembatan S yang sama sampai tangga gerbang
+  pondasi Namsan, jarak rata panjang busur, pangkal
+  menancap di tepi dek dengan dudukan + bayangan kontak,
+  tidak ngasal/melanyang di vegetasi atau air.
+- Koreksi lingkar hijau 153576: anchor pangkal tiang
+  barisan di permukaan dek dermaga/papan jembatan (geometri
+  pier422/ROAD413 yang sama) dengan socket/flensa + collar
+  + baut + bayangan kontak, kain bendera diperkecil agar
+  tidak memotong tiang tetangga/masuk air; pondasi tiang
+  bendera utama diperkecil simetris + pot mugunghwa
+  mendekat/mengecil, tidak menindih jalur/pagar bawah;
+  artefak vektor lama lereng dibersihkan (clearance
+  dekorasi vegetasi terhadap jembatan diperlebar, rumpun
+  diperkecil/dilembutkan, detail preview di-composite
+  benar bukan alpha menimpa piksel); saveLayerAlpha
+  bendera utama dibuang (redup malam lewat alpha paint)
+  agar tidak ada saveLayer berlapis di dalam layer hari
+  libur, audit save/restore SceneRenderer 72/72 berpasangan.
+- Nama APK/label/file tanpa kata Tes/Test di belakang:
+  output `Sailfish-Live-Wallpaper-v4.0.22.apk`, label
+  "Sailfish Live Wallpaper". Package berdampingan
+  `.test` boleh tetap internal agar menimpa instalasi
+  sebelumnya dan v4.0.11 tidak disentuh.
+- Backlog dicatat (bukan bug): tabel hari libur lunar/
+  ekuinoks bawaan 2026-2028; 2029+ mengandalkan
+  Nager.Date live (cache 7 hari) sampai tabel diperbarui.
+- Audit lanjutan v4.0.22 (bug pasti sisa, tanpa mengubah
+  visual dermaga/tembok): race thread render sesudah
+  onDestroy ditutup lock + flag destroyed (postRender
+  ditolak, tidak menghidupkan thread engine mati), service
+  menyimpan SEMUA engine (trim semua, dicabut saat
+  destroy), frameCb try/catch/finally agar exception satu
+  frame tidak mematikan loop permanen, engine pratinjau
+  tidak memasang/membatalkan scheduler; widget tidak lagi
+  di-update sebelum refresh lalu update data barunya kena
+  throttle (update sesudah refresh sekarang force, kunci
+  lanskap manual juga force); PreviewView.onDraw utuh
+  dalam try anti-crash, callback async dijaga
+  isFinishing/isDestroyed, izin lokasi latar Android 11+
+  diarahkan jujur ke Pengaturan (dialog aplikasi tidak
+  bisa memintanya), izin lokasi yang ditolak permanen
+  tidak diminta + toast berulang tiap aplikasi dibuka;
+  LiveJobService finish/onStop diserialkan di main thread
+  dengan AtomicBoolean per job (reschedule hanya job aktif
+  belum selesai); alarm 15 menit yang hilang dipasang
+  ulang di jalur throttle scheduler (setInexactRepeating
+  idempoten); SceneRenderer.draw memulihkan saveCount di
+  finally, executor prewarm ditangkap variabel lokal,
+  key drone Tahun Baru/Gwangbokjeol ditulis sesudah
+  sampling sukses (gagal alokasi tidak mengunci teks
+  kosong), band cache gunung minimal 1.
+- Ikon foreground `app/src/main/res/drawable-nodpi/
+  ic_launcher_foreground.png` (432x432, 88.546 byte,
+  dirujuk kedua adaptive-icon) saat ini UNTRACKED di git:
+  file ini WAJIB ikut paket sumber/commit berikutnya,
+  kalau tidak build dari clone bersih gagal (referensi
+  @drawable/ic_launcher_foreground tidak ditemukan).
+  Sengaja TIDAK dimasukkan .gitignore.
+- Verifikasi audit lanjutan: tes 635/0, aset 46/46 cocok
+  manifest, aapt2 compile res + javac semua sumber lolos
+  (tanpa membuat APK).
+- APK/ZIP v4.0.22 dibangun 2026-12-18 atas perintah Wahyu
+  (aturan Wahyu: preview dulu, APK hanya bila disuruh);
+  ZIP berisi APK + README + gambar preview + SHA256SUMS.
 
 ### v4.0.21 (152)
 - Ditambah: countdown drone Tahun Baru 23.59.50 angka 10 ke 1,

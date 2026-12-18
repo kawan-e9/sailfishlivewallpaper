@@ -22,18 +22,89 @@ public final class Weather {
     // hanya lookup map + sinkronisasi sia-sia). File yang sama,
     // listener perubahan tetap bekerja pada instance ini.
     private static volatile SharedPreferences cachedPrefs;
+    // v4.0.22 anti-race generasi refresh: watchdog LiveEngine
+    // bisa mengambil alih refresh macet >120 dtk, tetapi thread
+    // lama dulu tetap menulis prefs dan menimpa data generasi
+    // baru. Sekarang semua tulis lewat prefs() di thread refresh
+    // generasi lama dibuang di Editor.apply()/commit().
+    private static final java.util.concurrent.atomic.AtomicInteger
+        refreshGenLatest=new java.util.concurrent.atomic.AtomicInteger(0);
+    private static final ThreadLocal<Integer> refreshGenMine=
+        new ThreadLocal<>();
+    static void beginGeneration(int gen){
+        refreshGenLatest.accumulateAndGet(gen,Math::max);
+    }
+    public static boolean isCurrentGeneration(int gen){
+        return gen>=refreshGenLatest.get();
+    }
+    private static boolean staleGeneration(){
+        Integer mine=refreshGenMine.get();
+        return mine!=null&&mine.intValue()<refreshGenLatest.get();
+    }
     private static SharedPreferences prefs(Context c){
         SharedPreferences p=cachedPrefs;
         if(p==null){
-            p=c.getApplicationContext().getSharedPreferences(
-                "sailfish_wallpaper",Context.MODE_PRIVATE);
+            p=new GenGuardPrefs(c.getApplicationContext()
+                .getSharedPreferences(
+                    "sailfish_wallpaper",Context.MODE_PRIVATE));
             cachedPrefs=p;
         }
         return p;
     }
+    /** Delegasi SharedPreferences; hanya apply/commit di thread
+     *  refresh generasi lama yang dibuang. Thread lain (UI,
+     *  geocoder, renderer) tidak terpengaruh. */
+    private static final class GenGuardPrefs
+            implements SharedPreferences{
+        private final SharedPreferences d;
+        GenGuardPrefs(SharedPreferences d){ this.d=d; }
+        public Map<String,?> getAll(){ return d.getAll(); }
+        public String getString(String k,String def){
+            String v=d.getString(k,def); return v==null?def:v; }
+        public Set<String> getStringSet(String k,Set<String> def){
+            return d.getStringSet(k,def); }
+        public int getInt(String k,int def){ return d.getInt(k,def); }
+        public long getLong(String k,long def){ return d.getLong(k,def); }
+        public float getFloat(String k,float def){ return d.getFloat(k,def); }
+        public boolean getBoolean(String k,boolean def){
+            return d.getBoolean(k,def); }
+        public boolean contains(String k){ return d.contains(k); }
+        public Editor edit(){ return new GenGuardEditor(d.edit()); }
+        public void registerOnSharedPreferenceChangeListener(
+                OnSharedPreferenceChangeListener l){
+            d.registerOnSharedPreferenceChangeListener(l); }
+        public void unregisterOnSharedPreferenceChangeListener(
+                OnSharedPreferenceChangeListener l){
+            d.unregisterOnSharedPreferenceChangeListener(l); }
+    }
+    private static final class GenGuardEditor
+            implements SharedPreferences.Editor{
+        private final SharedPreferences.Editor d;
+        GenGuardEditor(SharedPreferences.Editor d){ this.d=d; }
+        public SharedPreferences.Editor putString(String k,String v){
+            d.putString(k,v); return this; }
+        public SharedPreferences.Editor putStringSet(String k,Set<String> v){
+            d.putStringSet(k,v); return this; }
+        public SharedPreferences.Editor putInt(String k,int v){
+            d.putInt(k,v); return this; }
+        public SharedPreferences.Editor putLong(String k,long v){
+            d.putLong(k,v); return this; }
+        public SharedPreferences.Editor putFloat(String k,float v){
+            d.putFloat(k,v); return this; }
+        public SharedPreferences.Editor putBoolean(String k,boolean v){
+            d.putBoolean(k,v); return this; }
+        public SharedPreferences.Editor remove(String k){
+            d.remove(k); return this; }
+        public SharedPreferences.Editor clear(){ d.clear(); return this; }
+        public boolean commit(){
+            return !staleGeneration()&&d.commit(); }
+        public void apply(){ if(!staleGeneration())d.apply(); }
+    }
     public static double lat(Context c){ return prefs(c).getFloat("lat",(float)DEF_LAT); }
     public static double lon(Context c){ return prefs(c).getFloat("lon",(float)DEF_LON); }
     public static boolean hasFix(Context c){ return prefs(c).getBoolean("hasFix",false); }
+    public static long weatherAt(Context c){
+        return prefs(c).getLong("at",0); }
     public static String place(Context c){
         return prefs(c).getString("place", hasFix(c)?"Lokasiku":"Daeso · Eumseong"); }
     public static String country(Context c){
@@ -56,7 +127,9 @@ public final class Weather {
             .putLong("flightTryAt",0).putLong("flightRetryAfter",0)
             .apply();
         LiveEngine.backupSettings(c);
-        SailfishWidgetProvider.updateAll(c); // v4.0.7 widget
+        // v4.0.7 widget; v4.0.22 force: perubahan kunci oleh
+        // pengguna harus tampil, jangan tertahan throttle
+        SailfishWidgetProvider.updateAll(c,true);
     }
     /** Kunci lanskap yang dipakai wallpaper: kunci manual bila ada,
      *  selain itu deteksi lokasi asli. */
@@ -111,7 +184,10 @@ public final class Weather {
     public static double uvIndex(Context c){ return prefs(c).getFloat("uvIndex",-1f); }
     public static int aqi(Context c){ return prefs(c).getInt("aqi",-1); }
     /** v3.4.6 AQI Seoul khusus untuk warna lampu Namsan Tower. */
-    public static int seoulAqi(Context c){ return prefs(c).getInt("seoulAqi",-1); }
+    public static int seoulAqi(Context c){
+        if(!LiveLogic.ttlFresh(prefs(c).getLong("seoulAqiAt",0),
+                System.currentTimeMillis(),6*60*60*1000L))return -1;
+        return prefs(c).getInt("seoulAqi",-1); }
     public static double pm25(Context c){ return prefs(c).getFloat("pm25",-1f); }
     /** v4.0.0 PM10 untuk Hwangsa Baram (debu kuning). */
     public static double pm10(Context c){ return prefs(c).getFloat("pm10",-1f); }
@@ -120,7 +196,10 @@ public final class Weather {
     public static double rainNextHour(Context c){ return prefs(c).getFloat("rainNextHour",0f); } // mm
     /** v3.4.3 kasagumo: target alpha awan topi Fuji dari riwayat hujan
      *  per jam (0..1) + kelembapan terakhir (%). */
-    public static float kasagumoAlpha(Context c){ return prefs(c).getFloat("kasagumoAlpha",0f); }
+    public static float kasagumoAlpha(Context c){
+        if(!LiveLogic.ttlFresh(prefs(c).getLong("kasagumoAt",0),
+                System.currentTimeMillis(),3*60*60*1000L))return 0f;
+        return prefs(c).getFloat("kasagumoAlpha",0f); }
     public static int humidity(Context c){ return prefs(c).getInt("humidity",-1); }
     /** v3.4.9 mesin cuaca kompleks: lapisan awan rendah/sedang/tinggi
      *  (Open-Meteo cloud_cover_low/mid/high), visibilitas km, titik
@@ -203,8 +282,9 @@ public final class Weather {
     /** Permintaan ringan: 3 variabel hourly saja, 2 hari. */
     private static void fetchForecastOnly408(Context ctx)
             throws Exception{
+        final double reqLat=round2(lat(ctx)),reqLon=round2(lon(ctx));
         String u="https://api.open-meteo.com/v1/forecast?latitude="
-            +round2(lat(ctx))+"&longitude="+round2(lon(ctx))
+            +reqLat+"&longitude="+reqLon
             +"&current=weather_code"
             +"&hourly=weather_code,cloud_cover,temperature_2m"
             +"&forecast_days=2&timezone=auto";
@@ -232,6 +312,8 @@ public final class Weather {
         }
         if(!LiveLogic.forecastUsable(csv.toString()))
             throw new IOException("ramalan tidak cukup baris");
+        if(round2(lat(ctx))!=reqLat||round2(lon(ctx))!=reqLon)
+            throw new IOException("lokasi berubah");
         SharedPreferences.Editor e=prefs(ctx).edit()
             .putString("forecastCsv406",csv.toString())
             .putLong("forecastAt406",System.currentTimeMillis());
@@ -321,6 +403,8 @@ public final class Weather {
         }
     }
 
+    private static final java.util.concurrent.atomic.AtomicLong
+        geoTokenSeq=new java.util.concurrent.atomic.AtomicLong(0);
     private static void saveLocation(Context ctx0,Location loc){
         if(loc==null)return;
         final Context ctx=ctx0.getApplicationContext(); // thread geocoder
@@ -336,8 +420,16 @@ public final class Weather {
             .putFloat("lat",(float)loc.getLatitude())
             .putFloat("lon",(float)loc.getLongitude())
             .putBoolean("hasFix",true)
-            .putLong("locAt",System.currentTimeMillis());
-        if(moved){ e.putLong("at",0); e.putLong("weatherTryAt",0); } // pindah: cuaca wajib dimuat ulang
+            .putLong("locAt",loc.getTime()>0?loc.getTime()
+                    :System.currentTimeMillis());
+        if(moved){
+            e.putLong("at",0); e.putLong("weatherTryAt",0);
+            e.remove("forecastCsv406").putLong("forecastAt406",0)
+             .remove("tempMean406").remove("pm10").remove("pm25")
+             .remove("aqi").remove("uvIndex").remove("sunriseMin")
+             .remove("sunsetMin").remove("kasagumoAlpha")
+             .putLong("flightTryAt",0).putLong("flightRetryAfter",0);
+        }
         e.apply();
         // Geocoder hanya bila pindah cukup jauh, belum pernah, atau basi
         // >6 jam; dulu thread geocoder dibuat pada setiap refresh.
@@ -357,12 +449,13 @@ public final class Weather {
                 System.currentTimeMillis()-6L*60*60*1000L+30L*60*1000L)
             .putFloat("geoLat",(float)loc.getLatitude())
             .putFloat("geoLon",(float)loc.getLongitude()).apply();
-        // nama tempat & negara setempat (geocoder, di latar)
+        final long geoToken=geoTokenSeq.incrementAndGet();
         final double la=loc.getLatitude(), lo=loc.getLongitude();
         new Thread(()->{
             try{
                 Geocoder g=new Geocoder(ctx,Locale.getDefault());
                 List<Address> list=g.getFromLocation(la,lo,1);
+                if(geoToken!=geoTokenSeq.get())return;
                 if(list!=null&&!list.isEmpty()){
                     Address a=list.get(0);
                     String city=a.getLocality();
@@ -381,6 +474,10 @@ public final class Weather {
         }).start();
     }
 
+    private static long nowLocBestAge(Context c,Location l){
+        long age=System.currentTimeMillis()-l.getTime();
+        return age<0?Long.MAX_VALUE:age;
+    }
     private static boolean isBetterLocation(Location l,Location best){
         if(best==null)return true;
         long dt=l.getTime()-best.getTime();
@@ -404,7 +501,8 @@ public final class Weather {
                     if(l!=null&&isBetterLocation(l,best))best=l;
                 }catch(Throwable ignored){}
             }
-            if(best!=null)saveLocation(ctx,best);
+            if(best!=null&&(nowLocBestAge(ctx,best)<6*60*60*1000L
+                    ||!hasFix(ctx)))saveLocation(ctx,best);
             long lastTry=prefs(ctx).getLong("locTryAt",0);
             long nowLoc=System.currentTimeMillis();
             boolean stale=(best==null||nowLoc-best.getTime()>15*60*1000L
@@ -460,13 +558,19 @@ public final class Weather {
         return prefs(c).getString("holidays"+key,"");
     }
     public static String holidayLiveName(Context c,String key){
+        java.util.Calendar cal=sceneCalendar(key);
+        return holidayLiveNameForDate(c,key,cal.get(Calendar.YEAR),
+            cal.get(Calendar.MONTH)+1,cal.get(Calendar.DAY_OF_MONTH));
+    }
+    /** v4.0.22 audit: nama libur live untuk TANGGAL EFEKTIF
+     *  (scrub/pratinjau), bukan selalu hari ini. */
+    public static String holidayLiveNameForDate(Context c,String key,
+            int year,int month,int day){
         if(!"KR".equals(key)&&!"JP".equals(key))return null;
         String data=prefs(c).getString("holidays"+key,"");
         if(data.isEmpty())return null;
-        java.util.Calendar cal=sceneCalendar(key); // tanggal negara scene
         String today=String.format(Locale.ROOT,"%04d-%02d-%02d",
-            cal.get(Calendar.YEAR),cal.get(Calendar.MONTH)+1,
-            cal.get(Calendar.DAY_OF_MONTH));
+            year,month,day);
         String first=null;
         for(String line:data.split("\n")){
             int bar=line.indexOf('|');
@@ -514,8 +618,14 @@ public final class Weather {
         }
         return b.toString();
     }
-    static void doRefresh(final Context ctx,final Runnable done){
+    static void doRefresh(final Context ctx,final int gen,
+            final Runnable done){
+        beginGeneration(gen);
+        // callback lokasi bisa datang sesudah generasi diambil
+        // alih: jangan mulai rantai jaringan generasi lama.
         updateLocationAsync(ctx,()->{
+            if(!isCurrentGeneration(gen)){
+                if(done!=null)done.run(); return; }
             long now=System.currentTimeMillis();
             // live seperti Bus Radar: cuaca segar sendiri tiap 10 menit,
             // radar pesawat tiap 5 menit, tanpa refresh manual
@@ -544,6 +654,9 @@ public final class Weather {
             if(!weatherDue&&!flightBlockDue&&!issDue){
                 if(done!=null)done.run(); return; }
             new Thread(()->{
+              refreshGenMine.set(gen);
+              refreshStartMs.set(System.currentTimeMillis());
+              try{
                 long threadStart=System.currentTimeMillis();
                 if(weatherDue){
                     // v3.5.9 fallback berlapis (Prompt 203):
@@ -570,31 +683,47 @@ public final class Weather {
                 // diambil alih di tengah jalan lalu dua refresh
                 // paralel saling menimpa; aux+pesawat dilewati
                 // siklus ini (throttle-nya tidak terkonsumsi).
-                boolean withinBudget=System.currentTimeMillis()
-                    -threadStart<=75_000L;
-                if(withinBudget){
+                // v4.0.22 budget dicek ULANG sebelum tiap aux/
+                // pesawat (dulu sekali: aux pertama yang lambat
+                // membuat sisanya tetap jalan melewati watchdog
+                // dan balapan dengan generasi berikutnya), dan
+                // generasi lama berhenti di titik ini juga.
+                java.util.function.BooleanSupplier budget=
+                    ()->isCurrentGeneration(gen)
+                        &&System.currentTimeMillis()-threadStart
+                            <=75_000L;
+                if(budget.getAsBoolean()){
                     // v3.8.7 aux KELUAR dari gerbang cuaca: semua
                     // fetcher self-throttle, jadi menumpang siklus
                     // pesawat/ISS 5 mnt hanya membaca prefs; AQI
                     // Seoul/kasagumo tidak lagi terkunci backoff
                     // cuaca. Gagal sesaat = retry ~10 mnt (backdate
                     // tryAt), bukan terkunci 30 mnt-3 jam.
+                    if(budget.getAsBoolean())
                     try{ fetchKasagumoJapan(ctx); }
                     catch(Throwable t){ auxRetry(ctx,"kasagumoTryAt",30); }
+                    if(budget.getAsBoolean())
                     try{ fetchSeoulAqi(ctx); }
                     catch(Throwable t){ auxRetry(ctx,"seoulAqiTryAt",30); }
+                    if(budget.getAsBoolean())
                     try{ fetchJmaFuji(ctx); }
                     catch(Throwable t){ auxRetry(ctx,"jmaTryAt",30); }
+                    if(budget.getAsBoolean())
                     try{ fetchMetar(ctx); }
                     catch(Throwable t){ auxRetry(ctx,"metarTryAt",30); }
+                    if(budget.getAsBoolean())
                     try{ fetchKp(ctx); }
                     catch(Throwable t){ auxRetry(ctx,"kpTryAt",180); }
-                    try{ fetchHolidays(ctx); }catch(Throwable ignored){}
-                    if(sunriseMin(ctx)<=0||sunsetMin(ctx)<=sunriseMin(ctx))
+                    if(budget.getAsBoolean())
+                        try{ fetchHolidays(ctx); }catch(Throwable ignored){}
+                    if(budget.getAsBoolean()
+                            &&(sunriseMin(ctx)<=0
+                                ||sunsetMin(ctx)<=sunriseMin(ctx)))
                         try{ fetchSunFallback(ctx); }catch(Throwable ignored){}
-                    try{ fetchIss(ctx); }catch(Throwable ignored){}
+                    if(budget.getAsBoolean())
+                        try{ fetchIss(ctx); }catch(Throwable ignored){}
                 }
-                if(flightBlockDue&&withinBudget){
+                if(flightBlockDue&&budget.getAsBoolean()){
                     prefs(ctx).edit().putLong("flightTryAt",
                         System.currentTimeMillis()).apply();
                     long flightAtBefore=flightAt(ctx);
@@ -612,7 +741,14 @@ public final class Weather {
                             try{ fetchFlightAviationStack(ctx); }catch(Throwable ignored){}
                     }
                 }
-                if(done!=null)done.run();
+              }finally{
+                // v4.0.22 callback SELALU dipanggil (finally),
+                // pengecualian tak terduga tidak menggantung
+                // single-flight/waiter.
+                refreshGenMine.remove();
+                if(done!=null)try{done.run();}
+                    catch(Throwable ignored){}
+              }
             }).start();
         });
     }
@@ -651,7 +787,7 @@ public final class Weather {
             double alt=s.optDouble(7,-1);
             if(alt<0)alt=s.optDouble(13,-1); // geo_altitude cadangan
             boolean onGround=s.optBoolean(8,true);
-            if(onGround||call.isEmpty()||alt<=1500
+            if(onGround||call.isEmpty()||!(alt>1500&&alt<=20000)
                     ||Double.isNaN(fLat)||Double.isNaN(fLon))continue;
             double dx=(fLon-lo)*Math.cos(Math.toRadians(la)), dy=fLat-la;
             double dist=dx*dx+dy*dy;
@@ -659,11 +795,11 @@ public final class Weather {
                 best2Dist=bestDist; best2Call=bestCall;
                 best2Heading=bestHeading; best2Alt=bestAlt;
                 bestDist=dist; bestCall=call;
-                bestHeading=(float)s.optDouble(10,90);
+                bestHeading=(float)LiveLogic.sanitizeWindDir(s.optDouble(10,90));
                 bestAlt=(float)alt;
             }else if(dist<best2Dist&&!call.equals(bestCall)){
                 best2Dist=dist; best2Call=call;
-                best2Heading=(float)s.optDouble(10,270);
+                best2Heading=(float)LiveLogic.sanitizeWindDir(s.optDouble(10,270));
                 best2Alt=(float)alt;
             }
         }
@@ -711,11 +847,11 @@ public final class Weather {
                 best2Dist=bestDist; best2Call=bestCall;
                 best2Heading=bestHeading; best2Alt=best2Alt;
                 bestDist=dist; bestCall=call;
-                bestHeading=(float)a.optDouble("track",90);
+                bestHeading=(float)LiveLogic.sanitizeWindDir(a.optDouble("track",90));
                 bestAlt=altM;
             }else if(dist<best2Dist&&!call.equals(bestCall)){
                 best2Dist=dist; best2Call=call;
-                best2Heading=(float)a.optDouble("track",270);
+                best2Heading=(float)LiveLogic.sanitizeWindDir(a.optDouble("track",270));
                 best2Alt=altM;
             }
         }
@@ -766,8 +902,10 @@ public final class Weather {
         JSONArray arr=new JSONArray(httpGet(
             "https://aviationweather.gov/api/data/metar?ids="+station
             +"&format=json","SailfishLiveWallpaper/3.5.7"));
-        if(arr.length()==0)return;
+        if(arr.length()==0)throw new IOException("METAR kosong");
         JSONObject m=arr.getJSONObject(0);
+        if(!m.has("temp")||m.isNull("temp"))
+            throw new IOException("METAR tanpa suhu");
         String text=station+" "+Math.round(m.optDouble("temp",0))+"\u00b0"
             +" angin "+Math.round(m.optDouble("wdir",0))+"\u00b0/"
             +Math.round(m.optDouble("wspd",0))+"kt"
@@ -795,9 +933,9 @@ public final class Weather {
         JSONArray arr=new JSONArray(httpGet(
             "https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json",
             "SailfishLiveWallpaper/3.5.7"));
-        if(arr.length()==0)return;
+        if(arr.length()==0)throw new IOException("Kp kosong");
         double kp=arr.getJSONObject(arr.length()-1).optDouble("Kp",-1);
-        if(kp<0)return;
+        if(kp<0)throw new IOException("Kp tidak sah");
         prefs(ctx).edit().putFloat("kpIndex",(float)kp)
             .putLong("kpAt",now).apply();
     }
@@ -812,18 +950,24 @@ public final class Weather {
         // akhir menulis tryAt=now penuh.
         prefs(ctx).edit().putLong("holidayTryAt",
             now-7L*24*60*60*1000L+30L*60*1000L).apply();
-        // Tahun maksimum kalender perangkat/Seoul/Tokyo supaya
-        // cache tidak mundur di zona jauh di depan Tokyo.
-        Calendar cal=Calendar.getInstance();
-        int year=cal.get(Calendar.YEAR);
-        int month=cal.get(Calendar.MONTH);
-        for(String k:new String[]{"KR","JP"}){
-            Calendar sc=sceneCalendar(k);
-            year=Math.max(year,sc.get(Calendar.YEAR));
-            month=Math.max(month,sc.get(Calendar.MONTH));
+        // v4.0.22 tahun diambil PER kalender (perangkat/Seoul/
+        // Tokyo), bukan year/month maksimum terpisah: di batas
+        // tahun (perangkat 31 Des 2026, Tokyo 1 Jan 2027) cara
+        // lama mengambil 2027+2028 dan libur 2026 yang masih
+        // berlaku di perangkat hilang dari cache. November-
+        // Desember kalender mana pun ikut mengambil tahun
+        // berikutnya kalender itu.
+        java.util.TreeSet<Integer> yearSet=new java.util.TreeSet<>();
+        Calendar[] cals={Calendar.getInstance(),
+            sceneCalendar("KR"),sceneCalendar("JP")};
+        for(Calendar cal:cals){
+            int y=cal.get(Calendar.YEAR);
+            yearSet.add(y);
+            if(cal.get(Calendar.MONTH)>=10)yearSet.add(y+1);
         }
-        int[] years=month>=10
-            ?new int[]{year,year+1}:new int[]{year};
+        int[] years=new int[yearSet.size()];
+        int yi=0; for(int y:yearSet)years[yi++]=y;
+        boolean anyHoliday=false;
         for(String key:new String[]{"KR","JP"}){
             StringBuilder sb=new StringBuilder();
             for(int y:years){
@@ -847,9 +991,11 @@ public final class Weather {
                           .replace('\r',' ')).append('\n');
                 }
             }
-            if(sb.length()>0)prefs(ctx).edit()
-                .putString("holidays"+key,sb.toString()).apply();
+            if(sb.length()>0){ anyHoliday=true;
+                prefs(ctx).edit()
+                .putString("holidays"+key,sb.toString()).apply(); }
         }
+        if(!anyHoliday)throw new IOException("libur kosong");
         prefs(ctx).edit().putLong("holidayAt",now)
             .putLong("holidayTryAt",now).apply();
     }
@@ -1069,6 +1215,9 @@ public final class Weather {
         JSONObject cur=root.getJSONObject("current");
         JSONObject hourly=root.getJSONObject("hourly");
         JSONArray times=hourly.getJSONArray("time");
+        if(cur.optString("time","").isEmpty()||!cur.has("weather_code")
+                ||times.length()<4)
+            throw new IOException("kasagumo kosong");
         JSONArray prec=hourly.optJSONArray("precipitation");
         JSONArray rain=hourly.optJSONArray("rain");
         JSONArray prob=hourly.optJSONArray("precipitation_probability");
@@ -1117,8 +1266,11 @@ public final class Weather {
         if(!rainingNow&&hum>=78&&cloud>=45&&cloud<=92)
             alpha=Math.max(alpha,0.65f);
         if(snowNow||codeNow>=95||codeNow==65||codeNow==67||codeNow==82)alpha=0f;
+        // v4.0.22 minutesSinceRainEnd adalah data LOKAL
+        // pengguna (tanah basah scene); data Fuji disimpan di
+        // kunci sendiri, tidak menimpanya.
         prefs(ctx).edit().putFloat("kasagumoAlpha",alpha)
-            .putInt("minutesSinceRainEnd",minutes)
+            .putInt("kasagumoMinutesSinceRainEnd",minutes)
             .putString("kasagumoSource","Ramalan Fuji, Jepang")
             .putLong("kasagumoAt",now).apply();
     }
@@ -1133,11 +1285,17 @@ public final class Weather {
             +"?latitude=37.57&longitude=126.98"
             +"&current=us_aqi,pm2_5,pm10&timezone=Asia%2FSeoul";
         JSONObject cur=new JSONObject(httpGet(u,null)).getJSONObject("current");
-        prefs(ctx).edit()
-            .putInt("seoulAqi",cur.optInt("us_aqi",-1))
-            .putFloat("seoulPm25",(float)cur.optDouble("pm2_5",-1))
-            .putFloat("seoulPm10",(float)cur.optDouble("pm10",-1))
-            .putLong("seoulAqiAt",now).apply();
+        if(!cur.has("us_aqi")&&!cur.has("pm2_5")&&!cur.has("pm10"))
+            throw new IOException("AQI Seoul kosong");
+        SharedPreferences.Editor e=prefs(ctx).edit()
+            .putLong("seoulAqiAt",now);
+        if(cur.has("us_aqi")&&!cur.isNull("us_aqi"))
+            e.putInt("seoulAqi",cur.optInt("us_aqi",-1));
+        if(cur.has("pm2_5")&&!cur.isNull("pm2_5"))
+            e.putFloat("seoulPm25",(float)cur.optDouble("pm2_5",-1));
+        if(cur.has("pm10")&&!cur.isNull("pm10"))
+            e.putFloat("seoulPm10",(float)cur.optDouble("pm10",-1));
+        e.apply();
     }
     /** UV + PM2.5/AQI dari Open-Meteo Air Quality (tanpa API key). */
     private static void fetchAirQuality(Context ctx)throws Exception{
@@ -1145,12 +1303,19 @@ public final class Weather {
             +round2(lat(ctx))+"&longitude="+round2(lon(ctx))
             +"&current=pm2_5,pm10,us_aqi,uv_index&timezone=auto";
         JSONObject cur=new JSONObject(httpGet(u,null)).getJSONObject("current");
-        prefs(ctx).edit()
-            .putFloat("pm25",(float)cur.optDouble("pm2_5",-1))
-            .putFloat("pm10",(float)cur.optDouble("pm10",-1))
-            .putInt("aqi",cur.optInt("us_aqi",-1))
-            .putFloat("uvIndex",(float)cur.optDouble("uv_index",-1))
-            .apply();
+        if(!cur.has("pm2_5")&&!cur.has("pm10")&&!cur.has("us_aqi")
+                &&!cur.has("uv_index"))
+            throw new IOException("kualitas udara kosong");
+        SharedPreferences.Editor e=prefs(ctx).edit();
+        if(cur.has("pm2_5")&&!cur.isNull("pm2_5"))
+            e.putFloat("pm25",(float)cur.optDouble("pm2_5",-1));
+        if(cur.has("pm10")&&!cur.isNull("pm10"))
+            e.putFloat("pm10",(float)cur.optDouble("pm10",-1));
+        if(cur.has("us_aqi")&&!cur.isNull("us_aqi"))
+            e.putInt("aqi",cur.optInt("us_aqi",-1));
+        if(cur.has("uv_index")&&!cur.isNull("uv_index"))
+            e.putFloat("uvIndex",(float)cur.optDouble("uv_index",-1));
+        e.apply();
     }
     /** Cadangan bila Open-Meteo timeout/gagal: MET Norway Locationforecast
      *  2.0 compact (User-Agent wajib). Terbit/terbenam tetap hitungan lokal
@@ -1194,14 +1359,23 @@ public final class Weather {
 
     private interface ProviderCall{ boolean run()throws Exception; }
     /** Satu percobaan provider lewat circuit breaker-nya. */
+    private static final ThreadLocal<Long> refreshStartMs=
+        new ThreadLocal<>();
+    static boolean budgetExceeded422(){
+        Long t=refreshStartMs.get();
+        return t!=null&&System.currentTimeMillis()-t>75_000L;
+    }
     private static boolean tryProvider(Context ctx,String id,ProviderCall call){
+        if(staleGeneration()||budgetExceeded422())return false;
         if(!DataProviders.breakerAllows(ctx,id))return false;
         try{
             boolean ok=call.run();
-            if(ok)DataProviders.breakerSuccess(ctx,id);
+            if(ok&&!staleGeneration())
+                DataProviders.breakerSuccess(ctx,id);
             return ok;
         }catch(Throwable t){
-            DataProviders.breakerFailure(ctx,id);
+            if(!staleGeneration())
+                DataProviders.breakerFailure(ctx,id);
             return false;
         }
     }
@@ -1252,6 +1426,8 @@ public final class Weather {
             .getJSONObject("properties").getJSONArray("periods");
         if(periods.length()==0)return false;
         JSONObject p=periods.getJSONObject(0);
+        if(!p.has("temperature")||p.isNull("temperature"))
+            return false;
         double tempF=p.optDouble("temperature",50);
         String unit=p.optString("temperatureUnit","F");
         double temp="C".equals(unit)?tempF:(tempF-32)*5.0/9.0;
@@ -1293,6 +1469,8 @@ public final class Weather {
             DataProviders.enc(DataProviders.apiKey(ctx,"visualCrossing")));
         JSONObject root=new JSONObject(httpGet(u,"SailfishLiveWallpaper/3.5.9"));
         JSONObject cur=root.getJSONObject("currentConditions");
+        if(!cur.has("temp")||cur.isNull("temp"))
+            throw new IOException("Visual Crossing kosong");
         int code=LiveLogic.visualCrossingIconToWmo(cur.optString("icon",""));
         saveWeather(ctx,"Visual Crossing",code,cur.optDouble("temp",5),
             cur.optDouble("solarradiation",0)>0?1:0,
@@ -1327,6 +1505,8 @@ public final class Weather {
             DataProviders.enc(DataProviders.apiKey(ctx,"tomorrow")));
         JSONObject v=new JSONObject(httpGet(u,"SailfishLiveWallpaper/3.5.9"))
             .getJSONObject("data").getJSONObject("values");
+        if(!v.has("temperature")||v.isNull("temperature"))
+            throw new IOException("Tomorrow.io kosong");
         int code=LiveLogic.tomorrowCodeToWmo(v.optInt("weatherCode",1001));
         int hour=Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
         saveWeather(ctx,"Tomorrow.io",code,v.optDouble("temperature",5),
@@ -1354,6 +1534,8 @@ public final class Weather {
             round2(lat(ctx)),round2(lon(ctx)));
         JSONObject root=new JSONObject(httpGet(u,"SailfishLiveWallpaper/3.5.9"));
         JSONObject cur=root.getJSONObject("current");
+        if(!cur.has("temp_c")||cur.isNull("temp_c"))
+            throw new IOException("WeatherAPI kosong");
         int code=LiveLogic.weatherApiCodeToWmo(
             cur.getJSONObject("condition").optInt("code",1006));
         saveWeather(ctx,"WeatherAPI.com",code,cur.optDouble("temp_c",5),
@@ -1405,6 +1587,17 @@ public final class Weather {
             if(arr.length()==0)return false;
             cur=arr.getJSONObject(0);
         }
+        // v4.0.22 respons kosong/sebagian (proxy mengembalikan
+        // {}) bukan sukses: dulu menulis temp 5/code cerah
+        // sebagai data kini dan memblokir fallback.
+        if(!cur.has("WeatherIcon")||cur.isNull("WeatherIcon")
+                ||!cur.has("Temperature")
+                ||cur.optJSONObject("Temperature")==null
+                ||cur.optJSONObject("Temperature")
+                    .optJSONObject("Metric")==null
+                ||!cur.optJSONObject("Temperature")
+                    .optJSONObject("Metric").has("Value"))
+            throw new IOException("AccuWeather kosong");
         int code=LiveLogic.accuWeatherIconToWmo(cur.optInt("WeatherIcon",7));
         double temp=5,wind=0,windDir=270,gust=0,pressure=-1,vis=-1;
         int hum=-1;
@@ -1437,7 +1630,11 @@ public final class Weather {
         double alt=o.optDouble("altitude",0), vel=o.optDouble("velocity",0);
         // v3.8.7 field hilang/rentang mustahil bukan fix segar
         // dari titik 0,0; jangan tulis issAt.
-        if(la<-90||la>90||lo<-180||lo>180||alt<300||alt>600
+        // v4.0.22 NaN lolos semua cek rentang (perbandingan
+        // NaN selalu false): wajib finite eksplisit.
+        if(!Double.isFinite(la)||!Double.isFinite(lo)
+                ||!Double.isFinite(alt)||!Double.isFinite(vel)
+                ||la<-90||la>90||lo<-180||lo>180||alt<300||alt>600
                 ||vel<20000||vel>32000)return;
         prefs(ctx).edit()
             .putFloat("issLat",(float)la)
@@ -1519,17 +1716,21 @@ public final class Weather {
             double fLat=live.optDouble("latitude",Double.NaN);
             double fLon=live.optDouble("longitude",Double.NaN);
             double alt=live.optDouble("altitude",-1);
-            if(call.isEmpty()||alt<=1500||Double.isNaN(fLat)||Double.isNaN(fLon))continue;
+            if(call.isEmpty()||!(alt>1500&&alt<=20000)||Double.isNaN(fLat)||Double.isNaN(fLon))continue;
             double dx=(fLon-lo)*Math.cos(Math.toRadians(la)),dy=fLat-la;
             double dist=dx*dx+dy*dy;
             if(dist<0.38*0.38&&dist<bestDist){
                 bestDist=dist;bestCall=call;
-                bestHeading=(float)live.optDouble("direction",90);bestAlt=(float)alt;
+                bestHeading=(float)LiveLogic.sanitizeWindDir(live.optDouble("direction",90));bestAlt=(float)alt;
             }
         }
         if(bestCall.isEmpty())return;
+        // v4.0.22 provider satu pesawat: flight2 lama dari
+        // provider lain dibersihkan, bukan tampil basi
+        // berdampingan pesawat baru ini.
         prefs(ctx).edit().putString("flightCallsign",cleanCallsign(bestCall))
             .putFloat("flightHeading",bestHeading).putFloat("flightAltitude",bestAlt)
+            .putString("flight2Callsign","")
             .putString("flightCountry",fc).putString("flightSource","AviationStack")
             .putLong("flightAt",System.currentTimeMillis()).apply();
     }
@@ -1546,17 +1747,18 @@ public final class Weather {
             double fLat=a.optDouble(latKey,Double.NaN);
             double fLon=a.optDouble(lonKey,Double.NaN);
             double alt=a.optDouble(altKey,-1);
-            if(call.isEmpty()||alt<=1500||Double.isNaN(fLat)||Double.isNaN(fLon))continue;
+            if(call.isEmpty()||!(alt>1500&&alt<=20000)||Double.isNaN(fLat)||Double.isNaN(fLon))continue;
             double dx=(fLon-lo)*Math.cos(Math.toRadians(la)),dy=fLat-la;
             double dist=dx*dx+dy*dy;
             if(dist<bestDist){
                 bestDist=dist;bestCall=call;
-                bestHeading=(float)a.optDouble(dirKey,90);bestAlt=(float)alt;
+                bestHeading=(float)LiveLogic.sanitizeWindDir(a.optDouble(dirKey,90));bestAlt=(float)alt;
             }
         }
         if(bestCall.isEmpty())return;
         prefs(ctx).edit().putString("flightCallsign",cleanCallsign(bestCall))
             .putFloat("flightHeading",bestHeading).putFloat("flightAltitude",bestAlt)
+            .putString("flight2Callsign","")
             .putString("flightCountry",fc).putString("flightSource",source)
             .putLong("flightAt",System.currentTimeMillis()).apply();
     }

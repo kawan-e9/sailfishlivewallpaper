@@ -60,6 +60,34 @@ public final class MainActivity extends Activity {
         if(delayMs<=0)handler.post(updateInfoLater);
         else handler.postDelayed(updateInfoLater,delayMs);
     }
+    /** v4.0.22 callback async (refresh/ramalan selesai sesudah
+     *  activity ditutup) tidak boleh menyentuh UI/toast lagi. */
+    private boolean activityAlive(){
+        return !isFinishing()&&!isDestroyed();
+    }
+    /** v4.0.22 izin lokasi ditolak permanen: sudah pernah
+     *  diminta dan sistem tidak lagi menampilkan dialog
+     *  (shouldShowRequestPermissionRationale false). Minta
+     *  lagi hanya menghasilkan penolakan seketika + toast
+     *  berulang tiap aplikasi dibuka; jalan jujurnya lewat
+     *  Pengaturan aplikasi. */
+    private boolean locationPermanentlyDenied(){
+        if(Weather.hasLocationPermission(this))return false;
+        boolean asked=getSharedPreferences("sailfish_wallpaper",
+            MODE_PRIVATE).getBoolean("locPermAsked422",false);
+        return asked
+            &&!shouldShowRequestPermissionRationale(
+                android.Manifest.permission.ACCESS_FINE_LOCATION)
+            &&!shouldShowRequestPermissionRationale(
+                android.Manifest.permission.ACCESS_COARSE_LOCATION);
+    }
+    private void requestLocationPermission422(){
+        getSharedPreferences("sailfish_wallpaper",MODE_PRIVATE)
+            .edit().putBoolean("locPermAsked422",true).apply();
+        requestPermissions(new String[]{
+            android.Manifest.permission.ACCESS_FINE_LOCATION,
+            android.Manifest.permission.ACCESS_COARSE_LOCATION},805);
+    }
     private final Runnable applyDimLater=new Runnable(){
         public void run(){
             if(pendingDim<0)return;
@@ -231,7 +259,7 @@ public final class MainActivity extends Activity {
             if(LiveLogic.frameDue(lastRefreshCheckMs,nowMs,30000)){
                 lastRefreshCheckMs=nowMs;
                 Weather.refreshAsync(MainActivity.this,
-                    ()->runOnUiThread(()->{ if(tickRunning){
+                    ()->runOnUiThread(()->{ if(activityAlive()&&tickRunning){
                         if(userScrolling||userInteracting)
                             infoDirtyWhileScrolling=true;
                         else updateInfo();
@@ -250,28 +278,38 @@ public final class MainActivity extends Activity {
             setMeasuredDimension(w,(int)(w*2.05f));
         }
         @Override protected void onDraw(Canvas c){
-            long now=System.currentTimeMillis();
-            ripples.removeIf(r->now-r.at>950);
-            renderer.setSimulation(simCountry,simWeather==-999?-999:simCloud,simMoon,simPlane,simSeason);
-            renderer.setSimKasagumo(simKasagumo);
-            renderer.setSimHwangsa(simHwangsa);
-            renderer.setSimAfterRain(simAfterRain);
-            renderer.setSimHoliday(simHoliday);
-            renderer.setSimEventOverride(simEventOverride);
-            renderer.setSimMonth(simMonth);
-            renderer.setSimDoy(simYearDoy); // v4.0.1 putar tahun
-            renderer.setSimWeatherCode(simWeather);
-            renderer.setSimEclipse(simEclipse); // v4.0.4
-            renderer.setSimMoonKind(simMoonKind);
-            int code=simWeather!=-999?simWeather:Weather.code(MainActivity.this);
-            // v3.9.3 suhu simulasi chip dipakai (dulu simTemp
-            // diparse tapi dibuang, label tetap suhu asli)
-            double temp=simWeather!=-999?simTemp
-                :Weather.temp(MainActivity.this);
-            String place=simCountry!=null?Weather.landscapeLabel(simCountry)
-                :Weather.place(MainActivity.this);
-            String mode=simActive()?"auto":Weather.mode(MainActivity.this);
-            renderer.draw(c,getWidth(),getHeight(),now,code,temp,place,0.5f,ripples,true,mode,previewHour);
+            // v4.0.22 anti-crash SELURUH onDraw: dulu hanya
+            // renderer.draw yang di dalam try, padahal
+            // setter simulasi/Weather.* sebelum itu juga bisa
+            // melempar dan membuat aplikasi mental saat
+            // dibuka. Sekarang frame gagal apa pun ditutup
+            // warna langit, aplikasi tetap bisa dibuka.
+            try{
+                long now=System.currentTimeMillis();
+                ripples.removeIf(r->now-r.at>950);
+                renderer.setSimulation(simCountry,simWeather==-999?-999:simCloud,simMoon,simPlane,simSeason);
+                renderer.setSimKasagumo(simKasagumo);
+                renderer.setSimHwangsa(simHwangsa);
+                renderer.setSimAfterRain(simAfterRain);
+                renderer.setSimHoliday(simHoliday);
+                renderer.setSimEventOverride(simEventOverride);
+                renderer.setSimMonth(simMonth);
+                renderer.setSimDoy(simYearDoy); // v4.0.1 putar tahun
+                renderer.setSimWeatherCode(simWeather);
+                renderer.setSimEclipse(simEclipse); // v4.0.4
+                renderer.setSimMoonKind(simMoonKind);
+                int code=simWeather!=-999?simWeather:Weather.code(MainActivity.this);
+                // v3.9.3 suhu simulasi chip dipakai (dulu simTemp
+                // diparse tapi dibuang, label tetap suhu asli)
+                double temp=simWeather!=-999?simTemp
+                    :Weather.temp(MainActivity.this);
+                String place=simCountry!=null?Weather.landscapeLabel(simCountry)
+                    :Weather.place(MainActivity.this);
+                String mode=simActive()?"auto":Weather.mode(MainActivity.this);
+                renderer.draw(c,getWidth(),getHeight(),now,code,temp,place,0.5f,ripples,true,mode,previewHour);
+            }catch(Throwable t){
+                try{ c.drawColor(0xFF1D3464); }catch(Throwable ignored){}
+            }
         }
         @Override public boolean onTouchEvent(MotionEvent e){
             if(e.getActionMasked()==MotionEvent.ACTION_DOWN){
@@ -300,7 +338,7 @@ public final class MainActivity extends Activity {
         col.setBackgroundColor(0xFF03101F);
         // v3.9.7 ruang bawah untuk bar navigasi melayang
         col.setPadding(dp(22),dp(28),dp(22),dp(96));
-        TextView title=text("Sailfish Live Wallpaper v4.0.21",28,true); col.addView(title);
+        TextView title=text("Sailfish Live Wallpaper v4.0.22",28,true); col.addView(title);
         TextView sub=text("Korea \u00b7 Jepang \u00b7 Mercusuar \u2014 cuaca, langit, "
             +"pesawat, musim, dan hari besar live.",14,false);
         sub.setTextColor(0xFF9FC6DE);
@@ -533,7 +571,7 @@ public final class MainActivity extends Activity {
                     forecastPlayButton.setText(
                         "Mengambil ramalan\u2026");
                     Weather.ensureForecast408(MainActivity.this,
-                        ()->runOnUiThread(()->{
+                        ()->runOnUiThread(()->{ if(!activityAlive())return;
                             forecastPlayButton.setEnabled(true);
                             if(LiveLogic.forecastUsable(
                                     Weather.forecastCsv406(
@@ -648,19 +686,12 @@ public final class MainActivity extends Activity {
         }));
         installCard.addView(button("Perbarui lokasi & cuaca",v->{
             getSharedPreferences("sailfish_wallpaper",MODE_PRIVATE).edit().putLong("at",0).putLong("weatherTryAt",0).putLong("flightTryAt",0).apply();
-            Weather.refreshAsync(this,()->runOnUiThread(()->{updateInfo();invalidatePreview();
+            Weather.refreshAsync(this,()->runOnUiThread(()->{if(!activityAlive())return;updateInfo();invalidatePreview();
                 toast("Cuaca & radar pesawat diperbarui");}));
             toast("Memuat lokasi & cuaca setempat…");
         }));
         installCard.addView(button("Aktifkan update latar",v->{
             LiveScheduler.schedule(this);
-            if(!LiveScheduler.exactAlarmAllowed(this)){
-                try{ startActivity(new Intent(
-                    android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                    android.net.Uri.parse("package:"+getPackageName())));
-                    toast("Izinkan alarm tepat agar siklus berubah tiap menit"); return;
-                }catch(Throwable ignored){}
-            }
             try{
                 PowerManager pm=(PowerManager)getSystemService(POWER_SERVICE);
                 if(pm!=null&&!pm.isIgnoringBatteryOptimizations(getPackageName())){
@@ -706,16 +737,42 @@ public final class MainActivity extends Activity {
             toast("Tersimpan privat di HP ini");
             updateInfo();
         }));
+        keyCard.addView(button("Hapus semua API key / proxy",v->{
+            for(int i=0;i<keyFields.length;i++){
+                DataProviders.saveKey(MainActivity.this,
+                    DataProviders.KEY_IDS[i],"");
+                keyFields[i].setText("");
+            }
+            DataProviders.saveProxyBase(MainActivity.this,"");
+            proxyField.setText("");
+            toast("API key / proxy dihapus dari HP ini");
+            updateInfo();
+        }));
         LinearLayout guideCard=card(col,guideTitleText(),
             "Lima langkah agar wallpaper tetap hidup di latar");
         guide=text(guideStatus(),13,false);
         guide.setPadding(0,0,0,dp(8)); guideCard.addView(guide);
         guideCard.addView(button("1 · Izinkan lokasi selalu",v->{
             if(!Weather.hasLocationPermission(this)){
-                requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION,
-                    android.Manifest.permission.ACCESS_COARSE_LOCATION},805);
-                toast("Izinkan lokasi dulu, lalu ketuk lagi untuk \u201cselalu\u201d");
-            }else if(android.os.Build.VERSION.SDK_INT>=29
+                if(locationPermanentlyDenied()){
+                    // dialog sistem tidak akan muncul lagi;
+                    // arahkan jujur ke Pengaturan aplikasi
+                    toast("Izin lokasi ditolak permanen \u2014 aktifkan di Pengaturan \u2192 Izin \u2192 Lokasi");
+                    openAppSettings();
+                }else{
+                    requestLocationPermission422();
+                    toast("Izinkan lokasi dulu, lalu ketuk lagi untuk \u201cselalu\u201d");
+                }
+            }else if(android.os.Build.VERSION.SDK_INT>=30
+                    &&!Weather.hasBackgroundLocation(this)){
+                // v4.0.22 Android 11+: izin lokasi latar TIDAK
+                // bisa diminta lewat dialog aplikasi (request
+                // langsung ditolak sistem); hanya bisa dipilih
+                // pengguna di Pengaturan. Teks jujur, lalu buka
+                // Pengaturan aplikasi.
+                toast("Android 11+: pilih Lokasi \u2192 \u201cIzinkan sepanjang waktu\u201d di Pengaturan \u2192 Izin");
+                openAppSettings();
+            }else if(android.os.Build.VERSION.SDK_INT==29
                     &&!Weather.hasBackgroundLocation(this)){
                 requestPermissions(new String[]{
                     android.Manifest.permission.ACCESS_BACKGROUND_LOCATION},806);
@@ -739,11 +796,7 @@ public final class MainActivity extends Activity {
                  else openAutoStart(); }));
         guideCard.addView(button("4 · Update latar tiap 15 menit",v->{
             LiveScheduler.schedule(this);
-            if(LiveScheduler.exactAlarmAllowed(this))toast("Update latar 15 menit aktif \u2713");
-            else try{ startActivity(new Intent(
-                    android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                    android.net.Uri.parse("package:"+getPackageName())));
-                }catch(Throwable t){ openAppSettings(); }
+            toast("Update latar 15 menit aktif \u2713");
         }));
         guideCard.addView(button("5 · Terapkan jadi wallpaper hidup",v->{
             Intent i=new Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER);
@@ -800,14 +853,19 @@ public final class MainActivity extends Activity {
             handler.postDelayed(scrollIdle,180);
         });
         LiveScheduler.schedule(this);
-        Weather.refreshAsync(this,()->runOnUiThread(()->{updateInfo();invalidatePreview();}));
+        Weather.refreshAsync(this,()->runOnUiThread(()->{if(!activityAlive())return;updateInfo();invalidatePreview();}));
         // v4.0.8 prefetch ramalan: tombol putar ramalan siap
         // seketika, tidak menunggu ambil data saat diketuk
         Weather.ensureForecast408(this,null);
         updateInfo();
-        if(!Weather.hasLocationPermission(this))
-            requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION,
-                android.Manifest.permission.ACCESS_COARSE_LOCATION},805);
+        // v4.0.22 sesudah ditolak permanen jangan minta lagi
+        // tiap cold open: sistem menolak seketika dan toast
+        // "tanpa izin lokasi" muncul berulang. Pengguna tetap
+        // bisa mengaktifkan lewat tombol panduan langkah 1
+        // (diarahkan ke Pengaturan).
+        if(!Weather.hasLocationPermission(this)
+                &&!locationPermanentlyDenied())
+            requestLocationPermission422();
     }
     @Override public void onRequestPermissionsResult(int req,String[] perms,int[] res){
         super.onRequestPermissionsResult(req,perms,res);
@@ -815,11 +873,12 @@ public final class MainActivity extends Activity {
             toast(Weather.hasBackgroundLocation(this)
                 ?"Lokasi selalu aktif \u2014 pindah negara terdeteksi di latar"
                 :"Lokasi latar belum diizinkan; wallpaper tetap jalan dari lokasi terakhir");
-            Weather.refreshAsync(this,()->runOnUiThread(()->{updateInfo();invalidatePreview();}));
+            Weather.refreshAsync(this,()->runOnUiThread(()->{if(!activityAlive())return;updateInfo();invalidatePreview();}));
         }
         if(req==805){
-            getSharedPreferences("sailfish_wallpaper",MODE_PRIVATE).edit().putLong("at",0).apply();
-            Weather.refreshAsync(this,()->runOnUiThread(()->{updateInfo();invalidatePreview();
+            getSharedPreferences("sailfish_wallpaper",MODE_PRIVATE).edit()
+                .putLong("at",0).putBoolean("locPermAsked422",true).apply();
+            Weather.refreshAsync(this,()->runOnUiThread(()->{if(!activityAlive())return;updateInfo();invalidatePreview();
                 toast(Weather.hasLocationPermission(this)
                     ?"Lokasi aktif — wallpaper mengikuti tempatmu"
                     :"Tanpa izin lokasi: cadangan Daeso · Eumseong");}));
@@ -830,7 +889,7 @@ public final class MainActivity extends Activity {
         lastInfoMs=0; lastPreviewDrawMs=0; lastRefreshCheckMs=0;
         lastPreviewCheckNs=0;
         lastLivePanelMs=0; lastGuideMs=0; lastPlayMs=0;
-        lastGeoKey=""; tickRunning=true;
+        lastGeoKey=""; tickRunning=true; userInteracting=false;
         choreographer().postFrameCallback(tickFrame);}
     private void stopPreviewLoop(){
         tickRunning=false;
@@ -844,7 +903,8 @@ public final class MainActivity extends Activity {
         if(pendingDim>=0)applyDimLater.run();
         handler.removeCallbacks(scrollIdle);
         handler.removeCallbacks(updateInfoLater);
-        userScrolling=false; infoDirtyWhileScrolling=false;
+        userScrolling=false; userInteracting=false;
+        infoDirtyWhileScrolling=false;
         super.onPause();}
     @Override protected void onStop(){stopPreviewLoop(); super.onStop();}
     @Override public void onTrimMemory(int level){
@@ -1001,8 +1061,7 @@ public final class MainActivity extends Activity {
             +" Lokasi selalu (pindah negara terdeteksi di latar)\n"
             +(batt?"\u2713":"\u25cb")+" Baterai tanpa batas (sistem tidak menghentikan)\n"
             +bgLine
-            +(LiveScheduler.exactAlarmAllowed(this)?"\u2713":"\u25cb")
-            +" Update latar 15 menit (tanpa alarm tepat, hemat baterai)";
+            +"\u2713 Update latar 15 menit (tanpa alarm tepat, hemat baterai)";
     }
     /** Layar baterai Samsung One UI / Device Care; nama komponen
      *  beda antar versi One UI, dicoba berurutan, cadangan terakhir
@@ -1327,12 +1386,18 @@ public final class MainActivity extends Activity {
                 // supaya warna/bayangan langsung terlihat.
                 // v4.0.18 snapshot dulu; "Asli" memulihkan utuh.
                 boolean wasOn=simMoonKind!=null||simEclipse;
+                boolean willOn=group.equals("moonkind")
+                    ?!value.isEmpty()||simEclipse
+                    :!value.isEmpty()||simMoonKind!=null;
+                // v4.0.22 audit: snapshot SEBELUM nilai dipasang;
+                // dulu snapshot ikut berisi blood/eclipse
+                // sehingga chip Asli tidak pernah mematikan.
+                if(willOn&&!wasOn)
+                    savedBeforeMoonKind=captureSimState();
                 if(group.equals("moonkind"))
                     simMoonKind=value.isEmpty()?null:value;
                 else simEclipse=!value.isEmpty();
                 boolean nowOn=simMoonKind!=null||simEclipse;
-                if(nowOn&&!wasOn)
-                    savedBeforeMoonKind=captureSimState();
                 if(!nowOn&&savedBeforeMoonKind!=null){
                     restoreSimState(savedBeforeMoonKind);
                     savedBeforeMoonKind=null;
@@ -1770,6 +1835,7 @@ public final class MainActivity extends Activity {
         b.setOnClickListener(click); return b;
     }
     private void toast(String s){
+        if(!activityAlive())return; // callback async telat
         if(toastInstance!=null)toastInstance.cancel();
         toastInstance=Toast.makeText(this,s,Toast.LENGTH_SHORT);
         toastInstance.show();

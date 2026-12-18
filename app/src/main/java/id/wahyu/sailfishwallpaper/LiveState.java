@@ -115,36 +115,56 @@ public final class LiveState {
         }
         if(!"1".equals(m.get("v")))return null;
         try{
+            // v4.0.22 validasi: snapshot korup (NaN/Infinity/
+            // rentang mustahil/timestamp masa depan) ditolak
+            // atau dijepit, tidak dipulihkan apa adanya ke
+            // renderer/panel.
+            double lat=Double.parseDouble(m.get("lat"));
+            double lon=Double.parseDouble(m.get("lon"));
+            double temp=Double.parseDouble(m.get("temp"));
+            long weatherAt=Long.parseLong(m.get("weatherAt"));
+            long flightAt=Long.parseLong(m.get("flightAt"));
+            if(!Double.isFinite(lat)||lat<-90||lat>90
+                    ||!Double.isFinite(lon)||lon<-180||lon>180
+                    ||!Double.isFinite(temp)
+                    ||weatherAt<=0
+                    ||weatherAt>System.currentTimeMillis()
+                        +24L*3600*1000)return null;
+            if(flightAt<0)flightAt=0;
+            double dew=Double.parseDouble(m.get("dew"));
+            String ck=dec(m.get("countryKey"));
+            if(!"KR".equals(ck)&&!"JP".equals(ck))ck="OTHER";
             return new LiveState(
-                Integer.parseInt(m.get("code")),
-                Double.parseDouble(m.get("temp")),
-                Integer.parseInt(m.get("cloud")),
-                Integer.parseInt(m.get("cloudLow")),
-                Integer.parseInt(m.get("cloudMid")),
-                Integer.parseInt(m.get("cloudHigh")),
-                Double.parseDouble(m.get("wind")),
-                Double.parseDouble(m.get("windDir")),
-                Double.parseDouble(m.get("gust")),
-                Integer.parseInt(m.get("hum")),
-                Double.parseDouble(m.get("dew")),
-                Double.parseDouble(m.get("vis")),
-                Double.parseDouble(m.get("uv")),
-                Integer.parseInt(m.get("aqi")),
-                Integer.parseInt(m.get("seoulAqi")),
-                Double.parseDouble(m.get("rainNext")),
-                Float.parseFloat(m.get("kasagumo")),
-                Integer.parseInt(m.get("minRain")),
-                Integer.parseInt(m.get("sunrise")),
-                Integer.parseInt(m.get("sunset")),
+                LiveLogic.clampInt(Integer.parseInt(m.get("code")),0,99),
+                LiveLogic.sanitizeTemp(temp),
+                LiveLogic.sanitizePercent(Integer.parseInt(m.get("cloud"))),
+                LiveLogic.sanitizePercent(Integer.parseInt(m.get("cloudLow"))),
+                LiveLogic.sanitizePercent(Integer.parseInt(m.get("cloudMid"))),
+                LiveLogic.sanitizePercent(Integer.parseInt(m.get("cloudHigh"))),
+                LiveLogic.sanitizeWind(Double.parseDouble(m.get("wind"))),
+                LiveLogic.sanitizeWindDir(Double.parseDouble(m.get("windDir"))),
+                LiveLogic.sanitizeWind(Double.parseDouble(m.get("gust"))),
+                LiveLogic.sanitizeHumidity(Integer.parseInt(m.get("hum"))),
+                dew<=-90?-99:LiveLogic.clamp(dew,-80,60,-99),
+                LiveLogic.clamp(Double.parseDouble(m.get("vis")),-1,200,-1),
+                LiveLogic.clamp(Double.parseDouble(m.get("uv")),-1,20,-1),
+                LiveLogic.clampInt(Integer.parseInt(m.get("aqi")),-1,500),
+                LiveLogic.clampInt(Integer.parseInt(m.get("seoulAqi")),-1,500),
+                LiveLogic.clamp(Double.parseDouble(m.get("rainNext")),0,500,0),
+                (float)LiveLogic.clamp(
+                    Float.parseFloat(m.get("kasagumo")),0,1,0),
+                LiveLogic.clampInt(Integer.parseInt(m.get("minRain")),-1,10080),
+                LiveLogic.sanitizeMinuteOfDay(Integer.parseInt(m.get("sunrise"))),
+                LiveLogic.sanitizeMinuteOfDay(Integer.parseInt(m.get("sunset"))),
                 "1".equals(m.get("isDay")),
-                Double.parseDouble(m.get("lat")),
-                Double.parseDouble(m.get("lon")),
-                dec(m.get("place")), dec(m.get("countryKey")),
+                lat,lon,
+                dec(m.get("place")), ck,
                 dec(m.get("flight")),
-                Float.parseFloat(m.get("flightHeading")),
-                Float.parseFloat(m.get("flightAlt")),
-                Long.parseLong(m.get("flightAt")),
-                Long.parseLong(m.get("weatherAt")),
+                (float)LiveLogic.sanitizeWindDir(
+                    Float.parseFloat(m.get("flightHeading"))),
+                (float)LiveLogic.clamp(
+                    Float.parseFloat(m.get("flightAlt")),0,20000,10000),
+                flightAt,weatherAt,
                 dec(m.get("source")));
         }catch(Exception e){ return null; }
     }

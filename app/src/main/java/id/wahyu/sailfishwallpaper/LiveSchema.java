@@ -39,7 +39,8 @@ public final class LiveSchema {
             this.sunAzDeg=LiveLogic.sanitizeWindDir(sunAzDeg);
             this.moonAltDeg=LiveLogic.clamp(moonAltDeg,-90,90,-90);
             this.moonAzDeg=LiveLogic.sanitizeWindDir(moonAzDeg);
-            double f=moonPhase%1.0; this.moonPhase=f<0?f+1:f;
+            double f=Double.isFinite(moonPhase)?moonPhase%1.0:0.0;
+            this.moonPhase=f<0?f+1:f;
             this.sunriseMin=LiveLogic.sanitizeMinuteOfDay(sunriseMin);
             this.sunsetMin=LiveLogic.sanitizeMinuteOfDay(sunsetMin);
             this.civilDawnMin=LiveLogic.sanitizeMinuteOfDay(civilDawnMin);

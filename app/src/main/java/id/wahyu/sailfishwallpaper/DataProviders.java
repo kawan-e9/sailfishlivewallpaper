@@ -71,7 +71,9 @@ public final class DataProviders {
         // v3.8.7 key baru langsung dicoba: throttle/breaker lama
         // (dari key salah) tidak menahan sampai 60 mnt-4 jam
         e.remove("try_"+id).remove("brkFail_"+id)
-         .remove("brkOpen_"+id);
+         .remove("brkOpen_"+id).remove("weatherTryAt")
+         .remove("weatherFailStreak").remove("flightTryAt")
+         .remove("flightRetryAfter");
         e.apply();
     }
     /** URL proxy opsional (https), mis. https://proxy.example/sailfish */
@@ -99,6 +101,8 @@ public final class DataProviders {
         for(String id:KEY_IDS)
             e.remove("try_"+id).remove("brkFail_"+id)
              .remove("brkOpen_"+id);
+        e.remove("weatherTryAt").remove("weatherFailStreak")
+         .remove("flightTryAt").remove("flightRetryAfter");
         e.apply();
     }
     /** Bila proxy aktif: URL proxy?provider=..&lat=..&lon=.. (tanpa

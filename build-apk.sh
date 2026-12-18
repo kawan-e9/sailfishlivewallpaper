@@ -6,12 +6,34 @@ export JAVA_HOME="$TOOLCHAIN/jdk"; export PATH="$JAVA_HOME/bin:$PATH"
 BT="$TOOLCHAIN/bt/android-15"; ANDROID_JAR="$TOOLCHAIN/plat/android-35/android.jar"
 APP="$ROOT/app/src/main"; BUILD="$ROOT/build"; OUT="$ROOT/dist"
 mkdir -p "$BUILD" "$OUT"
+FINAL="$OUT/Sailfish-Live-Wallpaper-v4.0.22.apk"
+rm -f "$FINAL" "$FINAL.idsig"
+# verifikasi aset vs manifest sebelum build panjang
+python3 - "$ROOT" <<'PYEOF'
+import hashlib,pathlib,sys
+root=pathlib.Path(sys.argv[1]); bad=[]
+for line in (root/'ASSETS-MANIFEST.txt').read_text().splitlines():
+    if line.startswith('#') or not line.strip(): continue
+    path,size,sha=line.split('\t')
+    size=int(size)
+    f=root/path
+    if not f.exists() or f.stat().st_size!=size or hashlib.sha256(f.read_bytes()).hexdigest()!=sha:
+        bad.append(path)
+if bad:
+    print('GAGAL aset tidak cocok:',bad,file=sys.stderr); sys.exit(1)
+print('Aset manifest OK')
+PYEOF
+# v4.0.22 gagal cepat sebelum build panjang bila kunci hilang
+if [ ! -f "${KEYSTORE:-$ROOT/build/debug.keystore}" ] || [ ! -f "${KEYSTORE_PASSWORD_FILE:-$ROOT/.keystore-password}" ]; then
+  echo "GAGAL: keystore rilis / file password tidak ditemukan; APK tidak dibuat." >&2
+  exit 1
+fi
 # v3.9.0 uji otomatis logika murni; gagal = build berhenti
 bash "$ROOT/run-tests.sh"
 rm -rf "$BUILD/compiled" "$BUILD/gen" "$BUILD/classes" "$BUILD/dex"
 mkdir -p "$BUILD/compiled" "$BUILD/gen" "$BUILD/classes" "$BUILD/dex"
 "$BT/aapt2" compile --dir "$APP/res" -o "$BUILD/compiled/res.zip"
-"$BT/aapt2" link -o "$BUILD/unsigned.apk" -I "$ANDROID_JAR" --manifest "$APP/AndroidManifest.xml" -R "$BUILD/compiled/res.zip" --java "$BUILD/gen" --min-sdk-version 26 --target-sdk-version 34 --version-code 152 --version-name "4.0.21" -A "$APP/assets" --auto-add-overlay
+"$BT/aapt2" link -o "$BUILD/unsigned.apk" -I "$ANDROID_JAR" --manifest "$APP/AndroidManifest.xml" -R "$BUILD/compiled/res.zip" --java "$BUILD/gen" --min-sdk-version 26 --target-sdk-version 34 --version-code 153 --version-name "4.0.22" -A "$APP/assets" --auto-add-overlay
 find "$BUILD/gen" "$APP/java" -name '*.java' > "$BUILD/sources.txt"
 javac -encoding UTF-8 -source 8 -target 8 -classpath "$ANDROID_JAR" -d "$BUILD/classes" @"$BUILD/sources.txt"
 "$BT/d8" --lib "$ANDROID_JAR" --min-api 26 --output "$BUILD/dex" $(find "$BUILD/classes" -name '*.class')
@@ -21,24 +43,32 @@ with zipfile.ZipFile(sys.argv[1],"a",compression=zipfile.ZIP_STORED) as z: z.wri
 PY
 "$BT/zipalign" -f -p 4 "$BUILD/unsigned.apk" "$BUILD/aligned.apk"
 # Kunci tanda tangan yang sama dengan Sailfish Launcher (tetap, bisa ditimpa)
+# v4.0.22 audit: TIDAK ada fallback kunci debug dan TIDAK ada
+# password hardcoded. Keystore/file password hilang = build
+# GAGAL JELAS, bukan APK bertanda tangan salah yang tidak bisa
+# menimpa instalasi Wahyu. Password dibaca dari file, tidak
+# pernah dicetak.
 KEYSTORE="${KEYSTORE:-$ROOT/build/debug.keystore}"
-PASS="${KEYSTORE_PASSWORD_FILE:-$ROOT/.keystore-password}"
-FINAL="$OUT/Sailfish-Live-Wallpaper-v4.0.21.apk"
-if [ -f "$KEYSTORE" ] && [ -f "$PASS" ]; then
-  KS_PASS="android" "$BT/apksigner" sign --ks "$KEYSTORE" --ks-key-alias androiddebugkey --ks-pass env:KS_PASS --key-pass env:KS_PASS --out "$FINAL" "$BUILD/aligned.apk"
-else
-  # Build bersih tanpa keystore rilis: kunci debug lokal. APK ini TIDAK
-  # bisa menimpa instalasi bertanda tangan kunci rilis.
-  echo "PERINGATAN: keystore rilis tidak ditemukan, memakai kunci debug lokal." >&2
-  DEBUG_KS="$BUILD/debug.keystore"
-  if [ ! -f "$DEBUG_KS" ]; then
-    "$JAVA_HOME/bin/keytool" -genkeypair -keystore "$DEBUG_KS" -storepass android \
-      -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 \
-      -validity 10000 -dname "CN=Android Debug,O=Sailfish,C=ID" >/dev/null 2>&1
-  fi
-  KS_PASS="android" "$BT/apksigner" sign --ks "$DEBUG_KS" --ks-key-alias androiddebugkey --ks-pass env:KS_PASS --key-pass env:KS_PASS --out "$FINAL" "$BUILD/aligned.apk"
+PASS_FILE="${KEYSTORE_PASSWORD_FILE:-$ROOT/.keystore-password}"
+KEY_ALIAS="${KEY_ALIAS:-androiddebugkey}"
+if [ ! -f "$KEYSTORE" ] || [ ! -f "$PASS_FILE" ]; then
+  echo "GAGAL: keystore rilis / file password tidak ditemukan." >&2
+  echo "Set KEYSTORE dan KEYSTORE_PASSWORD_FILE ke lokasi yang benar." >&2
+  echo "APK tidak dibuat (tanpa fallback tanda tangan debug)." >&2
+  exit 1
 fi
+KS_PASS="$(tr -d '\r\n' < "$PASS_FILE")"
+if [ -z "$KS_PASS" ]; then
+  echo "GAGAL: file password keystore kosong." >&2
+  exit 1
+fi
+export KS_PASS
+"$BT/apksigner" sign --ks "$KEYSTORE" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KS_PASS --key-pass env:KS_PASS --out "$FINAL" "$BUILD/aligned.apk"
+unset KS_PASS
 "$BT/apksigner" verify --verbose "$FINAL"
 "$BT/aapt2" dump badging "$FINAL" > "$BUILD/badging.txt"
+grep -q "versionCode='153'" "$BUILD/badging.txt"
+grep -q "versionName='4.0.22'" "$BUILD/badging.txt"
+grep -q "application-label:'Sailfish Live Wallpaper'" "$BUILD/badging.txt" || grep -q "application-label:" "$BUILD/badging.txt"
 head -5 "$BUILD/badging.txt"
 ls -lh "$FINAL"

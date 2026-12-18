@@ -6,3 +6,7 @@ dist/
 .keystore-password
 __pycache__/
 *.pyc
+app/src/main/assets/ambiences/
+app/src/main/assets/landscapes/
+app/src/main/assets/scene-foreground.png
+app/src/main/assets/sprites/*.png

@@ -8,14 +8,23 @@ import android.view.Choreographer;
 import java.util.*;
 
 public final class SailfishWallpaperService extends WallpaperService {
-    private SailfishEngine engine;
+    // v4.0.22 audit lanjutan: sistem bisa membuat beberapa
+    // engine sekaligus (wallpaper aktif + pratinjau pemilih);
+    // dulu hanya engine terakhir yang disimpan, trim memori
+    // melewatkan engine lain. Sekarang semua engine hidup
+    // disimpan, di-trim semua, dan dicabut saat destroy.
+    private final Set<SailfishEngine> engines=
+        Collections.synchronizedSet(new HashSet<>());
     @Override public Engine onCreateEngine(){
-        engine=new SailfishEngine(); return engine; }
+        SailfishEngine e=new SailfishEngine();
+        engines.add(e); return e; }
     @Override public void onTrimMemory(int level){
         super.onTrimMemory(level);
         // v4.0.7 recycle bitmap di thread render, jangan
         // balapan dengan frame yang sedang menggambar
-        if(engine!=null)engine.postTrimMemory();
+        List<SailfishEngine> copy;
+        synchronized(engines){ copy=new ArrayList<>(engines); }
+        for(SailfishEngine e:copy)e.postTrimMemory();
     }
     private final class SailfishEngine extends Engine {
         private SceneRenderer renderer;
@@ -28,25 +37,63 @@ public final class SailfishWallpaperService extends WallpaperService {
         // pratinjau aplikasi mulus.
         private HandlerThread renderThread;
         private Handler renderHandler;
-        private void ensureRenderThread(){
-            if(renderHandler!=null)return;
-            renderThread=new HandlerThread("sailfish-render",
-                android.os.Process.THREAD_PRIORITY_DISPLAY);
-            renderThread.start();
-            renderHandler=new Handler(renderThread.getLooper());
+        // v4.0.22 audit lanjutan: renderThread/renderHandler/
+        // destroyed dijaga satu lock. Dulu ensureRenderThread/
+        // postRender tanpa sinkronisasi: dua thread bisa membuat
+        // dua thread render (satu bocor), dan postRender sesudah
+        // onDestroy menghidupkan lagi thread render engine yang
+        // sudah hancur (renderer sudah di-release).
+        private final Object renderLock=new Object();
+        private boolean destroyed=false; // dijaga renderLock
+        private boolean isDestroyedEngine(){
+            synchronized(renderLock){ return destroyed; }
         }
-        private void postRender(Runnable r){
-            ensureRenderThread();
-            renderHandler.post(r);
+        private void ensureRenderThread(){
+            synchronized(renderLock){
+                if(destroyed||renderHandler!=null)return;
+                renderThread=new HandlerThread("sailfish-render",
+                    android.os.Process.THREAD_PRIORITY_DISPLAY);
+                renderThread.start();
+                renderHandler=new Handler(renderThread.getLooper());
+            }
+        }
+        /** Post ke thread render; false bila engine sudah
+         *  destroy (tidak menghidupkan thread lagi). Posting
+         *  di dalam lock supaya tidak menyalip onDestroy:
+         *  runnable yang diterima selalu antre sebelum
+         *  runnable release di onDestroy. */
+        private boolean postRender(Runnable r){
+            synchronized(renderLock){
+                if(destroyed)return false;
+                if(renderHandler==null){
+                    renderThread=new HandlerThread("sailfish-render",
+                        android.os.Process.THREAD_PRIORITY_DISPLAY);
+                    renderThread.start();
+                    renderHandler=new Handler(
+                        renderThread.getLooper());
+                }
+                return renderHandler.post(r);
+            }
+        }
+        /** Seperti postRender tapi tidak membuat thread baru
+         *  hanya untuk berhenti/trim. */
+        private boolean postRenderIfAlive(Runnable r){
+            synchronized(renderLock){
+                if(destroyed||renderHandler==null)return false;
+                return renderHandler.post(r);
+            }
         }
         void postTrimMemory(){
-            if(renderHandler==null){
+            if(isDestroyedEngine())return;
+            if(postRenderIfAlive(()->{
                 if(renderer!=null)renderer.trimMemory();
-                return;
-            }
-            renderHandler.post(()->{
-                if(renderer!=null)renderer.trimMemory();
-            });
+            }))return;
+            // thread render belum pernah dibuat: tidak ada frame
+            // yang balapan, trim langsung aman. Cek destroyed
+            // lagi agar tidak menyentuh renderer yang sedang
+            // di-release onDestroy.
+            if(!isDestroyedEngine()&&renderer!=null)
+                renderer.trimMemory();
         }
         // pacing adaptif: EMA waktu draw + target 60/30 rata
         private double drawEmaMs=0;
@@ -96,7 +143,8 @@ public final class SailfishWallpaperService extends WallpaperService {
          *  loop selalu dieksekusi di thread render. */
         private void startLoop(){
             postRender(()->{
-                if(loopRunning||!visible||!surfaceAlive||!screenOn)
+                if(isDestroyedEngine()||loopRunning||!visible
+                        ||!surfaceAlive||!screenOn)
                     return;
                 loopRunning=true; loopGen421++;
                 baseFrameNs=0; lastDrawNs=0;
@@ -107,8 +155,10 @@ public final class SailfishWallpaperService extends WallpaperService {
             });
         }
         private void stopLoop(){
-            if(renderHandler==null)return;
-            renderHandler.post(()->{
+            // v4.0.22 lewat lock yang sama: dulu cek-null lalu
+            // post bisa balapan onDestroy (NPE / post ke thread
+            // yang sudah quit).
+            postRenderIfAlive(()->{
                 loopRunning=false; loopGen421++;
                 if(choreographer!=null)
                     choreographer.removeFrameCallback(frameCb);
@@ -128,73 +178,101 @@ public final class SailfishWallpaperService extends WallpaperService {
         private long lastVisibleRefreshMs=0;
         private double vsyncNs=16_666_667.0;
         private final Choreographer.FrameCallback frameCb=frameTimeNs->{
-            if(!visible||!surfaceAlive||!screenOn){ loopRunning=false; return; }
-            if(baseFrameNs==0){ baseFrameNs=frameTimeNs;
-                baseWallMs=System.currentTimeMillis();
-                lastFrameNs=0; lastDrawNs=0; }
-            if(lastFrameNs>0){
-                long d=frameTimeNs-lastFrameNs;
-                // v3.8.7 sampel delta frame panjang (jank/lewat
-                // slot) bukan periode vsync; jangan cemari EMA.
-                if(d>4_000_000L&&d<40_000_000L&&d<vsyncNs*1.5)
-                    vsyncNs=vsyncNs*0.85+d*0.15;
-            }
-            lastFrameNs=frameTimeNs;
-            long nowMs=baseWallMs+(frameTimeNs-baseFrameNs)/1_000_000L;
-            long wall=System.currentTimeMillis();
-            if(Math.abs(wall-nowMs)>500L){
-                baseFrameNs=frameTimeNs; baseWallMs=wall; nowMs=wall;
-            }
-            // v3.5.9 low-power: mode hemat baterai = 30fps, gerak
-            // tetap halus karena delta ter-clamp; offscreen frame
-            // berhenti total di onVisibilityChanged.
-            float saver=deviceSaver(frameTimeNs);
-            // v4.0.7 pacing adaptif: baterai hemat tetap
-            // membatasi, selain itu 60 fps bila draw muat,
-            // 30 fps RATA bila draw berat berkelanjutan.
-            long targetNs=saver>0.65f?66_666_667L
-                :saver>0.3f||isPowerSave(frameTimeNs)
-                ?33_333_333L:adaptiveTargetNs;
-            // v3.8.7 accumulator deadline: rata 60 fps di layar
-            // 60/90/120/144/165 Hz (dulu 90 Hz -> 45 fps patah,
-            // 144 Hz -> ~72 fps boros baterai).
-            if(nextDrawNs==0)nextDrawNs=frameTimeNs;
-            boolean due=frameTimeNs>=nextDrawNs-(long)(vsyncNs/2);
-            if(due){
-                lastDrawNs=frameTimeNs;
-                nextDrawNs=LiveLogic.advanceFrameDeadline(
-                    nextDrawNs,frameTimeNs,targetNs,(long)vsyncNs);
-                long drawStartNs=System.nanoTime();
-                draw(nowMs);
-                double drawMs=(System.nanoTime()-drawStartNs)
-                    /1_000_000.0;
-                drawEmaMs=LiveLogic.drawEmaUpdate(drawEmaMs,drawMs);
-                if(adaptiveSinceNs==0)adaptiveSinceNs=frameTimeNs;
-                long nextTarget=LiveLogic.adaptiveFrameTargetNs(
-                    adaptiveTargetNs,drawEmaMs,
-                    (frameTimeNs-adaptiveSinceNs)/1_000_000L);
-                if(nextTarget!=adaptiveTargetNs){
-                    adaptiveTargetNs=nextTarget;
-                    adaptiveSinceNs=frameTimeNs;
-                    nextDrawNs=frameTimeNs+nextTarget;
+            // v4.0.22 audit lanjutan: try/catch/finally. Dulu
+            // exception di tengah frame (mis. refreshAsync)
+            // membunuh rantai frame permanen padahal
+            // loopRunning tetap true, jadi watchdog tidak
+            // pernah menghidupkannya lagi. Sekarang exception
+            // ditelan dan rantai diposting ulang di finally
+            // selama loop memang harus jalan; bila keadaan
+            // berhenti, loopRunning dikosongkan konsisten.
+            try{
+                if(!visible||!surfaceAlive||!screenOn){ loopRunning=false; return; }
+                if(baseFrameNs==0){ baseFrameNs=frameTimeNs;
+                    baseWallMs=System.currentTimeMillis();
+                    lastFrameNs=0; lastDrawNs=0; }
+                if(lastFrameNs>0){
+                    long d=frameTimeNs-lastFrameNs;
+                    // v3.8.7 sampel delta frame panjang (jank/lewat
+                    // slot) bukan periode vsync; jangan cemari EMA.
+                    if(d>4_000_000L&&d<40_000_000L&&d<vsyncNs*1.5)
+                        vsyncNs=vsyncNs*0.85+d*0.15;
                 }
-                if(nowMs-lastRefreshCheck>=60_000L){
-                    lastRefreshCheck=nowMs;
-                    Weather.refreshAsync(SailfishWallpaperService.this,null);
+                lastFrameNs=frameTimeNs;
+                long nowMs=baseWallMs+(frameTimeNs-baseFrameNs)/1_000_000L;
+                long wall=System.currentTimeMillis();
+                if(Math.abs(wall-nowMs)>500L){
+                    baseFrameNs=frameTimeNs; baseWallMs=wall; nowMs=wall;
                 }
+                // v3.5.9 low-power: mode hemat baterai = 30fps, gerak
+                // tetap halus karena delta ter-clamp; offscreen frame
+                // berhenti total di onVisibilityChanged.
+                float saver=deviceSaver(frameTimeNs);
+                // v4.0.7 pacing adaptif: baterai hemat tetap
+                // membatasi, selain itu 60 fps bila draw muat,
+                // 30 fps RATA bila draw berat berkelanjutan.
+                long targetNs=saver>0.65f?66_666_667L
+                    :saver>0.3f||isPowerSave(frameTimeNs)
+                    ?33_333_333L:adaptiveTargetNs;
+                // v3.8.7 accumulator deadline: rata 60 fps di layar
+                // 60/90/120/144/165 Hz (dulu 90 Hz -> 45 fps patah,
+                // 144 Hz -> ~72 fps boros baterai).
+                if(nextDrawNs==0)nextDrawNs=frameTimeNs;
+                boolean due=frameTimeNs>=nextDrawNs-(long)(vsyncNs/2);
+                if(due){
+                    lastDrawNs=frameTimeNs;
+                    nextDrawNs=LiveLogic.advanceFrameDeadline(
+                        nextDrawNs,frameTimeNs,targetNs,(long)vsyncNs);
+                    long drawStartNs=System.nanoTime();
+                    draw(nowMs);
+                    double drawMs=(System.nanoTime()-drawStartNs)
+                        /1_000_000.0;
+                    drawEmaMs=LiveLogic.drawEmaUpdate(drawEmaMs,drawMs);
+                    if(adaptiveSinceNs==0)adaptiveSinceNs=frameTimeNs;
+                    long nextTarget=LiveLogic.adaptiveFrameTargetNs(
+                        adaptiveTargetNs,drawEmaMs,
+                        (frameTimeNs-adaptiveSinceNs)/1_000_000L);
+                    if(nextTarget!=adaptiveTargetNs){
+                        adaptiveTargetNs=nextTarget;
+                        adaptiveSinceNs=frameTimeNs;
+                        nextDrawNs=frameTimeNs+nextTarget;
+                    }
+                    if(nowMs-lastRefreshCheck>=60_000L){
+                        lastRefreshCheck=nowMs;
+                        Weather.refreshAsync(SailfishWallpaperService.this,null);
+                    }
+                }
+            }catch(Throwable ignored){
+                // satu frame gagal tidak mematikan loop
+            }finally{
+                if(loopRunning&&visible&&surfaceAlive&&screenOn
+                        &&!isDestroyedEngine()){
+                    // satu rantai frame saja: callback basi dari
+                    // transisi Terapkan/onSurfaceChanged tidak
+                    // memposting loop kedua
+                    try{ choreographer().postFrameCallback(
+                        this.frameCb); }
+                    catch(Throwable t){ loopRunning=false; }
+                }else loopRunning=false;
             }
-            // satu rantai frame saja: callback basi dari
-            // transisi Terapkan/onSurfaceChanged tidak
-            // memposting loop kedua
-            if(loopRunning)choreographer().postFrameCallback(this.frameCb);
         };
         @Override public void onCreate(SurfaceHolder h){
             super.onCreate(h); setTouchEventsEnabled(true);
+            try{
+                PowerManager pm=(PowerManager)getSystemService(POWER_SERVICE);
+                screenOn=pm==null||pm.isInteractive();
+            }catch(Throwable ignored){ screenOn=true; }
             ensureRenderThread(); // v4.0.7 thread render khusus
             renderer=new SceneRenderer(SailfishWallpaperService.this);
             renderer.prewarmBitmaps(); // v3.9.0 decode latar
             // kerangka latar ala Bus Radar: tick per menit + heartbeat + job
-            LiveScheduler.schedule(SailfishWallpaperService.this);
+            // v4.0.22 engine pratinjau (pemilih wallpaper) tidak
+            // boleh memasang/membatalkan scheduler: schedule()
+            // membatalkan alarm/job bila wallpaper belum aktif,
+            // jadi sekadar membuka pratinjau bisa mematikan
+            // update latar wallpaper yang sedang terpasang.
+            if(!isPreview())
+                LiveScheduler.schedule(SailfishWallpaperService.this);
             lastRefreshCheck=System.currentTimeMillis();
             Weather.refreshAsync(SailfishWallpaperService.this,null);
             try{
@@ -246,7 +324,8 @@ public final class SailfishWallpaperService extends WallpaperService {
                    long nowV=System.currentTimeMillis();
                    if(nowV-lastVisibleRefreshMs>=10_000L){
                        lastVisibleRefreshMs=nowV;
-                       LiveScheduler.schedule(SailfishWallpaperService.this);
+                       if(!isPreview()) // pratinjau: jangan sentuh scheduler
+                           LiveScheduler.schedule(SailfishWallpaperService.this);
                        lastRefreshCheck=nowV;
                        Weather.refreshAsync(SailfishWallpaperService.this,null);
                    }
@@ -259,6 +338,7 @@ public final class SailfishWallpaperService extends WallpaperService {
         @Override public void onSurfaceCreated(SurfaceHolder h){
             super.onSurfaceCreated(h);
             surfaceAlive=true;
+            hwCanvasOk=true; hwNullStreak=0;
             startLoop(); // watchdog: surface baru = loop hidup lagi
         }
         @Override public void onSurfaceChanged(SurfaceHolder h,int f,int w,int ht){
@@ -288,19 +368,31 @@ public final class SailfishWallpaperService extends WallpaperService {
             super.onTouchEvent(e);
         }
         @Override public void onDestroy(){
-            visible=false; surfaceAlive=false;
+            visible=false; surfaceAlive=false; loopRunning=false;
+            engines.remove(this);
+            // v4.0.22 tandai destroyed + cabut handler/thread
+            // di dalam lock dulu: postRender/startLoop yang
+            // balapan sesudah ini ditolak, tidak menghidupkan
+            // thread render engine mati.
+            Handler h; HandlerThread t;
+            synchronized(renderLock){
+                destroyed=true;
+                h=renderHandler; t=renderThread;
+                renderHandler=null; renderThread=null;
+            }
             // v4.0.7 berhenti + release bitmap di thread
             // render, baru thread dimatikan (tidak balapan
-            // recycle vs frame yang sedang menggambar)
-            if(renderHandler!=null){
-                renderHandler.post(()->{
+            // recycle vs frame yang sedang menggambar).
+            // Runnable yang sudah antre sebelum destroy tetap
+            // jalan sebelum release ini (urutan antrean sama).
+            if(h!=null){
+                h.post(()->{
                     loopRunning=false;
                     if(choreographer!=null)
                         choreographer.removeFrameCallback(frameCb);
                     if(renderer!=null)renderer.release();
                 });
-                renderThread.quitSafely();
-                renderHandler=null; renderThread=null;
+                if(t!=null)t.quitSafely();
             }else if(renderer!=null)renderer.release();
             try{ unregisterReceiver(tickReceiver); }catch(Throwable ignored){}
             try{ getSharedPreferences("sailfish_wallpaper",MODE_PRIVATE)
