@@ -1,5 +1,4 @@
 package id.wahyu.sailfishwallpaper;
-import android.app.KeyguardManager;
 import android.content.*;
 import android.graphics.Canvas;
 import android.os.*;
@@ -111,27 +110,6 @@ public final class SailfishWallpaperService extends WallpaperService {
         // yang dibuat lagi (rotasi/ganti launcher/split-screen) tidak
         // pernah menghidupkan loop sampai visibilitas berubah lagi.
         private volatile boolean visible, surfaceAlive, screenOn=true;
-        // v4.0.30 super wallpaper: keadaan kunci + awal
-        // animasi buka kunci (monoton ms). unlockStart430=0
-        // berarti tidak sedang beranimasi.
-        private volatile boolean keyguardLocked430=false;
-        private volatile long unlockStart430=0;
-        private boolean isKeyguardLocked430(){
-            try{ KeyguardManager km=(KeyguardManager)
-                    getSystemService(KEYGUARD_SERVICE);
-                return km!=null&&km.isKeyguardLocked();
-            }catch(Throwable t){ return false; }
-        }
-        private void applySuperProgress430(long nowMs){
-            if(renderer==null)return;
-            if(isPreview()){ renderer.setSuperProgress(1f); return; }
-            if(keyguardLocked430){ renderer.setSuperProgress(0f); return; }
-            long start=unlockStart430;
-            if(start<=0){ renderer.setSuperProgress(1f); return; }
-            double pr=LiveLogic.superProgress430(nowMs-start,1200L);
-            renderer.setSuperProgress((float)pr);
-            if(pr>=1.0)unlockStart430=0;
-        }
         private volatile boolean loopRunning; // dibaca thread lain
         // anti loop ganda: start/stop/frame semua diserialkan
         // di thread render + removeFrameCallback sebelum post,
@@ -155,19 +133,8 @@ public final class SailfishWallpaperService extends WallpaperService {
                 String a=i==null?null:i.getAction();
                 if(Intent.ACTION_SCREEN_OFF.equals(a)){
                     screenOn=false; stopLoop(); // layar mati: nol frame
-                    // v4.0.30 layar mati = kunci lagi: bangun
-                    // berikutnya mulai close-up layar kunci
-                    keyguardLocked430=true; unlockStart430=0;
-                    if(renderer!=null&&!isPreview())
-                        renderer.setSuperProgress(0f);
-                }else if(Intent.ACTION_USER_PRESENT.equals(a)){
-                    // v4.0.30 buka kunci: zoom-out ke home
-                    keyguardLocked430=false;
-                    unlockStart430=System.currentTimeMillis();
-                    if(visible&&surfaceAlive&&screenOn)startLoop();
                 }else if(Intent.ACTION_SCREEN_ON.equals(a)){
                     screenOn=true;
-                    keyguardLocked430=isKeyguardLocked430();
                     if(visible&&surfaceAlive)startLoop();
                 }else if(visible&&surfaceAlive&&screenOn&&!loopRunning){
                     startLoop(); // watchdog: tick menghidupkan loop mati
@@ -304,9 +271,6 @@ public final class SailfishWallpaperService extends WallpaperService {
             }catch(Throwable ignored){ screenOn=true; }
             ensureRenderThread(); // v4.0.7 thread render khusus
             renderer=new SceneRenderer(SailfishWallpaperService.this);
-            // v4.0.30 mulai dari keadaan kunci sebenarnya
-            keyguardLocked430=!isPreview()&&isKeyguardLocked430();
-            renderer.setSuperProgress(keyguardLocked430?0f:1f);
             renderer.prewarmBitmaps(); // v3.9.0 decode latar
             // kerangka latar ala Bus Radar: tick per menit + heartbeat + job
             // v4.0.22 engine pratinjau (pemilih wallpaper) tidak
@@ -325,7 +289,6 @@ public final class SailfishWallpaperService extends WallpaperService {
                 IntentFilter f=new IntentFilter(LiveScheduler.ACTION_REDRAW);
                 f.addAction(Intent.ACTION_SCREEN_OFF);
                 f.addAction(Intent.ACTION_SCREEN_ON);
-                f.addAction(Intent.ACTION_USER_PRESENT);
                 if(Build.VERSION.SDK_INT>=33)
                     registerReceiver(tickReceiver,f,
                         Context.RECEIVER_NOT_EXPORTED);
@@ -366,19 +329,6 @@ public final class SailfishWallpaperService extends WallpaperService {
         }
         @Override public void onVisibilityChanged(boolean v){
             visible=v;
-            if(v&&!isPreview()){
-                // v4.0.30 kembali ke layar kunci = close-up;
-                // terlihat tanpa kunci sesudah close-up tanpa
-                // USER_PRESENT (OEM tertentu) = mulai zoom-out
-                boolean locked=isKeyguardLocked430();
-                if(locked){ keyguardLocked430=true;
-                    unlockStart430=0;
-                    if(renderer!=null)renderer.setSuperProgress(0f);
-                }else if(keyguardLocked430){
-                    keyguardLocked430=false;
-                    unlockStart430=System.currentTimeMillis();
-                }
-            }
             if(v){ // v3.8.7 toggle visibilitas beruntun (buka-tutup
                    // panel/launcher) tidak memukul IPC+refresh tiap
                    // kali; loop frame tetap hidup seketika.
@@ -506,7 +456,6 @@ public final class SailfishWallpaperService extends WallpaperService {
                 if(c==null)c=holder.lockCanvas();
                 if(c==null)return;
                 renderer.setDeviceContext(batterySaver);
-                applySuperProgress430(now); // v4.0.30 zoom kunci->home
                 renderer.draw(c,c.getWidth(),c.getHeight(),now,
                     Weather.code(SailfishWallpaperService.this),
                     Weather.temp(SailfishWallpaperService.this),

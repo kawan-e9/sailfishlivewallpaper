@@ -2490,35 +2490,6 @@ public final class LiveLogicTest {
             "chip Jepang tidak terpilih");
         eq(0xFFFFC978,LiveLogic.weatherAccent429(0),"aksen cerah emas");
         eq(0xFF7FC4E8,LiveLogic.weatherAccent429(61),"aksen hujan biru");
-        // v4.0.30 super wallpaper kunci->home
-        near(0,LiveLogic.superProgress430(0,950),0.001,"super mulai kunci");
-        near(1,LiveLogic.superProgress430(950,950),0.001,"super selesai home");
-        near(1,LiveLogic.superProgress430(5000,950),0.001,"super lewat selesai");
-        isTrue(LiveLogic.superProgress430(475,950)>0.8,
-            "super ease-out cepat di awal");
-        near(1.38,LiveLogic.superZoom430(0),0.001,"super zoom kunci 1,38");
-        near(1.0,LiveLogic.superZoom430(1),0.001,"super zoom home 1,0");
-        near(1.0,LiveLogic.superZoom430(Double.NaN),0.001,"super zoom NaN aman");
-        near(0.60,LiveLogic.superFocus430(0)[0],0.001,"super fokus kunci x");
-        near(0.50,LiveLogic.superFocus430(1)[1],0.001,"super fokus home y");
-        eq(30,LiveLogic.superVeilAlpha430(0),"super veil kunci");
-        eq(0,LiveLogic.superVeilAlpha430(1),"super veil home nol");
-        near(1.18,LiveLogic.superDepthZoom430(0,1),0.001,
-            "super depth depan kunci");
-        near(1.0,LiveLogic.superDepthZoom430(1,1),0.001,
-            "super depth home menyatu");
-        near(1.0,LiveLogic.superDepthZoom430(0,0),0.001,
-            "super depth langit nol");
-        eq(0,LiveLogic.superSweepAlpha430(0),"super sweep awal nol");
-        isTrue(LiveLogic.superSweepAlpha430(0.5)>40,
-            "super sweep puncak tengah");
-        eq(0,LiveLogic.superSweepAlpha430(1),"super sweep akhir nol");
-        near(0,LiveLogic.superLockDrift430(123456,1),0.0001,
-            "super drift home nol");
-        isTrue(Math.abs(LiveLogic.superLockDrift430(6000,0))<=0.0041,
-            "super drift kunci kecil");
-        eq(64,LiveLogic.superClockVeil430(0),"super veil jam kunci");
-        eq(0,LiveLogic.superClockVeil430(1),"super veil jam home");
         // v4.0.31 Mercusuar Indonesia tropis + lampu minyak
         isTrue(LiveLogic.tropicalWet431(1,3)>0.85,
             "tropis Januari musim hujan");
@@ -2544,6 +2515,52 @@ public final class LiveLogicTest {
             "sorot mercusuar puncak kiri");
         isTrue(LiveLogic.lighthouseBeam431(12000)<0.01,
             "sorot mercusuar berbalik kanan");
+        // v4.0.31 kalender Indonesia: Hijriyah hisab cocok
+        // tanggal resmi 2025, resolver satu event
+        int[] hj=LiveLogic.hijriFromCivil431(2025,3,1);
+        isTrue(hj[0]==1446&&hj[1]==9&&hj[2]==1,
+            "1 Ramadan 1446 = 1 Mar 2025");
+        isTrue("IDUL_FITRI".equals(
+            LiveLogic.indonesiaHoliday431(2025,3,31)),
+            "Idul Fitri 2025");
+        isTrue("IDUL_ADHA".equals(
+            LiveLogic.indonesiaHoliday431(2025,6,7)),
+            "Idul Adha 2025");
+        isTrue("ISRA_MIRAJ".equals(
+            LiveLogic.indonesiaHoliday431(2025,1,27)),
+            "Isra Miraj 2025");
+        isTrue("MAULID".equals(
+            LiveLogic.indonesiaHoliday431(2025,9,5)),
+            "Maulid 2025");
+        isTrue("TAHUN_BARU_ISLAM".equals(
+            LiveLogic.indonesiaHoliday431(2025,6,27)),
+            "Tahun Baru Islam 2025");
+        isTrue("RAMADAN".equals(
+            LiveLogic.indonesiaHoliday431(2025,3,15)),
+            "Ramadan tengah bulan");
+        isTrue("TAKBIRAN".equals(
+            LiveLogic.indonesiaHoliday431(2025,3,30)),
+            "malam takbiran");
+        isTrue("KEMERDEKAAN".equals(
+            LiveLogic.indonesiaHoliday431(2026,8,17)),
+            "17 Agustus");
+        isTrue("NATAL".equals(
+            LiveLogic.indonesiaHoliday431(2026,12,25)),
+            "Natal");
+        isTrue("PANCASILA".equals(
+            LiveLogic.indonesiaHoliday431(2026,6,1)),
+            "Pancasila");
+        isTrue("WAFAT_YESUS".equals(
+            LiveLogic.indonesiaHoliday431(2025,4,18)),
+            "Wafat Yesus 2025 (Paskah 20 Apr)");
+        isTrue("KENAIKAN_YESUS".equals(
+            LiveLogic.indonesiaHoliday431(2025,5,29)),
+            "Kenaikan Yesus 2025");
+        isTrue(LiveLogic.indonesiaHoliday431(2026,7,15)==null,
+            "hari biasa tanpa motif");
+        isTrue("Hari Kemerdekaan RI".equals(
+            LiveLogic.indonesiaHolidayName431("KEMERDEKAAN")),
+            "nama tampil kemerdekaan");
         System.out.println("Uji LiveLogic/LiveState: "+checks+" pemeriksaan, "
             +failures+" gagal");
         if(failures>0)System.exit(1);

@@ -4403,88 +4403,6 @@ public final class LiveLogic {
         if(code==3)return 0xFF9FB6C4;
         return 0xFF5AC8F0;
     }
-    /** v4.0.30 SUPER WALLPAPER (ala Xiaomi): layar kunci
-     *  close-up, buka kunci zoom-out halus ke home lebar.
-     *  Progres 0 = terkunci (close-up), 1 = home (lebar).
-     *  Ease-out kubik: cepat di awal lalu melambat mendarat,
-     *  tanpa parallax sentuh (sentuh tetap dibuang). */
-    public static double superProgress430(long elapsedMs,
-            long durMs){
-        if(durMs<=0)return 1.0;
-        double t=elapsedMs/(double)durMs;
-        if(Double.isNaN(t)||t<=0)return 0.0;
-        if(t>=1)return 1.0;
-        double u=1.0-t; return 1.0-u*u*u;
-    }
-    /** Zoom kamera super wallpaper: 1,38x close-up terkunci
-     *  -> 1,0x home. Monoton turun, tidak pernah <1 (tidak
-     *  ada tepi kosong) dan tidak pernah >1,38. */
-    public static double superZoom430(double progress){
-        double p=Double.isNaN(progress)?1.0
-            :Math.max(0.0,Math.min(1.0,progress));
-        return 1.38-0.38*p; // aset dimaksimalkan (izin Wahyu)
-    }
-    /** Titik fokus kamera {x,y} pecahan layar: terkunci
-     *  close-up menara/gunung kanan-atas, home kembali ke
-     *  tengah. Bergerak searah zoom (satu gerakan kamera). */
-    public static double[] superFocus430(double progress){
-        double p=Double.isNaN(progress)?1.0
-            :Math.max(0.0,Math.min(1.0,progress));
-        return new double[]{0.60-0.10*p,0.40+0.10*p};
-    }
-    /** Veil gelap layar kunci yang terangkat saat buka
-     *  kunci (alpha 0..30): cahaya "terbuka" bersama zoom. */
-    public static int superVeilAlpha430(double progress){
-        double p=Double.isNaN(progress)?1.0
-            :Math.max(0.0,Math.min(1.0,progress));
-        return (int)Math.round(30.0*(1.0-p));
-    }
-    /** v4.0.30 detail ala Xiaomi: KEDALAMAN LAPISAN.
-     *  Latar depan (ranting+magpie) zoom ekstra saat
-     *  terkunci (depth 1 -> +18%, tengah 0,5 -> +9%) dan menyatu 1,0 di
-     *  home, jadi zoom-out terasa berlapis tiga dimensi,
-     *  bukan satu gambar diperkecil. Langit depth 0. */
-    public static double superDepthZoom430(double progress,
-            double depth){
-        double p=Double.isNaN(progress)?1.0
-            :Math.max(0.0,Math.min(1.0,progress));
-        double d=Double.isNaN(depth)?0.0
-            :Math.max(0.0,Math.min(1.0,depth));
-        return 1.0+0.18*d*(1.0-p);
-    }
-    /** Sapuan cahaya diagonal saat buka kunci: alpha
-     *  puncak di tengah transisi, nol di kedua ujung. */
-    public static int superSweepAlpha430(double progress){
-        double p=Double.isNaN(progress)?1.0
-            :Math.max(0.0,Math.min(1.0,progress));
-        return (int)Math.round(46.0*Math.sin(Math.PI*p));
-    }
-    /** Posisi sapuan cahaya -0,2..1,2 melintasi layar. */
-    public static double superSweepX430(double progress){
-        double p=Double.isNaN(progress)?1.0
-            :Math.max(0.0,Math.min(1.0,progress));
-        return -0.2+1.4*p;
-    }
-    /** Drift hidup layar kunci ala Xiaomi: kamera
-     *  melayang sangat pelan (periode 24 dtk, amplitudo
-     *  0,4% lebar) hanya saat terkunci; hilang di home.
-     *  Bukan parallax sentuh/geser halaman. */
-    public static double superLockDrift430(long nowMs,
-            double progress){
-        double p=Double.isNaN(progress)?1.0
-            :Math.max(0.0,Math.min(1.0,progress));
-        if(p>=1.0)return 0.0;
-        return 0.004*(1.0-p)
-            *Math.sin(nowMs/24000.0*2.0*Math.PI);
-    }
-    /** Veil atas aman-jam layar kunci: gradasi gelap
-     *  di sepertiga atas supaya jam/tanggal kunci
-     *  terbaca, terangkat bersama zoom. Alpha puncak. */
-    public static int superClockVeil430(double progress){
-        double p=Double.isNaN(progress)?1.0
-            :Math.max(0.0,Math.min(1.0,progress));
-        return (int)Math.round(64.0*(1.0-p));
-    }
     /** v4.0.31 Mercusuar Indonesia: faktor musim hujan
      *  tropis 0..1 kontinu dari bulan (puncak Jan-Feb,
      *  kemarau Jul-Agu) diperkuat cuaca hujan asli.
@@ -4501,6 +4419,128 @@ public final class LiveLogic {
         else if(weatherCode==0||weatherCode==1)
             wet*=0.72;
         return Math.max(0.0,Math.min(1.0,wet));
+    }
+    /** v4.0.31 kalender Hijriyah hisab (tabular) dari
+     *  tanggal Masehi: {tahun,bulan,tanggal} Hijriyah.
+     *  Tanggal resmi pemerintah (rukyat/isbat) bisa beda
+     *  +-1 hari; wallpaper mengikuti hisab. */
+    public static int[] hijriFromCivil431(int y,int mo,int d){
+        long jdn=daysFromCivil(y,mo,d)+2440588L;
+        long l=jdn-1948440L+10632L;
+        long n=(l-1L)/10631L;
+        l=l-10631L*n+354L;
+        long j=((10985L-l)/5316L)*((50L*l)/17719L)
+            +(l/5670L)*((43L*l)/15238L);
+        l=l-((30L-j)/15L)*((17719L*j)/50L)
+            -(j/16L)*((15238L*j)/43L)+29L;
+        long m=(24L*l)/709L;
+        long dd=l-(709L*m)/24L;
+        long yy=30L*n+j-30L;
+        return new int[]{(int)yy,(int)m,(int)dd};
+    }
+    /** Minggu Paskah (computus Gregorian) skala
+     *  daysFromCivil; Wafat Yesus = -2 hari, Kenaikan
+     *  Yesus Kristus = +39 hari. */
+    public static long easterSundayDay431(int y){
+        int a=y%19,b=y/100,c=y%100,d=b/4,e=b%4;
+        int f=(b+8)/25,g=(b-f+1)/3;
+        int hh=(19*a+b-d-g+15)%30;
+        int i=c/4,k=c%4;
+        int l=(32+2*e+2*i-hh-k)%7;
+        int m=(a+11*hh+22*l)/451;
+        int mo=(hh+l-7*m+114)/31;
+        int dd=((hh+l-7*m+114)%31)+1;
+        return daysFromCivil(y,mo,dd);
+    }
+    /** Hari libur Indonesia scene Mercusuar: kode motif
+     *  atau null. Satu event aktif, prioritas hari raya
+     *  besar di atas peringatan minor. Imlek memakai
+     *  mesin lunisolar yang sama dengan Korea, Nyepi =
+     *  bulan baru terdekat ekuinoks Maret, Waisak =
+     *  purnama terakhir Mei (awal Juni bila tak ada);
+     *  ketiganya pendekatan astronomi, bisa beda +-1
+     *  hari dari tanggal resmi. */
+    public static String indonesiaHoliday431(int y,int mo,int d){
+        long day=daysFromCivil(y,mo,d);
+        int[] hj=hijriFromCivil431(y,mo,d);
+        // Nyepi: bulan baru terdekat 21 Maret
+        long equinox=daysFromCivil(y,3,21);
+        long k=Math.round((equinox+2440587.5-2451550.09766)
+            /29.530588861);
+        long nyepi=Long.MAX_VALUE;
+        for(long kk=k-1;kk<=k+1;kk++){
+            long nm=kstDayFromJd(newMoonJd(kk));
+            if(Math.abs(nm-equinox)<Math.abs(nyepi-equinox))
+                nyepi=nm;
+        }
+        if(day==nyepi)return "NYEPI";
+        if(hj[1]==10&&(hj[2]==1||hj[2]==2))return "IDUL_FITRI";
+        if(hj[1]==12&&hj[2]==10)return "IDUL_ADHA";
+        if(mo==12&&d==25)return "NATAL";
+        if(mo==8&&d==17)return "KEMERDEKAAN";
+        if(day==koreanLunarDateDay(y,1,1))return "IMLEK";
+        // Waisak: purnama terakhir di Mei
+        long waisak=Long.MIN_VALUE;
+        long kf=Math.round((daysFromCivil(y,5,15)+2440587.5
+            -2451550.09766)/29.530588861);
+        for(long kk=kf-1;kk<=kf+1;kk++){
+            long full=kstDayFromJd(newMoonJd(kk)+14.765);
+            int[] cv=civilFromDays(full);
+            if(cv[0]==y&&cv[1]==5&&full>waisak)waisak=full;
+        }
+        if(waisak==Long.MIN_VALUE)
+            waisak=kstDayFromJd(newMoonJd(kf+1)+14.765);
+        if(day==waisak)return "WAISAK";
+        if(mo==1&&d==1)return "TAHUN_BARU";
+        if(mo==12&&d==31)return "MALAM_TAHUN_BARU";
+        if(hj[1]==9){
+            int[] nx=hijriFromCivil431(
+                civilFromDays(day+1)[0],civilFromDays(day+1)[1],
+                civilFromDays(day+1)[2]);
+            if(nx[1]==10&&nx[2]==1)return "TAKBIRAN";
+            return "RAMADAN";
+        }
+        if(hj[1]==1&&hj[2]==1)return "TAHUN_BARU_ISLAM";
+        if(hj[1]==3&&hj[2]==12)return "MAULID";
+        if(hj[1]==7&&hj[2]==27)return "ISRA_MIRAJ";
+        long easter=easterSundayDay431(y);
+        if(day==easter-2)return "WAFAT_YESUS";
+        if(day==easter+39)return "KENAIKAN_YESUS";
+        if(mo==6&&d==1)return "PANCASILA";
+        if(mo==5&&d==1)return "BURUH";
+        if(mo==11&&d==10)return "PAHLAWAN";
+        if(mo==10&&d==28)return "SUMPAH_PEMUDA";
+        if(mo==4&&d==21)return "KARTINI";
+        return null;
+    }
+    /** Nama tampil hari libur Indonesia dari kode motif. */
+    public static String indonesiaHolidayName431(String code){
+        if(code==null)return null;
+        switch(code){
+            case "TAHUN_BARU":return "Tahun Baru Masehi";
+            case "MALAM_TAHUN_BARU":return "Malam Tahun Baru";
+            case "IMLEK":return "Tahun Baru Imlek";
+            case "ISRA_MIRAJ":return "Isra Miraj";
+            case "NYEPI":return "Hari Suci Nyepi";
+            case "WAFAT_YESUS":return "Wafat Yesus Kristus";
+            case "IDUL_FITRI":return "Idul Fitri";
+            case "TAKBIRAN":return "Malam Takbiran";
+            case "RAMADAN":return "Ramadan";
+            case "BURUH":return "Hari Buruh";
+            case "WAISAK":return "Hari Raya Waisak";
+            case "KENAIKAN_YESUS":
+                return "Kenaikan Yesus Kristus";
+            case "PANCASILA":return "Hari Lahir Pancasila";
+            case "IDUL_ADHA":return "Idul Adha";
+            case "TAHUN_BARU_ISLAM":return "Tahun Baru Islam";
+            case "KEMERDEKAAN":return "Hari Kemerdekaan RI";
+            case "MAULID":return "Maulid Nabi Muhammad SAW";
+            case "SUMPAH_PEMUDA":return "Hari Sumpah Pemuda";
+            case "PAHLAWAN":return "Hari Pahlawan";
+            case "NATAL":return "Hari Raya Natal";
+            case "KARTINI":return "Hari Kartini";
+            default:return null;
+        }
     }
     /** Kedip lampu minyak teras rumah masa kecil:
      *  teplok (kind 0) api kecil napas pelan, petromaks

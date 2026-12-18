@@ -18,9 +18,10 @@ di aplikasi bisa memutar satu hari, satu tahun musim, sampai ramalan cuaca
 
 | Hal | Nilai |
 |---|---|
-| Versi | **v4.0.30** |
-| versionCode | **161** |
-| versionName | **4.0.30** |
+| Versi | **v4.0.31** (APK terbangun atas perintah Wahyu) |
+| versionCode | **162** |
+| versionName | **4.0.31** |
+| APK v4.0.31 | `Living-Geographic-Ambience-v4.0.31.apk` 81.942.888 byte, SHA256 `be1f487b24ccf5e60ed7d1e1c3d8acc7518350c504c218721e066946a94fde69`, package berdampingan `id.wahyu.sailfishwallpaper.test` 162/4.0.31, label "Living Geographic Ambience" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK v4.0.30 | `Living-Geographic-Ambience-v4.0.30.apk` 81.926.504 byte. SHA256 `67f297f62175dbd0c70b9d8e7cc7a8537d1be71d70d93bc803c4e31f32ee76fb`. package berdampingan `id.wahyu.sailfishwallpaper.test` 161/4.0.30. label "Living Geographic Ambience" tanpa kata Tes/Test. sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya. v4.0.11 lama berdampingan tidak disentuh |
 | APK v4.0.29 | `Living-Geographic-Ambience-v4.0.29.apk` 81.922.408 byte, SHA256 `21b58efd4b9abf4469de8d45d6ae27ff75c402733b905f896731e956993ed661`, package berdampingan `id.wahyu.sailfishwallpaper.test` 160/4.0.29, label "Living Geographic Ambience" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK v4.0.28 | `Sailfish-Live-Wallpaper-v4.0.28.apk` 81.953.174 byte, SHA256 `0e7f7da324f175d83260bc2668c3cc6d97d3bd011762991d21b8da548c34e54f`, package berdampingan `id.wahyu.sailfishwallpaper.test` 159/4.0.28, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
@@ -30,9 +31,9 @@ di aplikasi bisa memutar satu hari, satu tahun musim, sampai ramalan cuaca
 | APK v4.0.24 | `Sailfish-Live-Wallpaper-v4.0.24.apk` 81.916.310 byte, SHA256 `bb0e58f440b39af38a27294c7b47ae737f3ea4ce0112b72e45cdf3ef47c81698`, package berdampingan `id.wahyu.sailfishwallpaper.test` 155/4.0.24, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK v4.0.23 | `Sailfish-Live-Wallpaper-v4.0.23.apk` 81.932.694 byte, SHA256 `8e0c1c20d6d29c36804d8e51f825048ecdac0f39cca5c213665e40a11bc5b748`, package berdampingan `id.wahyu.sailfishwallpaper.test` 154/4.0.23, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK v4.0.22 | `Sailfish-Live-Wallpaper-v4.0.22.apk` 81.899.926 byte, SHA256 `b5243d7a32bfae645e1092c50dedc9f4de08f4c715fed9281f0c5c259ed2b202`, package berdampingan `id.wahyu.sailfishwallpaper.test` 153/4.0.22, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
-| Package | `id.wahyu.sailfishwallpaper` (final); build berdampingan internal tetap `id.wahyu.sailfishwallpaper.test` supaya menimpa instalasi sebelumnya dan v4.0.11 tidak disentuh — nama file APK `Living-Geographic-Ambience-v4.0.30.apk` dan label aplikasi TANPA kata Tes/Test |
+| Package | `id.wahyu.sailfishwallpaper` (final); build berdampingan internal tetap `id.wahyu.sailfishwallpaper.test` supaya menimpa instalasi sebelumnya dan v4.0.11 tidak disentuh — nama file APK berikutnya `Living-Geographic-Ambience-v4.0.31.apk` dan label aplikasi TANPA kata Tes/Test |
 | Platform | Android, Java murni + Canvas, minSdk 26, targetSdk 34 |
-| Uji otomatis | **787 pemeriksaan, 0 gagal**; aset 46/46 cocok manifest |
+| Uji otomatis | **845 pemeriksaan, 0 gagal**; aset 46/46 cocok manifest |
 | ZIP/APK v4.0.21 | APK tes `id.wahyu.sailfishwallpaper.test` 152/4.0.21-test, menimpa APK tes sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK tes v4.0.21 | 81.875.350 byte. SHA256 `872d87341e8b40baf690212886cb2e019c160d683b9896b09dfc6bb7cb3c0f17`, sertifikat tes sama `6a0b7b6d…553f` |
 | ZIP v4.0.11 | 80.455.049 byte. SHA256 `6529c660daa5be7527f5de86b4498b7b257e9366b5937b1472b656b814ba56c8` |
@@ -44,6 +45,93 @@ dibuka di HP Wahyu (lihat v4.0.22). Final package asli tetap
 ditahan sampai Wahyu eksplisit meminta final.
 
 ## Perubahan per versi (ditambah / diperbaiki / dibuang)
+
+### v4.0.31 (162) — Mercusuar desain ulang menyatu, super wallpaper dibuang
+
+- SUPER WALLPAPER ala Xiaomi DIBUANG TOTAL atas
+  perintah Wahyu (ada bug, tidak jadi dipakai):
+  close-up layar kunci, zoom-out buka kunci,
+  kedalaman lapisan, veil layar kunci/aman-jam,
+  sapuan cahaya, drift kamera, deteksi
+  KeyguardManager/USER_PRESENT, tombol simulasi
+  panel, logika LiveLogic super*430, dan tesnya
+  semua dihapus dari kode. Wallpaper selalu tampil
+  lebar penuh seperti sebelum v4.0.30; perbaikan
+  widget v4.0.30 tetap dipertahankan.
+- Koreksi Wahyu: konsep Mercusuar sebelumnya (bitmap
+  lama + rumah ditempel di atasnya) dinilai kaya
+  tempelan, DIBUANG TOTAL. Mercusuar DESAIN ULANG
+  SEMUA menyatu: SATU komposisi vektor utuh, satu
+  daratan tanjung dengan satu garis pantai induk,
+  rumah masa kecil dan mercusuar merah-putih berdiri
+  di tanah yang sama, setapak S menyambung tangga
+  teras rumah ke kaki mercusuar, bayang matahari +
+  semak foreground menumpang kaki bangunan. Bitmap
+  scene-foreground, gunung/pinus/salju lama, sorot
+  satu berkas lama, dan perahu lama tidak digambar
+  lagi di scene Mercusuar (aset tetap di manifest
+  46/46, tidak dihapus).
+- Pesisir tropis hidup satu z-order: pulau jauh
+  berlapis aerial perspective, laut gradasi toska
+  horizon ke pantai, kilau matahari/bulan hanya di
+  laut, riak angin + cincin hujan di laut, perahu
+  nelayan jukung layar merah-putih bob+heel ikut
+  angin (badai berlindung, lampu malam), pasir basah
+  + buih scallop mengikuti garis pantai, karang
+  faset, waru/ketapang membulat, kelapa miring
+  melambai satu pivot angin, alang-alang foreground,
+  kunang-kunang malam lembap, kabut laut wisp
+  (cerah kabut nol), musim hujan/kemarau tropis
+  kontinu LiveLogic.tropicalWet431. Langit
+  matahari/bulan gradasi menyatu langit mesin yang
+  sama dengan Korea, cuaca+angin live asli.
+- RUMAH MASA KECIL Wahyu di tanah yang sama: dinding
+  papan krem + sisi samping, atap genting limas,
+  jendela hangat, pintu, TERAS papan bertiang
+  menghadap laut dengan bangku kayu. LAMPU TEPLOK di
+  meja kecil (api miring tertiup angin, asap tipis)
+  dan PETROMAKS menggantung balok teras (kap, kaca,
+  kaos lampu putih hangat, tangki, pompa; berayun
+  ikut angin), menyala senja/malam, pendaran jatuh
+  ke lantai teras; siang padam bendanya terlihat.
+  Kedip teruji LiveLogic.oilLampFlicker431.
+- Mercusuar: badan meruncing 5 pita merah-putih +
+  sisi bayang, fondasi batu tertanam, pintu +
+  jendela tangga menyala malam, galeri berailing,
+  ruang lentera kaca, atap kerucut, bendera Merah
+  Putih berkibar angin asli (terkulai saat tenang),
+  sorot DUA berkas berputar berlawanan malam
+  (kabut/hujan memendekkan jangkauan).
+- Kalender + motif SEMUA hari libur Indonesia:
+  resolver satu event LiveLogic.indonesiaHoliday431
+  (Masehi tetap, Hijriyah hisab tabular cocok tanggal
+  resmi 2025, Wafat/Kenaikan dari computus Paskah,
+  Imlek mesin lunisolar, Nyepi bulan baru dekat
+  ekuinoks Maret, Waisak purnama Mei; Imlek/Nyepi/
+  Waisak/Hijriyah bisa beda +-1 hari dari resmi).
+  Motif hidup di tiang setapak rumah ke mercusuar:
+  lampion hangat Ramadan/takbiran/Idul Fitri/Idul
+  Adha/Tahun Baru Islam/Maulid/Isra Miraj, lampion
+  merah Imlek, lampion lembut + lentera teratai di
+  laut Waisak, lampion merah muda Kartini, barisan
+  Merah Putih Kemerdekaan/Pancasila/Buruh/Sumpah
+  Pemuda, setengah tiang Hari Pahlawan, cemara lampu
+  hangat Natal di tanah samping setapak, kembang api
+  malam terbatas takbiran/Imlek/17 Agustus/tahun
+  baru, Wafat/Kenaikan tenang, hari biasa lampu
+  pendar temaram. NYEPI: semua lampu buatan padam
+  termasuk teplok+petromaks teras, sorot mercusuar
+  redup sangat lembut, bintang paling jelas. Hujan
+  deras/badai meredupkan motif.
+- Tes 845 pemeriksaan, 0 gagal; compile semua Java
+  platform-35 OK; aset 46/46 cocok.
+- Preview: `preview-v4.0.31-mercusuar-baru.jpg`
+  (pagi/siang/sore/malam) +
+  `preview-v4.0.31-hari-libur-indonesia.jpg` (21 hari
+  libur, waktu pagi/siang/sore/malam dan cuaca
+  cerah/mendung/hujan/kabut berganti) +
+  `preview-v4.0.31-rumah-crop.jpg` (crop rumah+teras
+  malam), komposit representatif bukan screenshot HP.
 
 ### v4.0.30 (161)
 

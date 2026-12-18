@@ -105,7 +105,6 @@ public final class MainActivity extends Activity {
     private TextView simBadge; private Boolean simBadgeState;
     private double simTemp=0; private double simMoon=-1; private boolean simPlaying=false;
     private int simPlane=0; private String simSeason=null;
-    private volatile long superSimStart430=0; // v4.0.30
     private double simWind=-1; // v4.0.25 simulasi angin km/jam
     private int simMonth=0; // v3.9.4 slider bulan daun 1-12
     private SeekBar monthSlider; private TextView monthLabel;
@@ -322,11 +321,6 @@ public final class MainActivity extends Activity {
                 renderer.setSimMoonKind(simMoonKind);
                 renderer.setSimWind(simWind); // v4.0.25
                 renderer.setSimMilkyWay(simMilkyWay);
-                // v4.0.30 simulasi super wallpaper di panel:
-                // tombol memutar close-up kunci -> home lebar
-                renderer.setSuperProgress(superSimStart430<=0?1f
-                    :(float)LiveLogic.superProgress430(
-                        now-superSimStart430,1400L));
                 int code=simWeather!=-999?simWeather:Weather.code(MainActivity.this);
                 // v3.9.3 suhu simulasi chip dipakai (dulu simTemp
                 // diparse tapi dibuang, label tetap suhu asli)
@@ -631,14 +625,6 @@ public final class MainActivity extends Activity {
             invalidatePreview(); scheduleUpdateInfo(0);
         });
         simCard.addView(playButton);
-        // v4.0.30 super wallpaper: putar transisi layar
-        // kunci close-up -> home lebar di pratinjau
-        simCard.addView(button(
-            "\u25b6 Super Wallpaper: kunci \u2192 home",v->{
-            superSimStart430=System.currentTimeMillis();
-            toast("Super Wallpaper: close-up kunci zoom-out ke home");
-            invalidatePreview();
-        }));
         // v4.0.6 putar ramalan cuaca asli 24 jam (60 detik)
         // dari hourly Open-Meteo tersimpan; belum ada data =
         // ambil dulu, bukan ramalan karangan
