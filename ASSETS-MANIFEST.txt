@@ -3,7 +3,6 @@
 # landscape/lamps/foreground 2160x4800 PNG lossless, sprite 2x PNG.
 # Semua aset benar dipakai renderer, tanpa padding.
 # path	byte	sha256
-app/src/main/assets/scene-foreground.png	570501	389830acb3dbb3dcbd6930bd4c3e6d7b59826593b71d27cce5c22abc335f84a4
 app/src/main/assets/ambiences/element-air-senja.webp	9204620	d43043cf9b785c9d68004501caf0db044350bb1e62f696769d1bdce043233d67
 app/src/main/assets/ambiences/element-air.webp	6477856	6c1b80070a2a8968a808058e0a44f8b89858cec286c60dd89b83a1a10342e809
 app/src/main/assets/ambiences/element-earth-pagi.webp	8005464	3df203e4be663dcc2da189d6766ddc4415636fe4da0814019b963c13d8a5aa79
@@ -16,7 +15,8 @@ app/src/main/assets/landscapes/JP-lamps.png	42293	17be46de85ca17aae4cefeb1a45217
 app/src/main/assets/landscapes/JP.png	786036	42d70c0bc30d31d39707fb908a445b78879914f66b5133647086ff4dabf43d5c
 app/src/main/assets/landscapes/KR-lamps.png	175859	dc560b50e52ccdd63f3192076bd3bcc7a4fd1f350589080f09170a84696d62ea
 app/src/main/assets/landscapes/KR.png	3131606	f3c90f81aac2324b57500229191c24d4b46e0e9a7c05face0c5fe81919a14f52
-app/src/main/assets/sprites/LICENSES.txt	5006	36cafa401249dcf4906ce242ce9c5f894ee91a592c34c058acf9daca61b916df
+app/src/main/assets/scene-foreground.png	570501	389830acb3dbb3dcbd6930bd4c3e6d7b59826593b71d27cce5c22abc335f84a4
+app/src/main/assets/sprites/LICENSES.txt	5312	809a7b02b2df9e907bd95aeb8c4bd1b68ddd67661591d0085fdf2a6b90fc012a
 app/src/main/assets/sprites/blekok-fly-0.png	92044	6e9c2f1962ecd961be983063351c44b5fb11fb866414ff4bbfdddbe671b7c978
 app/src/main/assets/sprites/blekok-fly-1.png	115107	ce9be63334e78cc1bdd844267ac9a778af3ec30ee31b4403fd1528e7c198a14f
 app/src/main/assets/sprites/blekok-fly-2.png	115107	ce9be63334e78cc1bdd844267ac9a778af3ec30ee31b4403fd1528e7c198a14f
@@ -43,9 +43,10 @@ app/src/main/assets/sprites/magpie-fly-9.png	120746	7610bae05cedbe8426e9e6a79c5b
 app/src/main/assets/sprites/magpie.png	186271	e10de3381fa01927ed1ebc59534aac18c3d4b3be22a895f8d733689cf5d64500
 app/src/main/assets/sprites/sailboat.png	293211	4a1756d9b36d203c0c9cb5b083cbf2684510f3cffd859bd36b4b5604e9920cc3
 app/src/main/assets/sprites/sakura.png	99600	cf1e715d3cd9f53fa0e96fd219b002e1ac8cb0201ad0c69c9b321add98be330e
+app/src/main/assets/sprites/santa-sleigh-cc0.png	171645	5f6eb5b72d5599ff24f864f4f443d254e02c45d0c03f54e3a0be0876474ede32
 app/src/main/assets/sprites/toro-foreground.png	358363	a413409983976b15772e271b25ef2e94a2da20351f3e88a074a272ae63f6daf0
 app/src/main/assets/sprites/tree-autumn.png	1400240	69f2c59ab61724d11b4262cc91a624dfe0b63c38c6d8d27ad8f781c98f1094ff
 app/src/main/assets/sprites/tree-spring.png	1368292	ff1111ebb6438b34fa70e7f6c8255485ba036245a7a0ba083a9f1f5394b1f46b
 app/src/main/assets/sprites/tree-summer.png	1295559	fa06ee6ef1d252c0650a40026435ec6c77f9f829e6fd86beef225931740bc880
 app/src/main/assets/sprites/tree-winter.png	1092898	c5cac73b6f45501c081bf7e808e6b5067e01a7762bc37ebba673f2eb0c314ddb
-# total	80955095
+# total	81213395

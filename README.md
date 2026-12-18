@@ -17,16 +17,519 @@ di aplikasi bisa memutar satu hari, satu tahun musim, sampai ramalan cuaca
 
 | Hal | Nilai |
 |---|---|
-| Versi | **v4.0.11** |
-| versionCode | **142** |
-| versionName | **4.0.11** |
+| Versi | **v4.0.21** (APK tes berdampingan, atas perintah Wahyu) |
+| versionCode | **152** |
+| versionName | **4.0.21** |
 | Package | `id.wahyu.sailfishwallpaper` |
 | Platform | Android, Java murni + Canvas, minSdk 26, targetSdk 34 |
-| Uji otomatis | **511 pemeriksaan, 0 gagal** |
+| Uji otomatis | **629 pemeriksaan, 0 gagal** |
+| ZIP/APK v4.0.21 | APK tes `id.wahyu.sailfishwallpaper.test` 152/4.0.21-test, menimpa APK tes sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
+| APK tes v4.0.21 | 81.875.350 byte. SHA256 `872d87341e8b40baf690212886cb2e019c160d683b9896b09dfc6bb7cb3c0f17`, sertifikat tes sama `6a0b7b6d…553f` |
 | ZIP v4.0.11 | 80.455.049 byte. SHA256 `6529c660daa5be7527f5de86b4498b7b257e9366b5937b1472b656b814ba56c8` |
 | APK v4.0.11 | 81.625.413 byte. SHA256 `13baa9d4c1e0b13fa53a927acb669085a5c64f0be138cd5ee7c9276d2c6293e4` |
 
-ZIP berisi APK hasil render + `SHA256SUMS.txt` saja.
+ZIP v4.0.21 atas perintah Wahyu berisi APK tes + gambar preview +
+README ini + `SHA256SUMS.txt`. Final package asli tetap ditahan
+sampai Wahyu eksplisit meminta final.
+
+## Perubahan per versi (ditambah / diperbaiki / dibuang)
+
+### v4.0.21 (152)
+- Ditambah: countdown drone Tahun Baru 23.59.50 angka 10 ke 1,
+  00.00 drone Happy New Year [tahun baru], lalu hanabi raksasa
+  meluncur dan meledak (interval hanabi 23.00-01.00 tetap);
+  drone Gwangbokjeol 20.00-22.00 tulisan dua baris
+  je[tahun-1945]junyeon/Gwangbokjeol + mugunghwa, variasi
+  bendera Korsel/Gyeongbokgung/mugunghwa/Namsan, muncul
+  bertahap; Hanyangdoseong tembok berundak + jalur + bollard
+  lampu/lampion tepi luar tembok sebelah kiri cahaya temaram;
+  vegetasi hutan siluet 4 lapis musim kontinu; resolver event
+  multi-scene satu event anti-tabrakan; Sinterklas sprite CC0
+  FreeSVG #140065 (lisensi di assets/sprites/LICENSES.txt).
+- Diperbaiki: anti-flicker/ngedim (cache layer statis, frame
+  gagal tidak ditampilkan, loop satu rantai, pacing dwell);
+  kepala Namsan gemuk mirip foto, hanya tiang ditinggikan;
+  bendera Taegeukgi persis geometri resmi di tiang berkibar
+  angin asli, pondasi simetris, setengah tiang hanya
+  Hyeonchungil; blok gelap penutup jendela/kaca dibuang;
+  lampion dahan + lampion kotak Cheongwadae + lampion danau
+  Waisak diperbagus; api daljip Daeboreum interaktif; tupai
+  sepasang buah ek Chuseok/gugur; pohon Natal pendek lebar;
+  ikon pesawat/jet/roket/layangan/capung/pinus Natal
+  diperhalus detail vector flat.
+- Dibuang: sensor cahaya (perintah Wahyu, takut flicker);
+  tulisan Hangul hari libur besar di langit tengah (tersisa
+  kecil di bawah kode penerbangan pesawat); jalan batu
+  stepping-stone diganti Hanyangdoseong; gunung vektor
+  Irwolobongdo dan overlay gunung polos (dinilai jelek);
+  gambar Sinterklas tangan lama; warna vegetasi dingin
+  cokelat tua diganti biru pucat abu.
+
+### v4.0.20 (151)
+- Ditambah/diperbaiki: bulan + bintang benar bergerak
+  astronomi (satu effectiveTimeMs, tanpa clamp ketinggian),
+  ranting + magpie hidup ikut angin, 5 cerobong apartemen
+  pindah tepi kiri atap sepanjang tahun.
+- Dibuang: gunung vektor Irwolobongdo sesudah dinilai jelek
+  di HP (diganti arah v4.0.21).
+
+### v4.0.19 (150)
+- Diperbaiki: bulan halus menyatu langit, langit mengikuti
+  bulan, bintang menghindar glow, clip kabut gunung kanan,
+  glow dek diklip ketat.
+- Dibuang: kawah/rim/cincin halo bulan, aturan matahari-bulan
+  tidak pernah tampil bersama menjadi tidak pernah bertumpuk.
+
+### v4.0.18 (149)
+- Diperbaiki: satu konteks scene (Korea Seoul utuh, Jepang
+  Tokyo utuh, Mercusuar lokasi asli), reset chip Asli
+  memulihkan snapshot utuh, chip jam ter-highlight.
+
+### v4.0.17 (148)
+- Diperbaiki: bug matahari muncul malam (efemeris musim),
+  lampu hijau Namsan bocor, magpie terpotong ranting,
+  layangan menutupi matahari, pita kabut horizontal,
+  kepala Namsan flatten 2D tetap berisi, cerobong ramping
+  menyatu atap, batu jalan renggang pipih.
+- Ditambah: matahari gradasi menyatu langit (disetujui
+  Wahyu), bulan putih keperakan awal.
+
+### v4.0.16 (147)
+- Ditambah/diperbaiki: pondasi/teras Namsan utuh, cerobong
+  apartemen sepanjang tahun, pinus depan apartemen tegas,
+  kepala Namsan berisi berundak, menara kecil lattice
+  X-bracing, jalan stepping-stone muted.
+- Dibuang: overlay pegunungan 3 lapisan membulat (dinilai
+  jelek, gunung kembali aset v4.0.15 saat itu).
+
+### v4.0.15 (146, hanya preview, tanpa APK)
+- Diperbaiki: jalan ramping taper muted, hutan low-contrast,
+  lampu taman lebih kecil, lentera teratai membulat lembut.
+
+### v4.0.14 (145)
+- Diperbaiki: pohon gugur siluet multi-lobus, jalan
+  dirampingkan, senja dihaluskan, hari libur Korea
+  anti-numpuk satu tema + redup cuaca.
+- Dibuang: pola salju chevron.
+
+### v4.0.13 (144)
+- Ditambah: hutan berlapis, pohon gugur fenologi, jalan
+  switchback + lampu, dermaga + danau Korea.
+
+### v4.0.12 (143)
+- Diperbaiki: proporsi/detail Namsan vector flat + menara
+  samping satu gaya, gaya v4.0.11 dipertahankan.
+
+
+Iterasi Korea v4.0.21 lanjutan 3 (preview tersimpan, APK
+belum dibuat): Taegeukgi diperhalus di tiang teras
+(mesh rapat, tekstur supersample, tiang digeser tidak
+menembus menara kecil), berkibar sesuai angin asli
+(<=2 km/jam terkulai rapat tiang, sepoi terangkat
+smoothstep, kencang berkibar penuh), setengah tiang
+HANYA Hyeonchungil 6 Juni; interval kembang api
+23.00-01.00 puncak 00.00 dipertahankan; tupai sepasang
+di ranting bawa buah ek Chuseok + musim gugur (magpie
+minggir, interval 3 jam); tulisan nama hari libur
+Hangul kecil di bawah kode penerbangan pesawat
+(tulisan besar langit tengah kemudian dibuang);
+malam Gwangbokjeol 20.00-22.00 pertunjukan drone di
+langit samping Namsan membentuk tulisan
+je [tahun-1945]junyeon Gwangbokjeol + hiasan bunga
+mugunghwa titik drone; kepala Namsan GEMUK seperti
+sebelum ini (tanpa skala tarik), hanya tiang
+ditinggikan (kepala+antena geser naik utuh); kontur
+vegetasi kanan menurun miring mengikuti lereng, bukan
+pita datar gelap di bawah pondasi. Checklist elemen
+tidak dibuang: bendera tiang, Natal pinus+Sinterklas,
+hanabi, tupai buah ek, Hangul bawah pesawat, gerhana
+bulan, lampion kotak Cheongwadae Seollal, jet bawa
+bendera Gwangbokjeol, lampion dahan, ranting magpie.
+Tes 623/0.
+
+Iterasi Korea v4.0.21 lanjutan 2 (preview tersimpan, APK
+belum dibuat): lampion dahan sakura dikembalikan untuk
+semua perayaan lampion (Seollal kotak khas, Daeboreum,
+Buddha/Yeondeunghoe, Chuseok, Dongji, Tahun Baru;
+menempel ranting magpie, hari biasa mati, jendela
+crossfade ikut); preview full semua hari libur nasional
+(Tahun Baru, Samiljeol, Hari Anak, Hyeonchungil,
+Gwangbokjeol, Gaecheonjeol, Hangul, Natal) + tradisional
+mayor/lain (Ipchun, Samjinnal, Hansik, Dano, Yudu,
+Chilseok, Baekjung, Jungyangjeol) untuk ditandai Wahyu;
+gedung dasar Namsan detail rapi (beton hangat berundak,
+grid jendela per lantai, parapet, pintu+kanopi, semak
+kaki) bukan kotak bergaris; bollard+lampion jalur di
+tepi luar tembok Hanyangdoseong; dermaga ramping natural
+menyatu air/jalur; Namsan ditinggikan ujung ~y0,15
+layar proporsi melengkung alami; semua elemen menyatu
+atmosfer/cahaya/bayangan kontak/feather anti-tempelan.
+Tes 619/0.
+
+Iterasi Korea v4.0.21 lanjutan (preview tersimpan, APK
+belum dibuat): vegetasi+gunung belakang apartemen warna
+sama keluarga bukit samping Namsan, rimbun menyatu
+(700/950/1250 pinus-tajuk per lapis mengikuti kontur);
+dermaga desain ulang pier landai papan memanjang, tiang
+pancang, pagar tali tepi belakang; bollard+lampion di
+tepi dalam jalur (bukan tengah); cahaya menara glow
+gradasi radial feather 7 stop; pondasi menyatu alam
+(sambungan batu, semak tepi slab/kaki, gundukan tanah,
+lumut) + kabut atmosfer anti-tempelan di sambungan;
+menara kecil diperkokoh elegan (kaki/bracing lebih
+tegas, tegak dalam, bantalan batu, merah dimuted);
+musim seragam: panas hijau berlapis jauh pucat ke depan
+gelap, transisi berangsur kuning teal lembut, gugur
+merah-oranye-kuning berlapis, dingin biru agak gelap/
+biru pucat abu berlapis, turun salju putih abu ke
+abu-abu biru; tembok batu abu merlon tegas seperti foto
+Hanyangdoseong; mendung kumulus putih berlapis bergerak
+angin; lampu AQI malam tiang biru-putih, dek jendela
+hangat, gedung dasar magenta.
+
+Detail Korea v4.0.21 (7 keluhan preview full): dermaga
+platform lebar menyatu jalur; vegetasi+bukit belakang
+Namsan musim dingin kecoklatan kusam+salju; vegetasi
+malam gelap biru-hijau tua; gedung dasar sejajar menara
+kecil (kaki di garis teras sama); lampu Namsan asli
+(tiang biru-putih AQI, dek AQI, dasar magenta/hangat,
+beacon merah); lampion event Korea terbaca menempel
+tiang bollard. Preview full + detail-korea-1/2.
+
+Prompt Final v4.0.21 (preview tersimpan, APK belum dibuat
+sesuai aturan Wahyu): vegetasi digambar ulang hutan
+siluet 4 lapis biru-teal-hutan rapat (puncak pinus
+bertingkat bervariasi + tajuk gugur menyatu, kabut antar
+lapis, musim kontinu, warna hidup); tembok/jalur
+Hanyangdoseong dirampingkan dan dimundurkan ke lereng
+(tidak menjorok), berakhir di dermaga/jembatan kayu
+danau yang dikembalikan menyatu di bawah lereng
+(riak + tiang + pagar tali). Kurva satu lengkung C
+landai dari tangga teras ke dermaga (bukan S ekstrem),
+tembok merlon top cap terang + bayangan flat + celah
+panah, jalur/tangga sisi dalam, bollard emissive gate
+jendela, lampion terbaca menempel tiang dan padam saat
+hari biasa/cuaca ekstrem. Vegetasi 3-4 lapis organik
+di-cache offscreen per (width,height,bucketKey), musim
+lerp kontinu, cloudCover desaturasi + haze. Resolver
+event multi-scene Korea/Jepang/Mercusuar/Langit:
+EXACT_HOLIDAY/WINDOW_TRANSITION/NORMAL_DAY, tier
+MAJOR/MINOR, satu event per scene anti bocor antar
+negara, panel uji override Auto/Off/Major/Minor preset
+per scene. Gunung, Namsan, pondasi, 5 cerobong kiri,
+dan aset hari nasional dipertahankan. Iterasi lanjutan
+atas penilaian Wahyu ("agak mendingan"): vegetasi
+mundur total dari pondasi/teras (clearance kanan,
+pohon menyusut jadi semak rendah di bawah muka teras)
+sehingga gedung dasar + pondasi Namsan utuh terlihat;
+tembok Hanyangdoseong satu lintasan kontinu dari teras
+ke dermaga tanpa putus (clip dua lintasan lama dibuang,
+kurva jalur mulai di tepi slab teras); dermaga/jembatan
+kayu digambar ulang proporsional (papan melintang
+berperspektif, balok sisi, tiang pancang berpasangan
+masuk air + bayangan, pagar tali melengkung dua
+tingkat); bukit/gunung belakang Namsan dibuat rimbun
+rapat (hutan pinus bertingkat + tajuk membulat
+mengikuti kontur kubah bukit di cache gunung).
+
+## v4.0.21 — gunung gambar ulang flat berlapis + anti flicker/ngedim (preview)
+
+Wahyu: "gambar ulang aja, daripada dibetulin susah",
+dengan referensi gunung flat berlapis bersih. Gunung
+Korea kini digambar ulang vektor utuh dari nol (bukan
+tambal/inpaint aset, bukan Irworobongdo): siluet
+pegunungan Korea alami berkarakter (puncak/bahu/lembah
+asimetris bervariasi), warna kaya biru-teal-hijau hutan
+3 lapisan kedalaman, faset lereng + lipatan spur +
+strata + vegetasi lereng + batuan puncak, tekstur
+lembut kontinu tidak polos. Pencahayaan siluet/faset
+mengikuti sinar matahari dan bulan: sisi menghadap
+sumber cahaya (azimut asli) terang hangat senja/perak
+malam, sisi lawan gelap, rim punggungan menyala saat
+sumber rendah, bergerak kontinu; overlay path faset
+dari cache, ringan per frame. Punggungan belakang tiang satu Path kontinu,
+tidak bolong. Dirender sekali ke cache statis per
+ukuran layar; per frame satu drawBitmap bertint scene
+(atmosfer siang/senja/malam/dingin interaktif).
+Apartemen dipulihkan dari bitmap klip ketat di cache.
+Aset lain dipertahankan semua (bulan/bintang gerak,
+magpie hidup, matahari gradasi, cerobong kiri).
+
+Flicker + ngedim: cache statis (tanpa gambar ulang
+per frame/saveLayer), pacing 60<->30 dwell panjang,
+frame gagal ditutup langit penuh tidak posting
+parsial, fallback software hanya sesudah 3x canvas
+hardware null, loop satu rantai guard generasi.
+Blok 1-3 (prompt Wahyu): vegetasi segitiga seragam
+dibuang menjadi 3-4 lapis organik vector flat (jauh
+siluet berkabut perspektif, tengah tajuk asimetris
+shading 2-3 tone, depan semak+rumput sway anchor),
+warna lapis di-lerp kontinu antar musim
+(vegetationSeasonMix: semi hijau muda, panas pekat,
+gugur merah bata/oranye/kuning russet, dingin meredup
++ salju rapi). Jalan batu oval/kerikil dibuang,
+diganti Hanyangdoseong: tembok batu berundak merlon+
+top cap mengikuti lereng kontinu (clip save/restore,
+tidak memotong pondasi), jalur setapak+anak tangga
+pipih sisi dalam, bollard lampu teratur (siang mati,
+malam hangat), lampion perayaan menempel tiang jalur
+(lanternAttachMode, core+glow, mati bukan perayaan).
+Hari libur Korea satu resolver solar+lunar
+berprioritas (Seollal>Chuseok>Buddha/Yeondeunghoe>
+Daeboreum>nasional>Dongji), 1 event aktif
+activeHolidayId untuk lampion jalur+motif langit+
+badge panel, crossfade H-1 0,65/H 1/H+1 0,45/H+2
+perayaan besar 0,30, layangan ditahan saat lampion
+jalur aktif. Tes 599/0.
+Sensor cahaya DIBUANG total atas permintaan Wahyu
+(takut ngebug ngedim/flicker): tidak ada dim dari lux.
+Iterasi terakhir (referensi foto Namsan Wahyu):
+komposisi Korea seperti foto — bukit Namsan landai
+melengkung lebar berlapis hutan di bawah menara,
+gunung latar landai, Namsan lebih pendek/gemuk
+melengkung alami (skala 1,20x0,80 dari pangkal,
+ujung antena 0,218->0,334h, dek ~0,52h, sisi tiang
+cekung halus), menara kecil dekat di samping
+(cx 0,715, skala 1,16x0,84). Warna kaya hidup:
+palet gunung lebih jenuh, teal menara lebih hidup,
+siang biru jernih, senja oranye jenuh, malam biru
+tua lampu hangat. Efek matahari/bulan berjalan
+diperkuat: wash cahaya lebar dari azimut asli,
+faset/rim gunung+bukit lebih kuat, rim menara
+hangat senja dan perak bulan. Overlay jendela dek/
+glow/beacon/touch diselaraskan ke geometri baru.
+Cache statis anti-flicker dan sensor cahaya dibuang
+tetap. Tes 583/0, aset 45/45.
+Menara samping dibagusin kaya foto referensi:
+lattice ramping kaki lebar segitiga melengkung,
+X-bracing jelas 8 tingkat, mast antena bertingkat
+merah-putih + lengan silang, oranye-merah siang,
+siluet rim hangat senja, beacon merah malam
+berkedip halus berhalo, ujung di bawah dek Namsan,
+dekat kiri Namsan di atas bukit.
+
+## v4.0.20 — gunung tiga lapisan belakang Namsan (preview)
+
+Screenshot HP Wahyu membuktikan gunung di belakang tiang Namsan
+masih patah, dan siluet aset berupa deretan puncak kerucut/
+segitiga berulang. Sabuk gunung kini digambar renderer sebagai
+tiga lapisan kedalaman (jauh/tengah/bukit depan): puncak
+tumpul/landai berbahu lebar, punggungan memanjang, lembah
+asimetris, transisi belakang tiang satu Path kontinu tanpa
+celah/seam, lipatan punggungan sekunder + faset lembut + grain
+deterministik, haze bertingkat (jauh paling tebal). Atmosfer
+empat waktu interaktif mengikuti elevasi matahari, musim,
+awan, kabut, hujan/badai, dan AQI Seoul: siang hijau-kebiruan,
+senja hangat-keunguan (bukan blok hitam), malam biru tua
+berlapis, dingin berkabut siluet tetap terbaca. Setiap clip
+lapisan save/restore terpisah; apartemen dipulihkan dari bitmap
+terklip ketat sesudahnya. Namsan, menara kecil, apartemen,
+pondasi, dan jalan tidak diubah; aset 45/45 cocok manifest.
+Preview crop gunung + belakang tiang dulu, menunggu persetujuan
+Wahyu sebelum APK/ZIP.
+
+Lanjutan v4.0.20 — bulan + bintang bergerak astronomi: satu
+sumber waktu aktif `effectiveTimeMs = realNow + scrubOffset`
+(offset 0 saat simulasi mati; offset dijangkar saat target
+scrub berubah lalu waktu efektif terus maju mengikuti dt,
+tidak membeku di jam pilihan — akar bulan/bintang "jalan di
+tempat"). Posisi bulan az/el Meeus murni di
+`LiveLogic.moonAltAzDeg` dari effectiveTimeMs + koordinat
+scene, tanpa clamp ketinggian chip fase yang dulu mengunci
+bulan di dekat dek/tiang; di bawah horizon alpha 0. Bintang/
+rasi terikat LST effectiveTimeMs + parallax pan/scroll sangat
+tipis. Panel menampilkan waktu efektif yang sama dengan
+renderer. Kelima cerobong apartemen dipindah ke sisi kiri
+atap tiap blok (asap/bibir salju musiman ikut). Bukti preview
+bulan 18:30 vs 22:30 + bintang dua jam malam; tes 572/0.
+
+Lanjutan v4.0.20 — ranting + magpie hidup ikut angin: ayunan
+satu pivot pangkal kiri atas untuk sprite ranting, daun, dan
+anchor magpie (menempel persis, tidak melayang). Amplitudo
+dari kecepatan+gust+badai asli/simulasi chip cuaca (tenang
+~0,6 derajat, kencang ~2,2, badai maks 2,6); arah angin hanya
+memodulasi tanda/kekuatan, tidak lagi menolkan gerak saat angin
+utara/selatan. Daun bergetar/flutter per daun, magpie bob +
+flick ekor/menoleh + napas ikut angin, sesekali terbang-
+mendarat tetap, fenologi 4 musim dipertahankan. Bukti strip
+angin lemah vs kencang; tes 581/0.
+
+## v4.0.19 — gunung kanan tidak patah + bulan menyatu langit (preview)
+
+Gunung kanan belakang Namsan: bentuk/tekstur aset asli 일월오봉도
+v4.0.15 utuh, penyebab clipping patah diperbaiki (alpha kabut
+gunung turun ke nol sebelum batas clip, kabut di belakang
+pondasi/hutan/jalan, glow dek Namsan diklip ketat ke badan dek).
+Bulan kini gradasi bergerak menyatu langit seperti matahari:
+moonTint/moonAlpha/glowAlpha dari elevasi matahari + cloudCover
+(smoothstep antar-stop, dihaluskan lerp/dt antar-frame, scrub
+tanpa snap) — siang biru-keperakan tipis, senja krem-persik,
+blue hour/malam krem-perak; permukaan 3 lapis vector flat lembut
+tanpa kawah/bercak kasar, clip fase Path bersih, tanpa cincin
+halo/rim tajam, soft cloud occlusion di depan cakram, gerbang
+separasi sudut agar tidak bertumpuk matahari (18:31/19:22 aman),
+z-order di belakang tiang/dek/gunung, save/restore berpasangan.
+Fase Meeus offline + posisi alt/az asli dipertahankan. Preview
+hemat data dulu, menunggu persetujuan Wahyu sebelum APK/ZIP.
+
+## v4.0.18 — konteks scene satu suara + reset chip otoritatif (preview)
+
+Dua bug krusial audit: (1) konteks scene tunggal di LiveLogic
+(negara, koordinat, zona waktu, jam, tanggal, terbit/tenggelam,
+saat efemeris) dipakai terang langit, lampu, matahari gradasi,
+bulan, bintang, dan planet — chip Korea/Jepang saja mengubah
+semuanya ke Seoul/Tokyo, tidak campur lokasi perangkat; putar
+tahun menggeser efemeris kontinu tanpa lompat batas bulan.
+(2) Chip yang memaksa konteks (Kasagumo/Hwangsa/Embun pagi,
+bulan istimewa/gerhana, hari libur) menyimpan keadaan sebelum
+paksa dan pilihan "Asli" memulihkannya utuh; chip negara
+membersihkan bulan lama, bulan Asli membersihkan musim, Salju
+lalu Semi tidak salju di semi, Kasagumo lalu Korea statusnya
+jujur, chip jam ter-highlight. Visual v4.0.17 yang disetujui
+tidak diubah. Preview hemat data dulu, menunggu persetujuan
+Wahyu sebelum APK/ZIP.
+
+## v4.0.17 — audit bug langit/Namsan/area bawah (preview)
+
+Perbaikan dari screenshot HP Wahyu: matahari berupa gradasi cahaya menyatu langit (tanpa wujud cakram bulat) dan tidak
+muncul malam/bertumpuk bulan (terbit-tenggelam simulasi sinkron tanggal wakil
+musim), bulan core glow tanpa cincin halo lebar, gradasi langit lebih hidup,
+kepala Namsan 2D vector flat berisi berundak dengan lampu hanya di grid
+jendela (tanpa balok hijau bocor/cincin kaku), ring tengah tiang menyatu,
+menara kecil lattice lebih jelas, kabut gunung full-width (gunung kanan tidak
+terpotong, gunung aset asli v4.0.15 tetap), pita kabut/salju horizontal
+dilembutkan, cerobong trapesium menyatu atap + asap lembut, batu pijakan
+renggang natural, magpie di celah ranting, layangan menghindari matahari.
+Preview hemat data dulu, menunggu persetujuan Wahyu sebelum APK/ZIP.
+
+## v4.0.16 — pondasi Namsan + cerobong apartemen + batu pijakan (preview)
+
+Living Geographic Ambience, aset 100%, atas/tengah Namsan +
+menara samping v4.0.12 tidak diubah, hari libur anti-numpuk
+v4.0.15 dipertahankan. Pondasi/teras dasar Namsan dikembalikan
+utuh seperti v4.0.11 (slab, muka pondasi, railing tipis tepi
+depan, tangga sisi) digambar di atas overlay lereng agar tidak
+terpotong. Lima blok apartemen: cerobong gelap tengah atap +
+kepulan asap pemanas musim dingin ikut angin asli (mekanisme
+lama dipertahankan), bibir salju atap mengikuti akumulasi
+0..1 tanpa menimpa cerobong, barisan pinus tegas dua baris di
+depan kaki apartemen. Pita hijau datar horizontal di bawah
+apartemen dihilangkan: tepi atas hutan feather gradasi
+vertikal halus, warna band jauh diselaraskan, batang pinus
+tersembunyi di balik tajuk (nol serpihan cokelat vertikal).
+Jalan switchback bukan pita krem rata lagi: badan tanah
+menyatu lereng + batu pijakan oval muted berpasangan/
+berirama mengecil ke jauh (depth taper) + tepi vegetasi semak
+halus ikut fenologi, warna siang/senja/malam/dingin/hujan
+tetap kalem, ujung atas menyatu teras, bawah menyambung
+dermaga. Sapuan cahaya hangat senja/pagi di lereng, lembah
+bergradasi atmosferik. Status: **preview hemat data menunggu
+persetujuan Wahyu** — APK/ZIP belum dibuat.
+
+## v4.0.15 — jalan ramping taper + hutan low-contrast (preview)
+
+Living Geographic Ambience, aset 100%, Namsan/menara samping
+tidak diubah. Jalan switchback dipangkas lagi menjadi lebar
+efektif ~60% v4.0.13 (walking trail) dengan depth taper
+ramping di atas dekat teras, sedikit lebar di bawah dekat
+dermaga, kurva landai, warna warm muted stone/earth siang,
+tint senja biru-ungu, slate/taupe malam hanya terang di pool
+lampu, muted snow-slate dingin (salju tepi tebal, tengah
+terinjak tipis), lembap hujan tanpa genangan, curb sangat
+tipis, ujung atas tuck-in landing teras dan ujung bawah
+menyatu papan dermaga + bayangan kontak. Tajuk pohon gugur
+tanpa lingkaran/oval/titik berulang: siluet organik
+multi-cluster pipih melebar low-contrast terintegrasi lereng,
+klaster terbatas tepi koridor/pantai, fenologi kontinu sinkron
+ranting + panel, mekar alpha terkendali. Salju pinus nol
+chevron, tudung lembut sebagian tajuk pudar ke belakang.
+Senja shadow indigo lembah + rim hangat sangat tipis punggung
+bukit; malam gradasi biru-hijau siluet berlapis. Radius
+pendaran 6 lampu dikecilkan fokus pool of light, siang mati.
+Hari libur Korea anti-numpuk jalan baru/lampu/dermaga/jendela,
+satu tema aktif (+transisi pendahulu), redup alpha+saturasi
+cuaca; lentera teratai kelopak membulat lebih kecil saturasi
+turun soft glow, hanji Seollal luminansi lembut, hanabi garis/
+alpha dikurangi ringan elegan + pantulan terpecah, Sinterklas
+hanya `nightF > 0.45`. Status: **preview hemat data menunggu
+persetujuan Wahyu** — APK/ZIP belum dibuat.
+
+## v4.0.14 — koreksi area bawah + hari libur Korea anti-numpuk (preview)
+
+Konsep resmi **Living Geographic Ambience** (nama/package tetap):
+aset biner dipertahankan 100%, Namsan/menara samping v4.0.12
+tidak diubah. Koreksi preview v4.0.13: kanopi pohon gugur
+bola/bakso diganti multi-lobus lembut sedikit meruncing tidak
+simetris berskala proporsional (fenologi kontinu tetap sinkron
+ranting kiri atas + panel simulasi, mekar/gugur alpha
+terkendali); jalan switchback dirampingkan ~21% dengan warna
+warm muted stone/sand kalem + curb tipis, 6 lampu digeser
+mengikuti tepi luar koridor baru tetap soft falloff; pola salju
+chevron `^` dibuang total diganti tudung/sapuan salju lembut
+gradasi alpha rendah di sebagian tajuk pinus; senja ambient
+bergradasi hangat di atas lereng ke biru-ungu lembut di
+bayangan (bukan blok gelap datar); dermaga/danau dipertahankan.
+Semua motif hari libur Korea diaudit anti-numpuk: lampion
+Seollal/bangpaeyeon, cheongsachorong + Harvest Moon + tupai
+Chuseok, lentera teratai Buddha/Baekjung, Taegeukgi teras,
+flypast Gwangbokjeol, pinus Natal + Sinterklas malam, hanabi
+Tahun Baru, motif pendahulu, dan bunga tepi danau digeser/
+diverifikasi tidak menutupi badan jalan, tiang lampu, papan
+dermaga, atau jendela apartemen; pendaran hanji soft falloff,
+lentera teratai mengapung ikut riak + pantulan samar, pantulan
+hanabi terpecah riak, dan semua motif meredup mengikuti hujan
+deras/badai/kabut pekat. Hanya satu tema hari besar aktif
+kalender Asia/Seoul. Status: **preview hemat data menunggu
+persetujuan Wahyu** — APK/ZIP belum dibuat.
+
+## v4.0.13 — hutan berlapis, pohon gugur fenologi, jalan & danau Korea (preview)
+
+Namsan + menara samping v4.0.12 tidak diubah. Area bawah scene
+Korea digambar ulang sebagai overlay vektor di renderer di atas
+aset KR asli (aset biner tidak dirender ulang/diubah): hutan tiga
+lapisan kedalaman (jauh kecil pudar di celah apartemen, tengah
+klaster bervariasi dengan celah bayangan, depan tegas dengan
+jarak aman dari koridor jalan/dermaga) campuran pinus evergreen
+dan pohon gugur maple/ginkgo/sakura bukit. Pohon gugur mengikuti
+fenologi tahunan kontinu yang sama dengan ranting kiri atas
+(`LiveLogic.phenology`/`lushFactor`/`yellowingFactor`/
+`autumnPeakFactor`/`canopyScale` lewat `effDoy()`): gundul
+Des–Jan, kuncup Feb–awal Mar, mekar blush akhir Mar–Apr, hijau
+muda Mei–Jun, rimbun Jul–Agu, menguning Sep, merah-oranye-emas
+Okt–pertengahan Nov, menipis akhir Nov — sinkron slider bulan,
+chip vegetasi, dan putar musim panel simulasi. Jalan switchback
+permukaan pasir/batu hangat bersih bergradasi lembut + curb rapi
+(tanpa coretan lama), lembap saat hujan, salju tipis mengikuti
+akumulasi persisten; 6 lampu taman persis tepi luar tikungan
+dengan pendaran radial soft falloff memudar ke alpha 0 (halo
+lingkaran bertepi keras dibuang) + pool of light di jalan.
+Dermaga kayu gradasi hangat, tiang masuk air dengan riak kontak.
+Danau gradasi kedalaman, garis pantai semak/batu tidak rata +
+bayangan tebing, riak bervariasi mengikuti angin, pantulan
+malam vertikal samar terpecah riak dan pantulan langit/matahari
+siang-senja. Status: **preview hemat data menunggu persetujuan
+Wahyu** — APK/ZIP belum dibuat.
+
+## v4.0.12 — penyempurnaan proporsi/detail Namsan vector flat (preview)
+
+Penyempurnaan saja, gaya vector flat v4.0.11 dipertahankan persis dan
+fitur/aset lain tidak disentuh. Gedung dasar sekarang berundak (sayap
+kiri lebih rendah, blok utama lebih tinggi) dengan rim atap bersih dan
+drum kaca teal gelap proporsional di kaki tiang; tiang biru muda
+highlight kiri bertahap + strip bayangan tipis tepi kanan; cincin
+platform menjadi sepasang cincin tipis + railing halus; dek bawah
+jelas lebih lebar dari dek atas dengan rim pembatas tipis dan mahkota
+putih tipis; antena segmen merah-krem meruncing mulus simetris ujung
+tajam. Menara samping satu gaya yang sama (~48% Namsan) dengan
+garis/outline lebih tipis dari Namsan dan kaki memudar menyatu di
+balik bukit. Pencahayaan dihaluskan: siang bersih, senja siluet +
+rim matahari halus (termasuk antena/gedung/menara samping), malam
+shaft + titik dek bawah warna AQI Seoul, dek atas hangat, gedung
+pendaran hangat tipis, lampu merah kelip tidak kebesaran; salju tipis
+hanya di slab dek/mahkota/atap/cincin; kabut membuat kontras kedua
+menara memudar mengikuti `smoothFogF`. Status: **preview menunggu
+persetujuan Wahyu** — APK/ZIP final belum dibuat, aset biner belum
+dipulihkan/diverifikasi dari ZIP/APK v4.0.11.
 
 ## v4.0.11 — Namsan versi vector flat
 
@@ -235,7 +738,7 @@ strawberry/blue/red moon memakai tekstur halus yang sama.
 Langit mengantisipasi hujan dari tren tekanan 3 jam + peluang hujan 2 jam
 (awan menebal, lampu senja awal; tekanan naik = membersih bertahap),
 kebasahan permukaan mengering ±2,5 jam sesudah hujan (bukan genangan),
-tumpukan salju persisten di disk antar-restart, sensor cahaya ruangan gelap
+tumpukan salju persisten di disk antar-restart, sensor cahaya dibuang total, tidak ada dim lux
 + baterai lemah memperlambat frame. Gerhana bulan total asli 3 Maret 2026
 dan 31 Desember 2028 + chip simulasi gerhana. Simulasi Blood Moon,
 Strawberry Moon, Blue Moon, Red Moon di panel. Panel GeoAstro gaya
@@ -552,7 +1055,7 @@ v4.0.5, gunung tidak disentuh.
   awan menebal/lampu senja awal, tekanan naik = membersih),
   kebasahan mengering ~2,5 jam sesudah hujan (bukan
   genangan), tumpukan salju persisten di disk antar-restart,
-  sensor cahaya ruangan gelap redup + baterai lemah/hemat
+  sensor cahaya dibuang total, tidak ada dim lux
   frame diperlambat dan partikel dikurangi.
 - Gerhana bulan total asli 3 Mar 2026 dan 31 Des 2028
   (bayangan terklip cakram, rona merah bata) + chip

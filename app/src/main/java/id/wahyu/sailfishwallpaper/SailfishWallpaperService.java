@@ -1,7 +1,6 @@
 package id.wahyu.sailfishwallpaper;
 import android.content.*;
 import android.graphics.Canvas;
-import android.hardware.*;
 import android.os.*;
 import android.service.wallpaper.WallpaperService;
 import android.view.*;
@@ -53,26 +52,20 @@ public final class SailfishWallpaperService extends WallpaperService {
         private double drawEmaMs=0;
         private long adaptiveTargetNs=16_666_667L;
         private long adaptiveSinceNs=0;
-        private boolean hwCanvasOk=true;
+        private boolean hwCanvasOk=true; private int hwNullStreak=0;
         // v3.7.5 latar joss: visibilitas dan surface dipisah. Dulu
         // onSurfaceDestroyed ikut mengosongkan visible, jadi surface
         // yang dibuat lagi (rotasi/ganti launcher/split-screen) tidak
         // pernah menghidupkan loop sampai visibilitas berubah lagi.
         private volatile boolean visible, surfaceAlive, screenOn=true;
-        private boolean loopRunning; // thread render saja
+        private volatile boolean loopRunning; // dibaca thread lain
+        private volatile int loopGen421; // anti loop ganda OriginOS
         private long lastRefreshCheck=0;
         private boolean powerSave=false; private long powerSaveCheckedNs=0;
-        // v4.0.4 konteks perangkat: sensor cahaya ambient +
-        // baterai lemah/hemat (frame diperlambat, partikel
-        // dikurangi, ruangan gelap scene ikut redup)
-        private SensorManager sensorManager;
-        private float ambientLux=-1f; private long batteryCheckedNs=0;
+        // konteks perangkat: baterai lemah/hemat saja.
+        // Sensor cahaya dibuang v4.0.21 (takut ngedim/flicker).
+        private long batteryCheckedNs=0;
         private float batterySaver=0f;
-        private final SensorEventListener lightListener=
-            new SensorEventListener(){
-            public void onSensorChanged(SensorEvent e){
-                if(e.values.length>0)ambientLux=e.values[0]; }
-            public void onAccuracyChanged(Sensor s,int a){} };
         private final SharedPreferences.OnSharedPreferenceChangeListener prefListener=
             (sp,key)->{
                 // Loop frame yang jalan menggambar data baru di frame
@@ -105,7 +98,8 @@ public final class SailfishWallpaperService extends WallpaperService {
             postRender(()->{
                 if(loopRunning||!visible||!surfaceAlive||!screenOn)
                     return;
-                loopRunning=true; baseFrameNs=0; lastDrawNs=0;
+                loopRunning=true; loopGen421++;
+                baseFrameNs=0; lastDrawNs=0;
                 nextDrawNs=0; drawEmaMs=0;
                 adaptiveTargetNs=16_666_667L; adaptiveSinceNs=0;
                 choreographer().removeFrameCallback(frameCb);
@@ -115,7 +109,7 @@ public final class SailfishWallpaperService extends WallpaperService {
         private void stopLoop(){
             if(renderHandler==null)return;
             renderHandler.post(()->{
-                loopRunning=false;
+                loopRunning=false; loopGen421++;
                 if(choreographer!=null)
                     choreographer.removeFrameCallback(frameCb);
             });
@@ -189,6 +183,9 @@ public final class SailfishWallpaperService extends WallpaperService {
                     Weather.refreshAsync(SailfishWallpaperService.this,null);
                 }
             }
+            // satu rantai frame saja: callback basi dari
+            // transisi Terapkan/onSurfaceChanged tidak
+            // memposting loop kedua
             if(loopRunning)choreographer().postFrameCallback(this.frameCb);
         };
         @Override public void onCreate(SurfaceHolder h){
@@ -212,16 +209,6 @@ public final class SailfishWallpaperService extends WallpaperService {
             }catch(Throwable ignored){}
             try{ getSharedPreferences("sailfish_wallpaper",MODE_PRIVATE)
                 .registerOnSharedPreferenceChangeListener(prefListener);
-            }catch(Throwable ignored){}
-            try{ // sensor cahaya: ruangan gelap = scene redup
-                sensorManager=(SensorManager)
-                    getSystemService(SENSOR_SERVICE);
-                Sensor light=sensorManager==null?null
-                    :sensorManager.getDefaultSensor(
-                        Sensor.TYPE_LIGHT);
-                if(light!=null)sensorManager.registerListener(
-                    lightListener,light,
-                    SensorManager.SENSOR_DELAY_NORMAL);
             }catch(Throwable ignored){}
         }
         /** Faktor hemat perangkat, dicek maks 1x/10 dtk:
@@ -302,9 +289,6 @@ public final class SailfishWallpaperService extends WallpaperService {
         }
         @Override public void onDestroy(){
             visible=false; surfaceAlive=false;
-            try{ if(sensorManager!=null)
-                sensorManager.unregisterListener(lightListener);
-            }catch(Throwable ignored){}
             // v4.0.7 berhenti + release bitmap di thread
             // render, baru thread dimatikan (tidak balapan
             // recycle vs frame yang sedang menggambar)
@@ -357,22 +341,36 @@ public final class SailfishWallpaperService extends WallpaperService {
                 if(hwCanvasOk){
                     try{ c=holder.lockHardwareCanvas(); }
                     catch(Throwable t){ hwCanvasOk=false; c=null; }
+                    // v4.0.21 canvas hardware sesekali null
+                    // (surface transisi) jangan langsung campur
+                    // software frame itu juga: pergantian jalur
+                    // render antar-frame terlihat flicker.
+                    // Lewati frame; 3x beruntun baru fallback
+                    // software permanen.
+                    if(c==null&&hwCanvasOk){
+                        if(++hwNullStreak<3)return;
+                        hwCanvasOk=false;
+                    }else hwNullStreak=0;
                 }
                 if(c==null)c=holder.lockCanvas();
                 if(c==null)return;
                 if(renderer==null)return;
-                // ruangan gelap (<15 lux) redup penuh, terang
-                // (>120 lux) normal; transisi halus log-lux
-                float amb=ambientLux<0?0f:ambientLux<15f?1f
-                    :ambientLux>120f?0f
-                    :(float)(1.0-Math.log(ambientLux/15.0)
-                        /Math.log(8.0));
-                renderer.setDeviceContext(amb,batterySaver);
+                renderer.setDeviceContext(batterySaver);
                 renderer.draw(c,c.getWidth(),c.getHeight(),now,
                     Weather.code(SailfishWallpaperService.this),
                     Weather.temp(SailfishWallpaperService.this),
                     Weather.place(SailfishWallpaperService.this),0.5f,null,false,Weather.mode(SailfishWallpaperService.this));
-            }catch(Throwable ignored){}
+            }catch(Throwable ignored){
+                // v4.0.21 frame gagal di tengah jangan diposting
+                // parsial/kosong (kedip): tutup dengan warna
+                // langit gelap penuh sebelum unlock.
+                if(c!=null)try{
+                    android.graphics.Paint fp=
+                        new android.graphics.Paint();
+                    fp.setColor(0xFF1D3464);
+                    c.drawRect(0,0,c.getWidth(),c.getHeight(),fp);
+                }catch(Throwable ignored2){}
+            }
             finally{ if(c!=null)try{holder.unlockCanvasAndPost(c);}catch(Throwable ignored){} }
         }
     }

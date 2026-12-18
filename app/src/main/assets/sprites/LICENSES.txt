@@ -96,3 +96,9 @@ v3.0.8 perubahan aset:
 - Magpie mengepak (magpie-fly-0..5), kawanan blekok
   (blekok-fly-0..5), dan satu pohon sakura Korea semua musim
   dipertahankan dari v3.0.7.
+
+v4.0.21 Sinterklas lisensi terbuka:
+- "Happy Santa in Sleigh Pulled by Three Reindeer" CC0/Public Domain
+  (FreeSVG #140065) https://freesvg.org/happy-santa-in-sleigh-pulled-by-three-reindeer
+  Dipakai sebagai sprites/santa-sleigh-cc0.png (dibalik arah gerak,
+  warna rusa dihangatkan ke palet Sailfish).

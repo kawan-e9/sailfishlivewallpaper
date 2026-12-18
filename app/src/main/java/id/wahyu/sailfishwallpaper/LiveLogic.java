@@ -39,6 +39,303 @@ public final class LiveLogic {
         if("JP".equals(key))return "Asia/Tokyo";
         return null;
     }
+
+    // ===== v4.0.18 konteks scene satu suara + snapshot chip =====
+    /** Satu konteks untuk SEMUA yang bergantung tempat/waktu:
+     *  negara, koordinat, zona, saat efemeris, jam scene,
+     *  tanggal fenologi, terbit/tenggelam. Renderer tidak lagi
+     *  mencampur lokasi perangkat dengan scene Korea/Jepang. */
+    public static final class SceneContext {
+        public final String country, timeZoneId;
+        public final double lat, lon, tzOffsetHours;
+        public final long epochMs;
+        public final double hour, dayOfYear, sunrise, sunset;
+        SceneContext(String country,String tz,double lat,double lon,
+                double tzOff,long epochMs,double hour,double doy,
+                double sunrise,double sunset){
+            this.country=country; this.timeZoneId=tz;
+            this.lat=lat; this.lon=lon; this.tzOffsetHours=tzOff;
+            this.epochMs=epochMs; this.hour=hour; this.dayOfYear=doy;
+            this.sunrise=sunrise; this.sunset=sunset;
+        }
+        public boolean isDay(){ return hour>=sunrise&&hour<=sunset; }
+    }
+    public static double sceneLat(String key,double deviceLat){
+        if("KR".equals(key))return 37.5665;
+        if("JP".equals(key))return 35.6762;
+        return sanitizeLat(deviceLat);
+    }
+    public static double sceneLon(String key,double deviceLon){
+        if("KR".equals(key))return 126.9780;
+        if("JP".equals(key))return 139.6503;
+        return sanitizeLon(deviceLon);
+    }
+    /** Terbit/tenggelam jam scene dari tanggal pecahan; rumus
+     *  yang sama seperti renderer lama, kini murni dan teruji. */
+    public static double[] sunTimesForDoy(double doy,double lat,
+            double lon,double tzOffsetHours){
+        double d=((doy-1)%365+365)%365+1;
+        double decl=-23.44*Math.cos(Math.toRadians(
+            360.0/365.0*(d+10)));
+        double cosH=Math.max(-1,Math.min(1,
+            -Math.tan(Math.toRadians(sanitizeLat(lat)))
+            *Math.tan(Math.toRadians(decl))));
+        double half=Math.toDegrees(Math.acos(cosH))/15.0;
+        double b=Math.toRadians(360.0/365.0*(d-81));
+        double eqMin=9.87*Math.sin(2*b)-7.53*Math.cos(b)
+            -1.5*Math.sin(b);
+        double noon=12.0-(sanitizeLon(lon)-tzOffsetHours*15.0)/15.0
+            -eqMin/60.0;
+        return new double[]{noon-half,noon+half};
+    }
+    /** Bangun konteks scene. Prioritas tanggal: putar tahun
+     *  pecahan (kontinu, tanpa lompat batas bulan) > slider
+     *  bulan > chip musim > tanggal scene asli. Jam override
+     *  pratinjau adalah jam scene; tanpa override jam scene
+     *  asli (Seoul/Tokyo/perangkat) yang dipakai. */
+    public static SceneContext sceneContext(String key,
+            double deviceLat,double deviceLon,double deviceTzOffset,
+            long nowMs,double sceneRealHour,int sceneRealDoy,
+            double overrideHour,double simDoy,int simMonth,
+            String simSeason){
+        String country=("KR".equals(key)||"JP".equals(key))?key:"OTHER";
+        double lat=sceneLat(country,deviceLat);
+        double lon=sceneLon(country,deviceLon);
+        double tzOff=("KR".equals(country)||"JP".equals(country))
+            ?9.0:deviceTzOffset;
+        double hour=(overrideHour>=0&&Double.isFinite(overrideHour))
+            ?((overrideHour%24)+24)%24:sceneRealHour;
+        double targetDoy;
+        if(simDoy>=1&&simDoy<=365)targetDoy=simDoy;
+        else if(simMonth>=1&&simMonth<=12)
+            targetDoy=monthMidDoy(simMonth);
+        else if(seasonDoy(simSeason)>0)
+            targetDoy=seasonDoy(simSeason);
+        else targetDoy=Math.max(1,Math.min(365,sceneRealDoy));
+        long epoch=nowMs
+            +Math.round((hour-sceneRealHour)*3600000.0)
+            +Math.round((targetDoy-sceneRealDoy)*86400000.0);
+        double[] st=sunTimesForDoy(targetDoy,lat,lon,tzOff);
+        return new SceneContext(country,sceneTimeZoneId(country),
+            lat,lon,tzOff,epoch,hour,targetDoy,st[0],st[1]);
+    }
+    /** Ketinggian matahari derajat (NOAA/Meeus ringkas). */
+    public static double solarAltitudeDeg(long nowMs,double lat,
+            double lon){
+        double d=nowMs/86400000.0+2440587.5-2451545.0;
+        double g=Math.toRadians((357.529+0.98560028*d)%360.0);
+        double q=(280.459+0.98564736*d)%360.0;
+        double lambda=Math.toRadians(
+            q+1.915*Math.sin(g)+0.020*Math.sin(2*g));
+        double eps=Math.toRadians(23.439-0.00000036*d);
+        double decl=Math.asin(Math.sin(eps)*Math.sin(lambda));
+        double ra=Math.atan2(Math.cos(eps)*Math.sin(lambda),
+            Math.cos(lambda));
+        double gmst=(280.46061837+360.98564736629*d)%360.0;
+        double ha=Math.toRadians(gmst+sanitizeLon(lon))-ra;
+        double latR=Math.toRadians(sanitizeLat(lat));
+        double sinAlt=Math.sin(latR)*Math.sin(decl)
+            +Math.cos(latR)*Math.cos(decl)*Math.cos(ha);
+        return Math.toDegrees(Math.asin(
+            Math.max(-1,Math.min(1,sinAlt))));
+    }
+    /** Local Sidereal Time jam dari waktu UTC + bujur scene. */
+    public static double lstHours(long nowMs,double lon){
+        double jd=nowMs/86400000.0+2440587.5;
+        double t=(jd-2451545.0)/36525.0;
+        double gmst=280.46061837+360.98564736629*(jd-2451545.0)
+            +0.000387933*t*t-t*t*t/38710000.0;
+        double lst=(gmst+sanitizeLon(lon))%360.0;
+        if(lst<0)lst+=360.0;
+        return lst/15.0;
+    }
+
+    // ===== v4.0.20 satu sumber waktu aktif =====
+    /** Waktu efektif renderer: simulasi mati = waktu asli
+     *  persis (offset 0); simulasi aktif = waktu asli +
+     *  offset scrub, jadi terus maju mengikuti dt frame,
+     *  tidak membeku di jam pilihan. */
+    public static long effectiveTimeMs(long realNowMs,
+            long scrubOffsetMs,boolean simTimeActive){
+        return simTimeActive?realNowMs+scrubOffsetMs:realNowMs;
+    }
+    /** Offset scrub saat pengguna memilih target waktu. */
+    public static long scrubOffsetMs(long targetEpochMs,
+            long realNowMs){
+        return targetEpochMs-realNowMs;
+    }
+    /** Jangkar offset scrub antar-frame. Target epoch dari
+     *  sceneContext membeku saat jam pratinjau tetap (selisih
+     *  jam pilihan vs jam asli saling meniadakan tiap frame:
+     *  akar bulan/bintang "jalan di tempat"). Offset hanya
+     *  dijangkar ulang bila target benar-benar berubah
+     *  (>2,5 dtk: scrub slider, chip jam/musim, putar gerak/
+     *  tahun/ramalan); selain itu offset lama dipertahankan
+     *  sehingga effectiveTimeMs maju mengikuti waktu asli. */
+    public static long resolveScrubOffsetMs(long prevOffsetMs,
+            long prevTargetEpochMs,long targetEpochMs,
+            long realNowMs,boolean simTimeActive){
+        if(!simTimeActive)return 0L;
+        if(prevTargetEpochMs==0L
+                ||Math.abs(targetEpochMs-prevTargetEpochMs)>2500L)
+            return scrubOffsetMs(targetEpochMs,realNowMs);
+        return prevOffsetMs;
+    }
+    /** Parallax bintang sangat tipis dari pan/scroll layar
+     *  (offsetX 0..1, 0,5 = tengah): maks ±1% lebar layar,
+     *  hanya bidang bintang, bukan lanskap/sentuhan. */
+    public static float starParallaxX(float offsetX,int w){
+        if(Float.isNaN(offsetX)||w<=0)return 0f;
+        double o=Math.max(0.0,Math.min(1.0,offsetX));
+        return (float)((o-0.5)*w*0.02);
+    }
+    private static double norm360(double v){
+        v%=360.0; return v<0?v+360.0:v;
+    }
+    /** Alt/az bulan derajat (Meeus presisi rendah), murni
+     *  dari effectiveTimeMs + koordinat lokasi aktif.
+     *  Satu engine untuk renderer dan tab Langit; tidak
+     *  ada preset statis/clamp posisi. out={altDeg,azDeg},
+     *  azimuth dari utara searah jarum jam. */
+    public static void moonAltAzDeg(long ms,double lat,
+            double lon,double[] out){
+        double jd=ms/86400000.0+2440587.5;
+        double t=(jd-2451545.0)/36525.0;
+        double lp=norm360(218.3165+481267.8813*t);
+        double d=norm360(297.8502+445267.1115*t);
+        double m=norm360(357.5291+35900.0503*t);
+        double mp=norm360(134.9634+477198.8676*t);
+        double f=norm360(93.2721+483202.0175*t);
+        double lonEcl=lp+6.289*Math.sin(Math.toRadians(mp))
+            +1.274*Math.sin(Math.toRadians(2*d-mp))
+            +0.658*Math.sin(Math.toRadians(2*d))
+            +0.214*Math.sin(Math.toRadians(2*mp))
+            -0.186*Math.sin(Math.toRadians(m))
+            -0.114*Math.sin(Math.toRadians(2*f));
+        double latEcl=5.128*Math.sin(Math.toRadians(f))
+            +0.281*Math.sin(Math.toRadians(mp+f))
+            +0.278*Math.sin(Math.toRadians(mp-f))
+            +0.173*Math.sin(Math.toRadians(2*d-f));
+        double eps=Math.toRadians(23.4393);
+        double lo=Math.toRadians(lonEcl);
+        double la=Math.toRadians(latEcl);
+        double ra=Math.atan2(Math.sin(lo)*Math.cos(eps)
+            -Math.tan(la)*Math.sin(eps),Math.cos(lo));
+        double dec=Math.asin(Math.max(-1,Math.min(1,
+            Math.sin(la)*Math.cos(eps)
+            +Math.cos(la)*Math.sin(eps)*Math.sin(lo))));
+        double lst=Math.toRadians(lstHours(ms,lon)*15.0);
+        double ha=lst-ra;
+        double latR=Math.toRadians(sanitizeLat(lat));
+        double alt=Math.asin(Math.max(-1,Math.min(1,
+            Math.sin(dec)*Math.sin(latR)
+            +Math.cos(dec)*Math.cos(latR)*Math.cos(ha))));
+        double az=Math.atan2(Math.sin(ha),
+            Math.cos(ha)*Math.sin(latR)
+            -Math.tan(dec)*Math.cos(latR));
+        out[0]=Math.toDegrees(alt);
+        out[1]=norm360(Math.toDegrees(az)+180.0);
+    }
+
+    /** Keadaan simulasi panel yang bisa disnapshot sebelum
+     *  konteks paksa (Kasagumo/Hwangsa/Embun, bulan istimewa/
+     *  gerhana, hari libur) dan dipulihkan utuh saat "Asli". */
+    public static final class SimState {
+        public String country, weatherValue="", season, holiday, moonKind;
+        public String eventOverride; // v4.0.21 Auto/Off/Major/Minor
+        public int weather=-999, cloud=-999, month=0, plane=0;
+        public boolean kasagumo, afterRain, hwangsa, eclipse;
+        public double temp, moon=-1, previewHour=-1, yearDoy=-1;
+        public SimState copy(){
+            SimState s=new SimState(); s.copyFrom(this); return s;
+        }
+        public void copyFrom(SimState o){
+            if(o==null)return;
+            country=o.country; weatherValue=o.weatherValue;
+            season=o.season; holiday=o.holiday; moonKind=o.moonKind;
+            eventOverride=o.eventOverride;
+            weather=o.weather; cloud=o.cloud; month=o.month;
+            plane=o.plane; kasagumo=o.kasagumo;
+            afterRain=o.afterRain; hwangsa=o.hwangsa;
+            eclipse=o.eclipse; temp=o.temp; moon=o.moon;
+            previewHour=o.previewHour; yearDoy=o.yearDoy;
+        }
+        public boolean sameAs(SimState o){
+            if(o==null)return false;
+            return eq(country,o.country)&&eq(weatherValue,o.weatherValue)
+                &&eq(season,o.season)&&eq(holiday,o.holiday)
+                &&eq(moonKind,o.moonKind)&&eq(eventOverride,o.eventOverride)
+                &&weather==o.weather
+                &&cloud==o.cloud&&month==o.month&&plane==o.plane
+                &&kasagumo==o.kasagumo&&afterRain==o.afterRain
+                &&hwangsa==o.hwangsa&&eclipse==o.eclipse
+                &&temp==o.temp&&moon==o.moon
+                &&previewHour==o.previewHour&&yearDoy==o.yearDoy;
+        }
+        private static boolean eq(String a,String b){
+            return a==null?b==null:a.equals(b);
+        }
+    }
+    /** Cuaca khusus yang memaksa konteks lain. */
+    public static boolean weatherForcesContext(boolean kasagumo,
+            boolean afterRain,boolean hwangsa){
+        return kasagumo||afterRain||hwangsa;
+    }
+    /** Pilihan musim/bulan eksplisit sesudah salju: salju tidak
+     *  dipertahankan di semi/panas/gugur (salju eksplisit yang
+     *  dipilih sesudah musim tetap menang lewat jalur cuaca). */
+    public static boolean seasonChoiceClearsSnow(String season,
+            int weatherCode){
+        boolean snow=(weatherCode>=71&&weatherCode<=77)
+            ||weatherCode==85||weatherCode==86;
+        return snow&&("spring".equals(season)
+            ||"summer".equals(season)||"autumn".equals(season));
+    }
+    /** Kasagumo hanya Jepang, Hwangsa hanya Korea: pilihan
+     *  negara lain membersihkan cuaca khusus itu. */
+    public static boolean countryChoiceClearsWeather(String country,
+            boolean kasagumo,boolean hwangsa){
+        return (kasagumo&&!"JP".equals(country))
+            ||(hwangsa&&!"KR".equals(country));
+    }
+    /** Highlight chip satu sumber kebenaran, termasuk jam. */
+    public static boolean simChipSelected(String group,String value,
+            SimState s,String lockCountry){
+        if(group==null||value==null||s==null)return false;
+        switch(group){
+            case "country":
+                return value.equals(s.country==null?"":s.country);
+            case "weather":
+                return value.equals(s.weatherValue==null
+                    ?"":s.weatherValue);
+            case "moon":
+                return s.moon<0?value.isEmpty()
+                    :!value.isEmpty()&&Math.abs(
+                        Double.parseDouble(value)-s.moon)<0.001;
+            case "season":
+                return value.equals(s.season==null?"":s.season);
+            case "vegmonth":
+                return value.equals(String.valueOf(s.month));
+            case "plane":
+                return value.equals(String.valueOf(s.plane));
+            case "eventoverride":
+                return value.equals(s.eventOverride==null
+                    ?"":s.eventOverride);
+            case "holiday": case "holidayJP":
+                return value.equals(s.holiday==null?"":s.holiday);
+            case "lock":
+                return value.equals(lockCountry==null?"":lockCountry);
+            case "moonkind":
+                return value.equals(s.moonKind==null?"":s.moonKind);
+            case "eclipse":
+                return value.equals(s.eclipse?"eclipse":"");
+            case "hour":
+                return s.previewHour>=0&&!value.isEmpty()
+                    &&Math.abs(Double.parseDouble(value)
+                        -s.previewHour)<0.001;
+            default: return false;
+        }
+    }
     /** Hari Senin ke-n bulan tertentu (hari libur Jepang
      *  Senin-bergerak: Seijin/Umi/Keiro/Supotsu). Sakamoto. */
     public static boolean isNthMonday(int y,int mo,int d,
@@ -140,10 +437,16 @@ public final class LiveLogic {
      *  tabel, panel dan wallpaper menyebut hari yang sama. */
     public static String resolveHolidayName(String key,int y,int mo,
             int d,String liveVisual){
-        if(liveVisual!=null&&(("JP".equals(key)
-                &&isJapanHolidayName(liveVisual))
-                ||("KR".equals(key)
-                &&isKoreaHolidayName(liveVisual))))return liveVisual;
+        // v4.0.21 Blok 3: Korea satu resolver solar+lunar
+        // berprioritas (activeHolidayId): kandidat tabel hari
+        // itu + nama live dikenal dinilai bersama, yang
+        // prioritasnya tertinggi menang, jadi tabrakan tanggal
+        // (mis. Chuseok vs Gaecheonjeol 3 Okt 2028) tidak
+        // pernah menghasilkan dua tema. Jepang tetap aturan lama.
+        if("KR".equals(key))
+            return resolveKoreaHoliday(y,mo,d,liveVisual);
+        if(liveVisual!=null&&"JP".equals(key)
+                &&isJapanHolidayName(liveVisual))return liveVisual;
         String table=holidayTableName(key,y,mo,d);
         return table!=null?table:liveVisual;
     }
@@ -152,47 +455,10 @@ public final class LiveLogic {
     public static String holidayTableName(String key,int y,int mo,int d){
         String md=mo+"-"+d;
         if("KR".equals(key)){
-            // v3.8.3 semua hari libur nasional + tradisional Korea.
-            // Tanggal bergerak (kalender lunar) tabel 2026-2028;
-            // hari libur live Nager.Date tetap didahulukan renderer
-            // untuk yang nasional. Urutan: nasional dulu, lalu
-            // tradisional, supaya tabrakan tanggal dimenangkan
-            // hari libur nasionalnya.
-            if(md.equals("12-31"))return "Malam Tahun Baru";
-            if(md.equals("1-1"))return "Tahun Baru";
-            if((y==2026&&md.equals("2-17"))||(y==2027&&md.equals("2-6"))
-                    ||(y==2028&&md.equals("1-26")))return "Seollal";
-            if((y==2026&&md.equals("9-25"))||(y==2027&&md.equals("9-15"))
-                    ||(y==2028&&md.equals("10-3")))return "Chuseok";
-            if((y==2026&&md.equals("5-24"))||(y==2027&&md.equals("5-13"))
-                    ||(y==2028&&md.equals("5-2")))return "Buddha";
-            if(md.equals("3-1"))return "Samiljeol";
-            if(md.equals("5-5"))return "Hari Anak";
-            if(md.equals("6-6"))return "Hyeonchungil";
-            if(md.equals("8-15"))return "Gwangbokjeol";
-            if(md.equals("10-3"))return "Gaecheonjeol";
-            if(md.equals("10-9"))return "Hangeul";
-            if(md.equals("12-25"))return "Natal";
-            // Tradisional: Ipchun/Hansik/Dongji istilah matahari
-            // (hampir tetap), sisanya tanggal lunar 2026-2028.
-            if(md.equals("2-4"))return "Ipchun";
-            if((y==2026&&md.equals("3-3"))||(y==2027&&md.equals("2-20"))
-                    ||(y==2028&&md.equals("2-9")))return "Daeboreum";
-            if((y==2026&&md.equals("4-19"))||(y==2027&&md.equals("4-8"))
-                    ||(y==2028&&md.equals("3-28")))return "Samjinnal";
-            if(md.equals("4-5"))return "Hansik";
-            if((y==2026&&md.equals("6-19"))||(y==2027&&md.equals("6-8"))
-                    ||(y==2028&&md.equals("5-28")))return "Dano";
-            if((y==2026&&md.equals("7-28"))||(y==2027&&md.equals("7-18"))
-                    ||(y==2028&&md.equals("7-7")))return "Yudu";
-            if((y==2026&&md.equals("8-19"))||(y==2027&&md.equals("8-8"))
-                    ||(y==2028&&md.equals("7-28")))return "Chilseok";
-            if((y==2026&&md.equals("8-27"))||(y==2027&&md.equals("8-16"))
-                    ||(y==2028&&md.equals("8-5")))return "Baekjung";
-            if((y==2026&&md.equals("10-18"))||(y==2027&&md.equals("10-8"))
-                    ||(y==2028&&md.equals("9-26")))return "Jungyangjeol";
-            if(md.equals("12-22"))return "Dongji";
-            return null;
+            // v4.0.21: semua kandidat solar+lunar hari itu
+            // dikumpulkan lalu dipilih satu berprioritas
+            // tertinggi (koreaHolidayPriority).
+            return pickKoreaHoliday(koreaHolidayCandidates(y,mo,d));
         }
         if("JP".equals(key)){
             // v3.9.0 semua hari libur nasional + tradisional
@@ -241,7 +507,29 @@ public final class LiveLogic {
             if(md.equals("12-25"))return "Natal";
             return null;
         }
+        if("OTHER".equals(key)){
+            // v4.0.21 Prompt Final: Mercusuar punya peringatan
+            // maritim MINOR sendiri, tidak bocor hari KR/JP.
+            if(isNthSunday(y,mo,d,8,3))return "Hari Mercusuar";
+            if(md.equals("6-25"))return "Hari Pelaut";
+            return null;
+        }
+        if("GLOBAL".equals(key)){
+            // Langit global: hanya penanda tahun, tanpa tema negara.
+            if(md.equals("1-1"))return "Tahun Baru";
+            if(md.equals("12-31"))return "Malam Tahun Baru";
+            return null;
+        }
         return null;
+    }
+    /** Minggu ke-n bulan itu (Hari Mercusuar: Minggu ke-3 Agu). */
+    public static boolean isNthSunday(int y,int mo,int d,
+            int month,int n){
+        if(mo!=month||d<1||d>31)return false;
+        int[] t={0,3,2,5,0,3,5,1,4,6,2,4};
+        int yy=mo<3?y-1:y;
+        int dow=(yy+yy/4-yy/100+yy/400+t[mo-1]+d)%7; // 0=Minggu
+        return dow==0&&(d-1)/7+1==n;
     }
 
     /** Simbol MET Norway -> kode WMO yang dipakai renderer. */
@@ -847,6 +1135,287 @@ public final class LiveLogic {
             default: return false;
         }
     }
+    /** v4.0.21 Blok 3 prioritas satu event aktif Korea:
+     *  Seollal > Chuseok > Buddha/Yeondeunghoe (festival
+     *  lampion) > Daeboreum > hari libur nasional >
+     *  Dongji > tradisional lain. Makin besar makin menang. */
+    public static int koreaHolidayPriority(String name){
+        if(name==null)return 0;
+        switch(name){
+            case "Seollal": return 100;
+            case "Chuseok": return 95;
+            case "Buddha": case "Yeondeunghoe": return 90;
+            case "Daeboreum": return 85;
+            case "Malam Tahun Baru": case "Tahun Baru":
+            case "Samiljeol": case "Hari Anak":
+            case "Hyeonchungil": case "Gwangbokjeol":
+            case "Gaecheonjeol": case "Hangeul":
+            case "Natal": return 70;
+            case "Dongji": return 60;
+            default: return isKoreaHolidayName(name)?40:0;
+        }
+    }
+    /** Semua kandidat hari besar Korea pada tanggal itu:
+     *  solar tetap + lunar/istilah matahari tabel 2026-2028,
+     *  dievaluasi dalam satu engine (bukan urutan if yang
+     *  menyembunyikan tabrakan). */
+    public static String[] koreaHolidayCandidates(int y,int mo,int d){
+        String md=mo+"-"+d;
+        String[] out=new String[4]; int n=0;
+        if(md.equals("12-31"))out[n++]="Malam Tahun Baru";
+        if(md.equals("1-1"))out[n++]="Tahun Baru";
+        if((y==2026&&md.equals("2-17"))||(y==2027&&md.equals("2-6"))
+                ||(y==2028&&md.equals("1-26")))out[n++]="Seollal";
+        if((y==2026&&md.equals("9-25"))||(y==2027&&md.equals("9-15"))
+                ||(y==2028&&md.equals("10-3")))out[n++]="Chuseok";
+        if((y==2026&&md.equals("5-24"))||(y==2027&&md.equals("5-13"))
+                ||(y==2028&&md.equals("5-2")))out[n++]="Buddha";
+        if(md.equals("3-1"))out[n++]="Samiljeol";
+        if(md.equals("5-5"))out[n++]="Hari Anak";
+        if(md.equals("6-6"))out[n++]="Hyeonchungil";
+        if(md.equals("8-15"))out[n++]="Gwangbokjeol";
+        if(md.equals("10-3"))out[n++]="Gaecheonjeol";
+        if(md.equals("10-9"))out[n++]="Hangeul";
+        if(md.equals("12-25"))out[n++]="Natal";
+        if(md.equals("2-4"))out[n++]="Ipchun";
+        if((y==2026&&md.equals("3-3"))||(y==2027&&md.equals("2-20"))
+                ||(y==2028&&md.equals("2-9")))out[n++]="Daeboreum";
+        if((y==2026&&md.equals("4-19"))||(y==2027&&md.equals("4-8"))
+                ||(y==2028&&md.equals("3-28")))out[n++]="Samjinnal";
+        if(md.equals("4-5"))out[n++]="Hansik";
+        if((y==2026&&md.equals("6-19"))||(y==2027&&md.equals("6-8"))
+                ||(y==2028&&md.equals("5-28")))out[n++]="Dano";
+        if((y==2026&&md.equals("7-28"))||(y==2027&&md.equals("7-18"))
+                ||(y==2028&&md.equals("7-7")))out[n++]="Yudu";
+        if((y==2026&&md.equals("8-19"))||(y==2027&&md.equals("8-8"))
+                ||(y==2028&&md.equals("7-28")))out[n++]="Chilseok";
+        if((y==2026&&md.equals("8-27"))||(y==2027&&md.equals("8-16"))
+                ||(y==2028&&md.equals("8-5")))out[n++]="Baekjung";
+        if((y==2026&&md.equals("10-18"))||(y==2027&&md.equals("10-8"))
+                ||(y==2028&&md.equals("9-26")))out[n++]="Jungyangjeol";
+        if(md.equals("12-22"))out[n++]="Dongji";
+        String[] r=new String[n];
+        System.arraycopy(out,0,r,0,n);
+        return r;
+    }
+    /** Pilih satu pemenang dari kandidat (prioritas tertinggi;
+     *  seri = kandidat pertama, deterministik). */
+    public static String pickKoreaHoliday(String[] cands){
+        String best=null; int bp=0;
+        if(cands!=null)for(String c:cands){
+            int pr=koreaHolidayPriority(c);
+            if(pr>bp){ bp=pr; best=c; }
+        }
+        return best;
+    }
+    /** Satu sumber kebenaran activeHolidayId Korea: kandidat
+     *  tabel + nama live dikenal (Nager) dinilai berprioritas
+     *  bersama; live tak dikenal (substitute mentah) tidak
+     *  menutupi apa pun. */
+    public static String resolveKoreaHoliday(int y,int mo,int d,
+            String liveVisual){
+        String[] cands=koreaHolidayCandidates(y,mo,d);
+        String best=pickKoreaHoliday(cands);
+        if(isKoreaHolidayName(liveVisual)
+                &&koreaHolidayPriority(liveVisual)
+                    >koreaHolidayPriority(best))
+            return liveVisual;
+        return best!=null?best:
+            (isKoreaHolidayName(liveVisual)?liveVisual:null);
+    }
+    /** Mode gantung lampion di tiang/jalur Hanyangdoseong:
+     *  hanya perayaan lampion; di luar itu lampion jalur mati
+     *  total (bukan melayang sepanjang tahun). */
+    public static boolean lanternAttachMode(String name){
+        if(name==null)return false;
+        switch(name){
+            case "Seollal": case "Daeboreum": case "Buddha":
+            case "Yeondeunghoe": case "Chuseok": case "Dongji":
+            case "Tahun Baru": case "Malam Tahun Baru":
+                return true;
+            default: return false;
+        }
+    }
+    /** Lampion gantung di dahan sakura kiri atas (ranting
+     *  magpie): tampil hanya saat perayaan lampion aktif,
+     *  sama seperti lampion tiang jalur; hari biasa mati
+     *  total. Seollal memakai lampion kotak khasnya. */
+    public static boolean branchLanternMode(String name){
+        return lanternAttachMode(name);
+    }
+    /** Anti bentrok overlay: saat lampion jalur aktif,
+     *  layangan ditahan/digeser keluar supaya tidak memotong
+     *  lampion, matahari, atau ranting magpie. */
+    public static boolean kiteSuppressedByLanterns(String name){
+        return lanternAttachMode(name);
+    }
+    /** Jendela crossfade perayaan Korea: H-1 dipasang 0,65,
+     *  hari H penuh 1, H+1 dibongkar 0,45, dan H+2 khusus
+     *  perayaan besar tradisional (Seollal/Chuseok/Buddha)
+     *  0,30. Mengembalikan nama event jendela itu (satu saja,
+     *  prioritas tertinggi bila dua jendela beririsan) supaya
+     *  lampion jalur + badge + gate langit tetap satu suara. */
+    public static String koreaHolidayWindowName(int y,int mo,int d){
+        long today=daysFromCivil(y,mo,d);
+        String best=null; float bf=0f;
+        for(int off=-2;off<=1;off++){
+            // off = selisih hari event terhadap hari ini:
+            // +1 besok (H-1), 0 hari H, -1 kemarin, -2 H+2
+            int[] dt=civilFromDays(today+off);
+            String name=pickKoreaHoliday(
+                koreaHolidayCandidates(dt[0],dt[1],dt[2]));
+            if(name==null)continue;
+            float f=off==1?0.65f:off==0?1f:off==-1?0.45f:
+                (koreaHolidayPriority(name)>=90?0.30f:0f);
+            if(f>bf||(f==bf&&f>0f&&koreaHolidayPriority(name)
+                    >koreaHolidayPriority(best))){
+                bf=f; best=name;
+            }
+        }
+        return bf>0f?best:null;
+    }
+    public static float koreaHolidayCrossfade(int y,int mo,int d){
+        long today=daysFromCivil(y,mo,d);
+        float bf=0f;
+        for(int off=-2;off<=1;off++){
+            int[] dt=civilFromDays(today+off);
+            String name=pickKoreaHoliday(
+                koreaHolidayCandidates(dt[0],dt[1],dt[2]));
+            if(name==null)continue;
+            float f=off==1?0.65f:off==0?1f:off==-1?0.45f:
+                (koreaHolidayPriority(name)>=90?0.30f:0f);
+            bf=Math.max(bf,f);
+        }
+        return bf;
+    }
+    // ===== v4.0.21 Prompt Final: resolver event multi-scene =====
+    /** Tier event per scene: 2=MAJOR_EVENT, 1=MINOR_EVENT,
+     *  0=bukan event scene itu (anti bocor antar-negara). */
+    public static int eventTier(String scene,String name){
+        if(scene==null||name==null)return 0;
+        if("KR".equals(scene)){
+            switch(name){
+                case "Seollal": case "Chuseok": case "Daeboreum":
+                case "Buddha": case "Yeondeunghoe": return 2;
+                default: return isKoreaHolidayName(name)?1:0;
+            }
+        }
+        if("JP".equals(scene)){
+            switch(name){
+                case "Shogatsu": case "Obon": return 2;
+                default: return isJapanHolidayName(name)?1:0;
+            }
+        }
+        if("OTHER".equals(scene))
+            return ("Hari Mercusuar".equals(name)
+                ||"Hari Pelaut".equals(name))?1:0;
+        if("GLOBAL".equals(scene))
+            return ("Tahun Baru".equals(name)
+                ||"Malam Tahun Baru".equals(name))?1:0;
+        return 0;
+    }
+    /** Prioritas satu event aktif per scene (MAJOR > nasional >
+     *  MINOR tradisional/maritim). */
+    public static int sceneEventPriority(String scene,String name){
+        int tier=eventTier(scene,name);
+        if(tier==0)return 0;
+        if("KR".equals(scene))return koreaHolidayPriority(name);
+        if(tier==2)return 95;
+        return 60;
+    }
+    /** Nama event EXACT hari itu untuk scene aktif saja:
+     *  kalender solar+lunar dievaluasi per scene (zona waktu
+     *  scene dipilih pemanggil lewat tanggal scene), nama live
+     *  hanya diterima bila memang event scene itu. */
+    public static String resolveSceneEvent(String scene,int y,
+            int mo,int d,String liveVisual){
+        if("KR".equals(scene)||"JP".equals(scene))
+            return resolveHolidayName(scene,y,mo,d,liveVisual);
+        String table=holidayTableName(scene,y,mo,d);
+        if(table!=null)return table;
+        return eventTier(scene,liveVisual)>0?liveVisual:null;
+    }
+    /** State event: 2=EXACT_HOLIDAY, 1=WINDOW_TRANSITION
+     *  (H-1/H+1, MAJOR sampai H+2), 0=NORMAL_DAY. */
+    public static int sceneEventState(String scene,int y,int mo,int d){
+        if(resolveSceneEvent(scene,y,mo,d,null)!=null)return 2;
+        return sceneEventWindowName(scene,y,mo,d)!=null?1:0;
+    }
+    /** Nama event jendela transisi (satu saja, prioritas
+     *  tertinggi bila dua jendela beririsan). */
+    public static String sceneEventWindowName(String scene,
+            int y,int mo,int d){
+        long today=daysFromCivil(y,mo,d);
+        String best=null; float bf=0f;
+        for(int off=-2;off<=1;off++){
+            if(off==0)continue;
+            int[] dt=civilFromDays(today+off);
+            String name=resolveSceneEvent(scene,dt[0],dt[1],dt[2],null);
+            if(name==null)continue;
+            float f=off==1?0.65f:off==-1?0.45f:
+                (eventTier(scene,name)==2?0.30f:0f);
+            if(f>bf||(f==bf&&f>0f&&sceneEventPriority(scene,name)
+                    >sceneEventPriority(scene,best))){
+                bf=f; best=name;
+            }
+        }
+        return bf>0f?best:null;
+    }
+    /** Faktor crossfade ornamen: EXACT 1, H-1 0,65, H+1 0,45,
+     *  MAJOR H+2 0,30, NORMAL_DAY 0 (ornamen OFF). */
+    public static float sceneEventCrossfade(String scene,
+            int y,int mo,int d){
+        if(resolveSceneEvent(scene,y,mo,d,null)!=null)return 1f;
+        long today=daysFromCivil(y,mo,d);
+        float bf=0f;
+        for(int off=-2;off<=1;off++){
+            if(off==0)continue;
+            int[] dt=civilFromDays(today+off);
+            String name=resolveSceneEvent(scene,dt[0],dt[1],dt[2],null);
+            if(name==null)continue;
+            float f=off==1?0.65f:off==-1?0.45f:
+                (eventTier(scene,name)==2?0.30f:0f);
+            bf=Math.max(bf,f);
+        }
+        return bf;
+    }
+    /** Preset panel uji per scene: mode "MAJOR"/"MINOR"
+     *  memaksa event contoh scene itu tanpa mengubah jam
+     *  sistem; "OFF"=NORMAL_DAY paksa; selain itu null=Auto. */
+    public static String eventOverridePreset(String scene,String mode){
+        if(mode==null)return null;
+        if("MAJOR".equals(mode)){
+            if("KR".equals(scene))return "Chuseok";
+            if("JP".equals(scene))return "Obon";
+            if("OTHER".equals(scene))return "Hari Mercusuar";
+            return "Tahun Baru";
+        }
+        if("MINOR".equals(mode)){
+            if("KR".equals(scene))return "Dongji";
+            if("JP".equals(scene))return "Tanabata";
+            if("OTHER".equals(scene))return "Hari Pelaut";
+            return "Malam Tahun Baru";
+        }
+        return null;
+    }
+    /** Lampion jalur hanya menyala pada perayaan lampion dan
+     *  padam saat cuaca ekstrem (badai/hujan deras/kabut
+     *  pekat), hari biasa selalu mati. */
+    public static boolean lanternAllowed(String name,int weatherCode,
+            float fogF,float rainF,float stormF){
+        if(!lanternAttachMode(name))return false;
+        if(weatherCode>=95||weatherCode==65||weatherCode==67
+                ||weatherCode==82)return false;
+        if(fogF>0.8f||stormF>0.6f)return false;
+        return holidayWeatherDim(weatherCode,fogF,rainF,stormF)>0.45f;
+    }
+    /** Campuran musim vegetasi kontinu [dingin,semi,panas,
+     *  gugur] ternormalisasi dari fenologi: renderer me-lerp
+     *  warna lapis hutan dengan bobot ini, jadi transisi
+     *  musim mengalir, tidak lompat di batas bulan. */
+    public static float[] vegetationSeasonMix(double dayOfYear){
+        return phenologyWeights(phenology(dayOfYear));
+    }
     /** Hari bendera Taegeukgi di teras Namsan (Hyeonchungil
      *  setengah tiang, sisanya dikibarkan penuh). */
     public static boolean isKoreaFlagDay(String name){
@@ -854,12 +1423,19 @@ public final class LiveLogic {
             ||"Gwangbokjeol".equals(name)||"Gaecheonjeol".equals(name)
             ||"Hangeul".equals(name);
     }
-    /** Faktor kibar bendera dari kecepatan angin km/jam:
-     *  <2 tenang total (kain jatuh rapat tiang, tidak berkibar),
-     *  sepoi mulai terangkat, >=24 berkibar penuh. */
+    /** Setengah tiang HANYA Hyeonchungil (6 Juni, hari
+     *  peringatan pahlawan); hari bendera lain penuh. */
+    public static boolean flagHalfMast(String name){
+        return "Hyeonchungil".equals(name);
+    }
+    /** Faktor kibar bendera dari kecepatan angin km/jam asli:
+     *  <=2 tenang total (kain terkulai rapat tiang, tidak
+     *  berkibar), sepoi terangkat bertahap smoothstep (tidak
+     *  menyentak di ambang), >=24 berkibar penuh kuat. */
     public static double flagWindFactor(double windKmh){
         if(Double.isNaN(windKmh)||Double.isInfinite(windKmh))return 0;
-        return Math.max(0,Math.min(1,(windKmh-2.0)/22.0));
+        double t=Math.max(0,Math.min(1,(windKmh-2.0)/22.0));
+        return t*t*(3-2*t);
     }
     /** Intensitas kembang api tahun baru (koreksi Wahyu v3.8.4):
      *  interval 23.00 31 Desember sampai 01.00 1 Januari.
@@ -875,6 +1451,71 @@ public final class LiveLogic {
             return 1.0-0.8*hour*hour; // 00.00 puncak, 01.00 habis
         }
         return 0;
+    }
+    /** Urutan pergantian tahun (koreksi Wahyu): 23.59.50
+     *  countdown drone 10..1 (satu angka per detik), tepat
+     *  00.00 drone "Happy New Year [tahun baru]", lalu roket
+     *  hanabi raksasa meluncur dan meledak. Interval hanabi
+     *  23.00-01.00 dipertahankan; hanabi biasa jeda sesaat
+     *  selama countdown + awal ucapan supaya urutannya jelas.
+     *  Simulasi panel: siklus 20 detik urutan yang sama. */
+    public static int newYearCountdown(int month,int day,double hour,
+                                       boolean sim,long nowMs){
+        if(sim){
+            double ph=(nowMs%20000L)/1000.0;
+            return ph<10.0?10-(int)ph:-1;
+        }
+        if(month!=12||day!=31||Double.isNaN(hour))return -1;
+        double sec=hour*3600.0;
+        if(sec<86390.0||sec>=86400.0)return -1;
+        return 10-(int)(sec-86390.0);
+    }
+    /** Fade ucapan drone sesudah countdown: asli 00.00.00-
+     *  00.00.09 (muncul bertahap, penuh, memudar saat hanabi
+     *  raksasa meledak); simulasi detik 10-19 siklus. */
+    public static double newYearHappyFade(int month,int day,double hour,
+                                          boolean sim,long nowMs){
+        double t;
+        if(sim){
+            double ph=(nowMs%20000L)/1000.0;
+            if(ph<10.0||ph>=19.0)return 0;
+            t=ph-10.0;
+        }else{
+            if(month!=1||day!=1||Double.isNaN(hour))return 0;
+            t=hour*3600.0;
+            if(t<0||t>=9.0)return 0;
+        }
+        double f=Math.min(t/0.8,(9.0-t)/2.5);
+        f=Math.max(0,Math.min(1,f));
+        return f*f*(3-2*f);
+    }
+    /** Progres hanabi raksasa sesudah ucapan: 0..1 selama
+     *  00.00.03-00.00.10 (roket meluncur lalu meledak besar);
+     *  simulasi detik 13-20. -1 = belum/sudah lewat. */
+    public static double newYearGrandProgress(int month,int day,
+            double hour,boolean sim,long nowMs){
+        double t;
+        if(sim){
+            double ph=(nowMs%20000L)/1000.0;
+            if(ph<13.0||ph>=20.0)return -1;
+            t=ph-13.0;
+        }else{
+            if(month!=1||day!=1||Double.isNaN(hour))return -1;
+            t=hour*3600.0-3.0;
+            if(t<0||t>=7.0)return -1;
+        }
+        return t/7.0;
+    }
+    /** Hanabi biasa jeda selama countdown + ucapan awal
+     *  (23.59.50-00.00.03) supaya drone terbaca; sesudah
+     *  itu hanabi raksasa + interval 23-01 lanjut seperti
+     *  biasa. Simulasi: jeda detik 0-13 siklus. */
+    public static boolean newYearFireworksPaused(int month,int day,
+            double hour,boolean sim,long nowMs){
+        if(sim)return (nowMs%20000L)<13000L;
+        if(month==12&&day==31)return hour*3600.0>=86390.0;
+        if(month==1&&day==1)return hour*3600.0<3.0;
+        return false;
     }
     /** Nama PENDEK hari libur Korea dalam huruf Korea (Hangul)
      *  yang tampil di bawah asap/kode penerbangan pesawat yang
@@ -1084,6 +1725,7 @@ public final class LiveLogic {
             else if(path.contains("blekok"))frac=0.13;
             else if(path.contains("gull"))frac=0.10;
             else if(path.contains("sailboat"))frac=0.20;
+            else if(path.contains("santa"))frac=0.42;
             else if(path.contains("sakura"))frac=0.08;
         }
         int w=decodeNeedW(targetW);
@@ -1149,6 +1791,95 @@ public final class LiveLogic {
         if(Double.isNaN(u)||u<=0||u>=1)return 0;
         double s=Math.sin(Math.PI*u);
         return s*s;
+    }
+    // ===== v4.0.20 ranting + magpie hidup ikut angin =====
+    // Dulu ayunan maks ~0,32 derajat dan dikali windEast
+    // mentah: angin dari utara/selatan (windEast ~0) membuat
+    // ranting+magpie membeku total. Sekarang intensitas dari
+    // kecepatan+gust+badai, arah hanya memodulasi tanda dan
+    // kekuatan (tidak pernah menolkan gerak), amplitudo
+    // tenang ~0,6 derajat sampai badai ~2,3 derajat.
+    public static double branchWindIntensity(double windKmh,
+            double gustKmh,double stormF){
+        double v=Double.isNaN(windKmh)?0:Math.max(0,windKmh);
+        double g=Double.isNaN(gustKmh)?0:Math.max(0,gustKmh);
+        double st=Double.isNaN(stormF)?0
+            :Math.max(0,Math.min(1,stormF));
+        double eff=v+g*0.45+st*18.0;
+        return Math.max(0,Math.min(1,Math.sqrt(eff/42.0)));
+    }
+    /** Sudut ayun ranting (derajat, + = ujung turun searah
+     *  angin ke timur). Satu pivot yang sama dipakai sprite
+     *  ranting, daun, dan anchor magpie di renderer. */
+    public static double branchSwayDeg420(long nowMs,
+            double windKmh,double gustKmh,double windEast,
+            double stormF){
+        double inten=branchWindIntensity(windKmh,gustKmh,stormF);
+        double amp=0.35+1.95*Math.pow(inten,1.3);
+        double east=Double.isNaN(windEast)?0
+            :Math.max(-1,Math.min(1,windEast));
+        double dir=(east<0?-1:1)*(0.45+0.55*Math.abs(east));
+        double t=nowMs/1000.0;
+        double period=7.5-3.5*inten;
+        double osc=Math.sin(t/period*Math.PI*2)
+            +0.38*Math.sin(t*0.83+1.7)
+            +0.20*Math.sin(t*2.17+4.1)*(0.4+0.6*inten);
+        double sway=amp*dir*osc/1.35;
+        return Math.max(-2.6,Math.min(2.6,sway));
+    }
+    /** Flutter daun -1..1 per daun (seed beda fase): tenang
+     *  bergetar tipis, angin kencang/badai bergetar nyata. */
+    public static double leafFlutter420(long nowMs,double seed,
+            double windKmh,double gustKmh,double stormF){
+        double inten=branchWindIntensity(windKmh,gustKmh,stormF);
+        double t=nowMs/1000.0;
+        double f=0.62*Math.sin(t*(2.1+3.4*inten)+seed*2.39)
+            +0.38*Math.sin(t*(5.3+6.0*inten)+seed*5.71);
+        return f*(0.22+0.78*inten);
+    }
+    /** Bob magpie hinggap (fraksi tinggi layar): napas +
+     *  goyangan gust, membesar ikut angin, tidak lepas. */
+    public static double magpieBob420(long nowMs,
+            double windKmh,double gustKmh,double stormF){
+        double inten=branchWindIntensity(windKmh,gustKmh,stormF);
+        double t=nowMs/1000.0;
+        return Math.sin(t*2.6)*(0.0011+0.0016*inten)
+            +Math.sin(t*0.83+1.7)*0.0022*inten;
+    }
+    /** Rotasi ekor/kepala magpie hinggap (derajat): flick
+     *  ekor cepat kecil + menoleh pelan, ikut angin. */
+    public static double magpieTailDeg420(long nowMs,
+            double windKmh,double gustKmh,double stormF){
+        double inten=branchWindIntensity(windKmh,gustKmh,stormF);
+        double t=nowMs/1000.0;
+        return Math.sin(t*3.4)*(1.1+2.2*inten)
+            +Math.sin(t*0.86)*(1.0+0.8*inten)
+            +Math.sin(t*2.17+4.1)*1.4*inten;
+    }
+    /** Offset anchor magpie dari rotasi pivot ranting yang
+     *  sama persis: out={dx,dy} piksel untuk titik relatif
+     *  pivot (relX,relY). Magpie menempel, tidak melayang. */
+    public static void branchAnchorOffset420(double swayDeg,
+            double relX,double relY,float[] out){
+        double th=Math.toRadians(Double.isNaN(swayDeg)?0:swayDeg);
+        double cos=Math.cos(th),sin=Math.sin(th);
+        out[0]=(float)(relX*cos-relY*sin-relX);
+        out[1]=(float)(relX*sin+relY*cos-relY);
+    }
+    /** Angin simulasi chip cuaca (km/jam): chip otoritatif,
+     *  badai/hujan deras harus terasa di ranting+awan. */
+    public static double simWindKmhForCode420(int code){
+        if(code>=95)return 48;
+        if(code==65||code==67||code==82)return 34;
+        if(code>=80)return 27;
+        if(code>=61)return 21;
+        if(code>=71)return 17;
+        if(code>=51)return 15;
+        if(code==45||code==48)return 6;
+        if(code==3)return 13;
+        if(code==2)return 10;
+        if(code==1)return 8;
+        return 6;
     }
     // ===== v3.9.4 fenologi daun per bulan (permintaan Wahyu) =====
     // Daun hidup mengikuti tanggal scene (KR/JP), bukan lompat
@@ -1343,6 +2074,20 @@ public final class LiveLogic {
         f=Math.max(0f,Math.min(1f,f));
         return f*f*(3f-2f*f);
     }
+    /** v4.0.17 gerbang cakram matahari (bug krusial
+     *  screenshot Wahyu: matahari oranye nongol di langit
+     *  malam bertumpuk bulan/tiang). Cakram HANYA bila
+     *  matahari benar di atas horizon: hilang total di
+     *  alt <= -0,8 (sudah tenggelam), penuh alt >= +1,5.
+     *  Karena bulan baru tampil saat matahari alt < -4
+     *  (moonNightFade), keduanya mustahil bertumpuk. */
+    public static float sunDiscFade(double sunAltDeg){
+        if(Double.isNaN(sunAltDeg)||Double.isInfinite(sunAltDeg))
+            return 0f;
+        float f=(float)((sunAltDeg+0.8)/2.3);
+        f=Math.max(0f,Math.min(1f,f));
+        return f*f*(3f-2f*f);
+    }
     /** Bulan hanya tampil sesudah jeda senja: matahari
      *  harus di bawah alt -4 (mulai) sampai -7 (penuh),
      *  dan bulan sendiri di atas cakrawala. Menjaga
@@ -1359,6 +2104,159 @@ public final class LiveLogic {
         gap=gap*gap*(3f-2f*gap);
         return gap*celestialAltFade(moonAltDeg);
     }
+    // ===== v4.0.19 bulan menyatu langit seperti matahari:
+    // moonTint/moonAlpha/glowAlpha murni dari elevasi
+    // matahari + tutupan awan, interpolasi smoothstep
+    // antar-stop (siang biru-keperakan tipis, senja
+    // krem-persik, blue hour/malam krem-perak). Renderer
+    // menghaluskannya lagi lerp/dt antar-frame sehingga
+    // scrub waktu tidak pernah snap. =====
+    private static float moonStop(double sunAltDeg,
+            double[] alts,float[] vals){
+        if(sunAltDeg>=alts[0])return vals[0];
+        for(int i=1;i<alts.length;i++){
+            if(sunAltDeg>=alts[i]){
+                float u=(float)((alts[i-1]-sunAltDeg)
+                    /(alts[i-1]-alts[i]));
+                u=u*u*(3f-2f*u); // smoothstep antar-stop
+                return vals[i-1]+(vals[i]-vals[i-1])*u;
+            }
+        }
+        return vals[vals.length-1];
+    }
+    private static final double[] MOON_ALTS=
+        {25,10,3,0,-4,-8,-14};
+    private static float moonCloud01(double cloud01){
+        if(Double.isNaN(cloud01)||Double.isInfinite(cloud01))
+            return 0f;
+        return (float)Math.max(0,Math.min(1,cloud01));
+    }
+    /** Transparansi cakram bulan: siang rendah (menyatu
+     *  biru langit), senja menengah, malam penuh. Awan
+     *  menipiskannya kuat; occlusion lembut digambar
+     *  terpisah di depan cakram oleh renderer. */
+    public static float moonSkyAlpha(double sunAltDeg,
+                                     double cloud01){
+        if(Double.isNaN(sunAltDeg)
+                ||Double.isInfinite(sunAltDeg))return 0f;
+        float a=moonStop(sunAltDeg,MOON_ALTS,new float[]{
+            0.32f,0.38f,0.52f,0.62f,0.82f,0.95f,1.0f});
+        float c=moonCloud01(cloud01);
+        return a*(1f-0.78f*(float)Math.pow(c,1.3));
+    }
+    /** Kekuatan pendaran radial bulan: nyaris nol siang
+     *  (tanpa halo tebal), tumbuh senja->malam. Awan
+     *  tebal meredamnya, awan sedang menyebarkannya
+     *  sedikit (difusi) tanpa cincin kaku. */
+    public static float moonSkyGlow(double sunAltDeg,
+                                    double cloud01){
+        if(Double.isNaN(sunAltDeg)
+                ||Double.isInfinite(sunAltDeg))return 0f;
+        float g=moonStop(sunAltDeg,MOON_ALTS,new float[]{
+            0.05f,0.08f,0.20f,0.30f,0.52f,0.72f,0.85f});
+        float c=moonCloud01(cloud01);
+        return g*(1f-0.55f*c)+0.10f*g*4f*c*(1f-c);
+    }
+    /** Warna bulan mengikuti langit: siang biru-keperakan,
+     *  golden/senja krem-persik pucat, blue hour krem
+     *  hangat, malam krem-perak. ARGB opak; alpha diatur
+     *  moonSkyAlpha. */
+    public static int moonSkyTint(double sunAltDeg){
+        double[] alts={18,2,-5,-12};
+        int[] cols={0xFFE6F2FC,0xFFFFDCB2,0xFFF9EAC6,
+            0xFFFFF7E0};
+        if(Double.isNaN(sunAltDeg)
+                ||Double.isInfinite(sunAltDeg))
+            return cols[3];
+        if(sunAltDeg>=alts[0])return cols[0];
+        for(int i=1;i<alts.length;i++){
+            if(sunAltDeg>=alts[i]){
+                float u=(float)((alts[i-1]-sunAltDeg)
+                    /(alts[i-1]-alts[i]));
+                u=u*u*(3f-2f*u);
+                int a=cols[i-1],b=cols[i],out=0xFF000000;
+                for(int sh=16;sh>=0;sh-=8){
+                    int ca=(a>>sh)&0xFF,cb=(b>>sh)&0xFF;
+                    out|=Math.round(ca+(cb-ca)*u)<<sh;
+                }
+                return out;
+            }
+        }
+        return cols[cols.length-1];
+    }
+    /** Jarak sudut asli dua benda langit (derajat) dari
+     *  alt/az masing-masing; NaN aman -> 180 (jauh). */
+    public static double celestialSeparationDeg(
+            double alt1,double az1,double alt2,double az2){
+        if(Double.isNaN(alt1)||Double.isNaN(az1)
+                ||Double.isNaN(alt2)||Double.isNaN(az2))
+            return 180.0;
+        double a1=Math.toRadians(alt1),a2=Math.toRadians(alt2);
+        double dz=Math.toRadians(az1-az2);
+        double cos=Math.sin(a1)*Math.sin(a2)
+            +Math.cos(a1)*Math.cos(a2)*Math.cos(dz);
+        cos=Math.max(-1,Math.min(1,cos));
+        return Math.toDegrees(Math.acos(cos));
+    }
+    /** Gerbang anti-bertumpuk v4.0.19: bulan siang/senja
+     *  boleh menyatu langit, tetapi TIDAK menumpuk
+     *  gradasi matahari. Separasi <=14 derajat bulan
+     *  hilang, >=30 derajat penuh; gerbang hanya aktif
+     *  saat matahari masih terlihat (alt > -1), sesudah
+     *  matahari tenggelam bulan bebas terbit di titik
+     *  yang sama (kasus 18:31/19:22 tetap aman karena
+     *  sunDiscFade mematikan matahari di alt <= -0,8). */
+    public static float moonSkyFade(double sunAltDeg,
+            double moonAltDeg,double separationDeg){
+        if(Double.isNaN(sunAltDeg)
+                ||Double.isInfinite(sunAltDeg))return 0f;
+        float sep=Double.isNaN(separationDeg)?1f
+            :(float)((separationDeg-14.0)/16.0);
+        sep=Math.max(0f,Math.min(1f,sep));
+        sep=sep*sep*(3f-2f*sep);
+        float sunUp=(float)((sunAltDeg+1.0)/3.0);
+        sunUp=Math.max(0f,Math.min(1f,sunUp));
+        sunUp=sunUp*sunUp*(3f-2f*sunUp);
+        return celestialAltFade(moonAltDeg)
+            *(1f-sunUp*(1f-sep));
+    }
+    /** v4.0.19b LANGIT MENGIKUTI BULAN BERJALAN seperti
+     *  matahari: kekuatan gradasi terang langit di sekitar
+     *  posisi bulan (halo langit luas mengikuti alt/az
+     *  asli). Ikut fase (purnama paling terang), elevasi
+     *  matahari (siang nyaris nol, malam penuh), bulan
+     *  rendah horizon menyala lembut, awan/kabut meredam. */
+    public static float moonSkyLight(double sunAltDeg,
+            double cloud01,double illum,double moonAltDeg){
+        if(Double.isNaN(sunAltDeg)||Double.isInfinite(sunAltDeg)
+                ||Double.isNaN(illum)||Double.isNaN(moonAltDeg))
+            return 0f;
+        float base=moonStop(sunAltDeg,MOON_ALTS,new float[]{
+            0.02f,0.05f,0.16f,0.30f,0.58f,0.82f,1.0f});
+        float c=moonCloud01(cloud01);
+        float il=(float)Math.max(0,Math.min(1,illum));
+        float low=1f+0.35f*(float)Math.max(0,Math.min(1,
+            (16.0-moonAltDeg)/16.0)); // rendah = horizon menyala
+        return Math.min(1f,base*(0.18f+0.82f*il)*low
+            *(1f-0.72f*(float)Math.pow(c,1.2)));
+    }
+    /** v4.0.19b bintang hati-hati nabrak bulan: faktor
+     *  terang bintang dari jaraknya ke pusat bulan dalam
+     *  satuan radius bulan. Di dalam cakram+glow dekat
+     *  (<=2,2R) bintang hilang, pulih smoothstep sampai
+     *  7R, jauh penuh. strength=moonSkyLight: bulan
+     *  redup/sabit/siang bintang nyaris tidak diganggu.
+     *  Kontinu saat bulan bergerak, tanpa lompat. */
+    public static float starMoonDim(double distMoonRadii,
+            float strength){
+        if(Double.isNaN(distMoonRadii)||Float.isNaN(strength)
+                ||strength<=0.01f)return 1f;
+        float u=(float)((distMoonRadii-2.2)/4.8);
+        u=Math.max(0f,Math.min(1f,u));
+        u=u*u*(3f-2f*u);
+        float st=Math.max(0f,Math.min(1f,strength));
+        return 1f-st*(1f-u);
+    }
     /** v3.9.7 goyangan lampion kotak Seollal (derajat, rotasi
      *  di titik gantung): tenang hampir diam, makin berangin
      *  makin terasa, miring mengikuti arah angin (windEast
@@ -1372,6 +2270,41 @@ public final class LiveLogic {
      *  chip Gwangbokjeol menggeser jam pratinjau ke 10.00 dan
      *  flypast berputar siklus 24 detik supaya bisa dilihat
      *  berulang; jam digeser menjauh dari 10.00 = hilang. */
+    /** Tahun peringatan Gwangbokjeol dari 1945. */
+    public static int gwangbokYears(int year){ return year-1945; }
+    /** Pertunjukan drone malam Gwangbokjeol jam 20.00-22.00
+     *  waktu Seoul; simulasi panel selalu tampil. */
+    public static boolean gwangbokDroneVisible(double sceneHour,
+                                               boolean sim){
+        if(sim)return true;
+        return sceneHour>=20.0&&sceneHour<22.0;
+    }
+    /** Variasi pertunjukan drone 20.00-22.00: 0 tulisan
+     *  dua baris, 1 bendera Korea, 2 Gyeongbokgung,
+     *  3 mugunghwa, 4 Namsan. Asli tiap 6 menit berganti
+     *  (siklus 30 menit, 4 putaran); simulasi tiap 12 detik. */
+    public static int gwangbokDroneVariation(double sceneHour,
+                                             boolean sim,long nowMs){
+        if(sim)return (int)((nowMs/12000L)%5L);
+        if(sceneHour<20.0||sceneHour>=22.0)return -1;
+        return (int)((sceneHour-20.0)*10.0)%5;
+    }
+    /** Cahaya drone muncul bertahap umum: fade masuk 18%
+     *  awal segmen, penuh di tengah, fade keluar 18% akhir,
+     *  tidak langsung menyala penuh. */
+    public static double gwangbokDroneFade(double sceneHour,
+                                           boolean sim,long nowMs){
+        double phase;
+        if(sim)phase=(nowMs%12000L)/12000.0;
+        else{
+            if(sceneHour<20.0||sceneHour>=22.0)return 0;
+            double seg=(sceneHour-20.0)*10.0;
+            phase=seg-Math.floor(seg);
+        }
+        double f=Math.min(phase/0.18,(1.0-phase)/0.18);
+        f=Math.max(0,Math.min(1,f));
+        return f*f*(3-2*f);
+    }
     public static double gwangbokJetProgress(int month,int day,
             double sceneHour,boolean sim,long nowMs){
         if(sim){
@@ -1933,6 +2866,20 @@ public final class LiveLogic {
             Float.isNaN(showerFactor)?0f:showerFactor));
         return Math.round(420000L-(420000L-70000L)*f);
     }
+    /** v4.0.14 redup atmosfer motif hari libur 0,35..1:
+     *  hujan deras/badai/kabut pekat meredupkan motif supaya
+     *  tidak menyala seperti stiker; cuaca biasa = 1. */
+    public static float holidayWeatherDim(int weatherCode,
+            float fogF,float rainF,float stormF){
+        float fog=Float.isNaN(fogF)?0f:Math.max(0f,Math.min(1f,fogF));
+        float rain=Float.isNaN(rainF)?0f:Math.max(0f,Math.min(1f,rainF));
+        float storm=Float.isNaN(stormF)?0f:Math.max(0f,Math.min(1f,stormF));
+        float heavy=stormIntensityOf(weatherCode);
+        if(weatherCode==45||weatherCode==48)fog=Math.max(fog,0.8f);
+        float dim=1f-Math.max(Math.max(storm,heavy)*0.55f,
+            Math.max(fog*0.45f,rain*0.35f));
+        return Math.max(0.35f,Math.min(1f,dim));
+    }
     /** Hari libur bertahap: motif pendahulu dipasang 2 hari
      *  sebelum (35%) -> 1 hari sebelum (65%) -> hari H motif
      *  penuh seperti semula (faktor di sini 0, renderer
@@ -2105,11 +3052,14 @@ public final class LiveLogic {
             double drawEmaMs,long dwellMs){
         final long T60=16_666_667L, T30=33_333_333L;
         if(Double.isNaN(drawEmaMs))return currentNs>0?currentNs:T60;
+        // v4.0.21 dwell diperpanjang: transisi 60<->30 yang
+        // terlalu sering terasa sebagai flicker/judder di
+        // wallpaper terpasang; target harus stabil lama.
         if(currentNs<=T60){
-            if(drawEmaMs>14.0&&dwellMs>=1500)return T30;
+            if(drawEmaMs>15.0&&dwellMs>=2500)return T30;
             return T60;
         }
-        if(drawEmaMs<7.5&&dwellMs>=3000)return T60;
+        if(drawEmaMs<6.5&&dwellMs>=6000)return T60;
         return T30;
     }
     /** Kuantisasi warna langit 5-bit/kanal: gradien langit
@@ -2182,8 +3132,9 @@ public final class LiveLogic {
     }
     /** v4.0.9 proporsi menara transmisi kedua terhadap Namsan
      *  (tinggi dari puncak antena ke kaki bukit): lebih pendek
-     *  seperti foto, sekitar setengah. Murni supaya teruji. */
+     *  seperti foto, sekitar setengah; v4.0.21 digeser lebih
+     * dekat Namsan dan diperbesar atas permintaan Wahyu. */
     public static double secondTowerRatio409(){
-        return (0.725-0.492)/(0.799-0.230);
+        return (0.752-0.455)/(0.799-0.230);
     }
 }

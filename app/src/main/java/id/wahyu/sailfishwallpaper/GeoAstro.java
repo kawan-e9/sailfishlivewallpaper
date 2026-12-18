@@ -103,7 +103,7 @@ final class GeoAstro {
         double ra=Math.atan2(Math.cos(epsR)*Math.sin(lamR),Math.cos(lamR));
         double dec=Math.asin(Math.max(-1,Math.min(1,
             Math.sin(epsR)*Math.sin(lamR))));
-        double lst=Math.toRadians(SceneRenderer.lstHours(ms,lon)*15.0);
+        double lst=Math.toRadians(LiveLogic.lstHours(ms,lon)*15.0);
         double ha=lst-ra;
         double phi=Math.toRadians(lat);
         double alt=Math.asin(Math.max(-1,Math.min(1,
@@ -142,7 +142,7 @@ final class GeoAstro {
         return String.format(Locale.ROOT,
             "Siang %dj %02dm · tengah hari matahari %02d:%02d · sidereal %.2fj",
             h,m,(int)noon,(int)((noon%1)*60),
-            SceneRenderer.lstHours(cal.getTimeInMillis(),lon));
+            LiveLogic.lstHours(cal.getTimeInMillis(),lon));
     }
     /** Menit lokal saat ketinggian matahari menyilang alt
      *  target (pagi naik / petang turun), -1 bila tidak ada.
@@ -227,6 +227,6 @@ final class GeoAstro {
             +sunriseAzimuthLine(cal,lat,lon)+"\n"
             +String.format(Locale.ROOT,
                 "Kubah langit: LST %.2fj \u00b7 bintang bergeser timur\u2192barat",
-                SceneRenderer.lstHours(ms,lon));
+                LiveLogic.lstHours(ms,lon));
     }
 }

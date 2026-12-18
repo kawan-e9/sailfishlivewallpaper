@@ -631,8 +631,18 @@ public final class LiveLogicTest {
             "bendera tenang tidak berkibar");
         near(0.0,LiveLogic.flagWindFactor(2),0.001,
             "bendera angin 2 km/jam masih menggantung");
-        isTrue(LiveLogic.flagWindFactor(8)>0.2
-            &&LiveLogic.flagWindFactor(8)<0.4,"bendera sepoi terangkat");
+        isTrue(LiveLogic.flagWindFactor(8)>0.1
+            &&LiveLogic.flagWindFactor(8)<0.3,"bendera sepoi terangkat");
+        isTrue(LiveLogic.flagWindFactor(18)>0.6
+            &&LiveLogic.flagWindFactor(18)<0.9
+            &&LiveLogic.flagWindFactor(18)>LiveLogic.flagWindFactor(8),
+            "bendera angin kencang berkibar kuat");
+        isTrue(LiveLogic.flagHalfMast("Hyeonchungil")
+            &&!LiveLogic.flagHalfMast("Samiljeol")
+            &&!LiveLogic.flagHalfMast("Gwangbokjeol")
+            &&!LiveLogic.flagHalfMast("Hangeul")
+            &&!LiveLogic.flagHalfMast(null),
+            "setengah tiang hanya Hyeonchungil");
         near(1.0,LiveLogic.flagWindFactor(30),0.001,
             "bendera berangin berkibar penuh");
         near(0.0,LiveLogic.flagWindFactor(Double.NaN),0.001,
@@ -652,8 +662,50 @@ public final class LiveLogicTest {
             "kembang api mereda sesudah 00.00");
         near(0.0,LiveLogic.fireworksIntensity(1,1,1.0),0.001,
             "kembang api berhenti 01.00");
+        isTrue(LiveLogic.gwangbokYears(2026)==81
+            &&LiveLogic.gwangbokYears(1945)==0,
+            "tahun Gwangbokjeol dari 1945");
+        isTrue(LiveLogic.gwangbokDroneVisible(20.0,false)
+            &&LiveLogic.gwangbokDroneVisible(21.99,false)
+            &&!LiveLogic.gwangbokDroneVisible(19.99,false)
+            &&!LiveLogic.gwangbokDroneVisible(22.0,false)
+            &&LiveLogic.gwangbokDroneVisible(12.0,true),
+            "drone Gwangbokjeol jam 20-22");
+        isTrue(LiveLogic.gwangbokDroneVariation(20.0,false,0)==0
+            &&LiveLogic.gwangbokDroneVariation(20.11,false,0)==1
+            &&LiveLogic.gwangbokDroneVariation(20.21,false,0)==2
+            &&LiveLogic.gwangbokDroneVariation(20.31,false,0)==3
+            &&LiveLogic.gwangbokDroneVariation(20.41,false,0)==4
+            &&LiveLogic.gwangbokDroneVariation(20.51,false,0)==0
+            &&LiveLogic.gwangbokDroneVariation(12.0,true,24000L)==2,
+            "variasi drone tulisan bendera istana mugunghwa namsan");
+        isTrue(LiveLogic.gwangbokDroneFade(20.0,false,0)==0
+            &&LiveLogic.gwangbokDroneFade(20.05,false,0)>0.9
+            &&LiveLogic.gwangbokDroneFade(20.099,false,0)<0.1,
+            "cahaya drone muncul bertahap tidak langsung");
         near(0.0,LiveLogic.fireworksIntensity(6,15,0.0),0.001,
             "tidak ada kembang api di luar tahun baru");
+        isTrue(LiveLogic.newYearCountdown(12,31,86390/3600.0,false,0)==10
+            &&LiveLogic.newYearCountdown(12,31,86395/3600.0,false,0)==5
+            &&LiveLogic.newYearCountdown(12,31,86399.5/3600.0,false,0)==1
+            &&LiveLogic.newYearCountdown(12,31,86389/3600.0,false,0)==-1
+            &&LiveLogic.newYearCountdown(1,1,0,false,0)==-1,
+            "countdown drone 23.59.50 angka 10 ke 1");
+        isTrue(LiveLogic.newYearHappyFade(1,1,0,false,0)==0
+            &&LiveLogic.newYearHappyFade(1,1,2/3600.0,false,0)>0.9
+            &&LiveLogic.newYearHappyFade(1,1,9/3600.0,false,0)==0
+            &&LiveLogic.newYearHappyFade(12,31,23.99,false,0)==0,
+            "drone Happy New Year tepat sesudah countdown");
+        isTrue(LiveLogic.newYearGrandProgress(1,1,2.9/3600.0,false,0)==-1
+            &&LiveLogic.newYearGrandProgress(1,1,3/3600.0,false,0)==0
+            &&LiveLogic.newYearGrandProgress(1,1,6.5/3600.0,false,0)>0.4
+            &&LiveLogic.newYearGrandProgress(1,1,10/3600.0,false,0)==-1,
+            "hanabi raksasa meluncur sesudah ucapan drone");
+        isTrue(LiveLogic.newYearFireworksPaused(12,31,86395/3600.0,false,0)
+            &&LiveLogic.newYearFireworksPaused(1,1,1/3600.0,false,0)
+            &&!LiveLogic.newYearFireworksPaused(1,1,5/3600.0,false,0)
+            &&!LiveLogic.newYearFireworksPaused(12,31,23.5,false,0),
+            "hanabi biasa jeda selama countdown dan ucapan");
         isTrue(LiveLogic.koreanGreeting("Chuseok")!=null
             &&LiveLogic.koreanGreeting("Natal")!=null
             &&LiveLogic.koreanGreeting("BukanHari")==null
@@ -1175,6 +1227,104 @@ public final class LiveLogicTest {
             "malam penuh bulan tinggi tampil");
         near(0.0,LiveLogic.moonNightFade(-10,-5),0.001,
             "bulan di bawah cakrawala tidak digambar");
+        // v4.0.17 bug krusial matahari malam/bertumpuk
+        near(0.0,LiveLogic.sunDiscFade(-0.8),0.001,
+            "matahari tenggelam: cakram hilang total");
+        near(0.0,LiveLogic.sunDiscFade(-6),0.001,
+            "malam: tidak ada matahari oranye");
+        near(1.0,LiveLogic.sunDiscFade(5),0.001,
+            "siang: cakram matahari penuh");
+        boolean neverBoth=true;
+        for(double alt=-12;alt<=12;alt+=0.25)
+            if(LiveLogic.sunDiscFade(alt)>0.01f
+                &&LiveLogic.moonNightFade(alt,30)>0.01f)
+                neverBoth=false;
+        isTrue(neverBoth,
+            "matahari dan bulan tidak pernah tampil bersama");
+        // v4.0.19 bulan menyatu langit gradasi bergerak
+        isTrue(LiveLogic.moonSkyAlpha(35,0)<0.4f
+            &&LiveLogic.moonSkyAlpha(35,0)>0.2f,
+            "bulan siang alpha rendah menyatu langit");
+        isTrue(LiveLogic.moonSkyAlpha(0,0)>0.5f
+            &&LiveLogic.moonSkyAlpha(0,0)<0.75f,
+            "bulan senja alpha menengah");
+        near(1.0,LiveLogic.moonSkyAlpha(-16,0),0.001,
+            "bulan malam alpha penuh");
+        isTrue(LiveLogic.moonSkyAlpha(-16,0.9)
+            <0.35f*LiveLogic.moonSkyAlpha(-16,0),
+            "awan tebal menipiskan bulan kuat");
+        isTrue(LiveLogic.moonSkyGlow(35,0)<0.1f,
+            "siang tanpa halo bulan tebal");
+        isTrue(LiveLogic.moonSkyGlow(0,0)>0.2f
+            &&LiveLogic.moonSkyGlow(-16,0)>0.75f,
+            "glow bulan tumbuh senja ke malam");
+        isTrue(LiveLogic.moonSkyGlow(-16,1)
+            <LiveLogic.moonSkyGlow(-16,0),
+            "mendung penuh meredam glow bulan");
+        int tintDay=LiveLogic.moonSkyTint(35);
+        int tintDusk=LiveLogic.moonSkyTint(1);
+        int tintNight=LiveLogic.moonSkyTint(-16);
+        isTrue(((tintDay)&0xFF)>((tintDay>>16)&0xFF),
+            "tint siang biru-keperakan (biru>merah)");
+        isTrue(((tintDusk>>16)&0xFF)>((tintDusk)&0xFF)+20,
+            "tint senja krem-persik hangat");
+        isTrue(((tintNight>>16)&0xFF)>=240
+            &&((tintNight)&0xFF)>=210,
+            "tint malam krem-perak terang");
+        boolean moonMono=true; float prevA=-1f,prevG=-1f;
+        for(double alt=30;alt>=-18;alt-=0.5){
+            float a=LiveLogic.moonSkyAlpha(alt,0.1);
+            float g=LiveLogic.moonSkyGlow(alt,0.1);
+            if(a<prevA-0.001f||g<prevG-0.001f)moonMono=false;
+            prevA=a; prevG=g;
+        }
+        isTrue(moonMono,"alpha+glow bulan monoton saat scrub senja");
+        near(0,LiveLogic.celestialSeparationDeg(20,180,20,180),
+            0.001,"separasi benda sama nol");
+        near(90,LiveLogic.celestialSeparationDeg(0,90,0,180),
+            0.01,"separasi alt-az siku-siku");
+        near(0.0,LiveLogic.moonSkyFade(5,20,5),0.001,
+            "bulan menumpuk matahari disembunyikan");
+        near(1.0,LiveLogic.moonSkyFade(5,20,60),0.001,
+            "bulan jauh dari matahari tampil siang");
+        near(1.0,LiveLogic.moonSkyFade(-6,20,5),0.001,
+            "matahari tenggelam bulan bebas di titik sama");
+        near(0.0,LiveLogic.moonSkyFade(-16,-5,90),0.001,
+            "bulan bawah cakrawala tetap hilang");
+        isTrue(LiveLogic.moonSkyAlpha(Double.NaN,0)==0f
+            &&LiveLogic.moonSkyGlow(Double.NaN,0)==0f,
+            "elevasi NaN bulan aman hilang");
+        // v4.0.19b langit mengikuti bulan + bintang menghindar
+        isTrue(LiveLogic.moonSkyLight(-16,0,1,40)>0.8f,
+            "purnama malam langit sekitar bulan terang");
+        isTrue(LiveLogic.moonSkyLight(35,0,1,40)<0.1f,
+            "siang langit bulan nyaris nol");
+        isTrue(LiveLogic.moonSkyLight(-16,0,1,40)
+            >LiveLogic.moonSkyLight(-16,0,0.2,40),
+            "fase penuh lebih terang dari sabit");
+        isTrue(LiveLogic.moonSkyLight(-16,0,1,4)
+            >=LiveLogic.moonSkyLight(-16,0,1,50),
+            "bulan rendah horizon menyala lembut");
+        isTrue(LiveLogic.moonSkyLight(-16,0.95,1,40)
+            <0.4f*LiveLogic.moonSkyLight(-16,0,1,40),
+            "awan tebal meredam langit bulan");
+        isTrue(LiveLogic.moonSkyLight(Double.NaN,0,1,40)==0f,
+            "langit bulan NaN aman");
+        near(0.0,LiveLogic.starMoonDim(0.5,1f),0.001,
+            "bintang di cakram bulan hilang");
+        near(0.0,LiveLogic.starMoonDim(2.2,1f),0.001,
+            "bintang di glow dekat bulan hilang");
+        near(1.0,LiveLogic.starMoonDim(7.0,1f),0.001,
+            "bintang jauh dari bulan penuh");
+        near(1.0,LiveLogic.starMoonDim(0.5,0f),0.001,
+            "bulan redup bintang tidak diganggu");
+        boolean starMono=true; float prevD=-1f;
+        for(double dd=0;dd<=9;dd+=0.25){
+            float v=LiveLogic.starMoonDim(dd,0.9f);
+            if(v<prevD-0.001f)starMono=false;
+            prevD=v;
+        }
+        isTrue(starMono,"bintang pulih kontinu menjauhi bulan");
         near(0.5,LiveLogic.azimuthScreenX(Double.NaN,37.57),0.001,
             "azimuth NaN aman tengah");
         // v4.0.4 paket kecil + gerhana + bulan istimewa
@@ -1306,19 +1456,26 @@ public final class LiveLogicTest {
             &&LiveLogic.drawEmaUpdate(10,Double.NaN)<10
             &&LiveLogic.drawEmaUpdate(10,10000)<=17.2,
             "EMA waktu draw stabil + clamp sampel macet");
-        isTrue(LiveLogic.adaptiveFrameTargetNs(16666667L,20,2000)
+        isTrue(LiveLogic.adaptiveFrameTargetNs(16666667L,20,3000)
                 ==33333333L
-            &&LiveLogic.adaptiveFrameTargetNs(16666667L,20,500)
+            &&LiveLogic.adaptiveFrameTargetNs(16666667L,20,2000)
                 ==16666667L
-            &&LiveLogic.adaptiveFrameTargetNs(16666667L,8,5000)
+            &&LiveLogic.adaptiveFrameTargetNs(16666667L,14,9000)
+                ==16666667L
+            &&LiveLogic.adaptiveFrameTargetNs(33333333L,5,7000)
                 ==16666667L
             &&LiveLogic.adaptiveFrameTargetNs(33333333L,5,4000)
-                ==16666667L
+                ==33333333L
             &&LiveLogic.adaptiveFrameTargetNs(33333333L,10,9000)
                 ==33333333L
             &&LiveLogic.adaptiveFrameTargetNs(33333333L,
                 Double.NaN,9000)==33333333L,
             "pacing adaptif 60 turun 30 rata, naik lagi hysteresis");
+        // sensor cahaya dibuang v4.0.21: tidak ada dim lux
+        isTrue(LiveLogic.quantizeSkyColor(0xFFFFFFFF)==0xFFF8F8F8,
+            "kuantisasi putih langit");
+        isTrue(LiveLogic.quantizeSkyColor(0xFF123456)==0xFF103050,
+            "kuantisasi warna gelap langit");
         isTrue(LiveLogic.quantizeSkyColor(0xFF3D7FB8)==0xFF3878B8
             &&LiveLogic.quantizeSkyColor(0xFF000000)==0xFF000000,
             "kuantisasi warna langit cache gradien");
@@ -1355,9 +1512,356 @@ public final class LiveLogicTest {
             &&LiveLogic.namsanSilhouette409(0.06)>0.3
             &&LiveLogic.namsanSilhouette409(0.06)<0.9,
             "siluet Namsan puncak di horizon, nol siang/malam");
-        isTrue(LiveLogic.secondTowerRatio409()>0.36
-            &&LiveLogic.secondTowerRatio409()<0.46,
-            "menara samping kecil proporsional v4.0.10, tidak kegedean");
+        isTrue(LiveLogic.secondTowerRatio409()>0.48
+            &&LiveLogic.secondTowerRatio409()<0.56,
+            "menara samping lebih dekat/besar v4.0.21, tetap di bawah Namsan");
+        // v4.0.14 motif libur meredup ikut atmosfer + satu tema
+        near(1.0,LiveLogic.holidayWeatherDim(0,0f,0f,0f),0.001,
+            "cuaca cerah motif libur tidak diredupkan");
+        isTrue(LiveLogic.holidayWeatherDim(95,0f,1f,1f)<0.55f
+            &&LiveLogic.holidayWeatherDim(45,1f,0f,0f)<0.75f
+            &&LiveLogic.holidayWeatherDim(65,0f,1f,0f)<0.85f,
+            "badai/kabut/hujan deras meredupkan motif libur");
+        eq("Chuseok",LiveLogic.holidayTableName("KR",2028,10,3),
+            "tabrakan Chuseok/Gaecheonjeol satu tema saja");
+        eq("Gaecheonjeol",LiveLogic.holidayTableName("KR",2026,10,3),
+            "Gaecheonjeol tahun tanpa tabrakan");
+        // v4.0.21 Blok 3 resolver prioritas solar+lunar satu engine
+        isTrue(LiveLogic.koreaHolidayCandidates(2028,10,3).length==2,
+            "kandidat tabrakan 2028 terkumpul dua-duanya");
+        isTrue(LiveLogic.koreaHolidayPriority("Seollal")
+            >LiveLogic.koreaHolidayPriority("Chuseok")
+            &&LiveLogic.koreaHolidayPriority("Chuseok")
+            >LiveLogic.koreaHolidayPriority("Buddha")
+            &&LiveLogic.koreaHolidayPriority("Buddha")
+            >LiveLogic.koreaHolidayPriority("Daeboreum")
+            &&LiveLogic.koreaHolidayPriority("Daeboreum")
+            >LiveLogic.koreaHolidayPriority("Gwangbokjeol")
+            &&LiveLogic.koreaHolidayPriority("Gwangbokjeol")
+            >LiveLogic.koreaHolidayPriority("Dongji"),
+            "urutan prioritas Seollal>Chuseok>Yeondeunghoe>Daeboreum>nasional>Dongji");
+        eq("Chuseok",LiveLogic.resolveKoreaHoliday(2028,10,3,
+            "Gaecheonjeol"),"live nasional tidak menutupi Chuseok");
+        eq("Seollal",LiveLogic.resolveHolidayName("KR",2026,2,17,
+            "Tahun Baru"),"resolver satu suara Seollal menang");
+        eq(null,LiveLogic.resolveKoreaHoliday(2026,6,22,
+            "Substitute Holiday"),"live tak dikenal tidak mengarang tema");
+        // crossfade H-1/H/H+1/H+2 perayaan besar
+        near(0.65,LiveLogic.koreaHolidayCrossfade(2026,9,24),0.001,
+            "H-1 Chuseok lampion dipasang 0,65");
+        near(1.0,LiveLogic.koreaHolidayCrossfade(2026,9,25),0.001,
+            "hari H Chuseok penuh");
+        near(0.45,LiveLogic.koreaHolidayCrossfade(2026,9,26),0.001,
+            "H+1 Chuseok dibongkar 0,45");
+        near(0.30,LiveLogic.koreaHolidayCrossfade(2026,9,27),0.001,
+            "H+2 Chuseok besar masih 0,30");
+        near(0.0,LiveLogic.koreaHolidayCrossfade(2026,9,28),0.001,
+            "H+3 jendela selesai");
+        eq("Chuseok",LiveLogic.koreaHolidayWindowName(2026,9,24),
+            "nama jendela H-1 satu suara");
+        eq(null,LiveLogic.koreaHolidayWindowName(2026,6,22),
+            "hari biasa tanpa jendela perayaan");
+        // lampion menempel tiang hanya perayaan lampion + anti layangan
+        isTrue(LiveLogic.lanternAttachMode("Buddha")
+            &&LiveLogic.lanternAttachMode("Daeboreum")
+            &&LiveLogic.lanternAttachMode("Seollal")
+            &&!LiveLogic.lanternAttachMode("Hari Anak")
+            &&!LiveLogic.lanternAttachMode(null),
+            "lanternAttachMode hanya perayaan lampion");
+        isTrue(LiveLogic.kiteSuppressedByLanterns("Seollal")
+            &&!LiveLogic.kiteSuppressedByLanterns("Hari Anak"),
+            "layangan ditahan saat lampion jalur aktif");
+        // Blok 1 campuran musim vegetasi kontinu ternormalisasi
+        {
+            float[] mixOct=LiveLogic.vegetationSeasonMix(301);
+            float[] mixJul=LiveLogic.vegetationSeasonMix(209);
+            float sum=0; for(float v:mixOct)sum+=v;
+            near(1.0,sum,0.01,"campuran musim vegetasi ternormalisasi");
+            isTrue(mixOct[3]>0.6f&&mixJul[2]>0.6f,
+                "vegetasi gugur dominan Okt, panas dominan Jul");
+            float[] mixJan=LiveLogic.vegetationSeasonMix(20);
+            isTrue(mixJan[0]>0.6f,
+                "vegetasi dingin dominan Jan (kecoklatan+salju)");
+            isTrue(LiveLogic.lanternAttachMode("Chuseok")
+                &&LiveLogic.lanternAttachMode("Dongji"),
+                "event Korea Chuseok/Dongji lampion menempel tiang");
+        }
+        // v4.0.18 konteks scene satu suara: chip Korea saja dari
+        // perangkat tropis mengubah koordinat/zona/terbit semua
+        {
+            long now418=1765940400000L; // 2025-12-17 UTC
+            LiveLogic.SceneContext kr=LiveLogic.sceneContext(
+                "KR",-6.2,106.8,7,now418,19.5,351,-1,-1,0,null);
+            isTrue(kr.lat==37.5665&&kr.lon==126.9780
+                &&"Asia/Seoul".equals(kr.timeZoneId)
+                &&kr.tzOffsetHours==9&&kr.hour==19.5
+                &&kr.sunset>16.5&&kr.sunset<18.5&&!kr.isDay(),
+                "konteks Korea Seoul penuh walau perangkat tropis");
+            LiveLogic.SceneContext jp=LiveLogic.sceneContext(
+                "JP",-6.2,106.8,7,now418,19.5,351,-1,-1,0,null);
+            isTrue(jp.lat==35.6762&&jp.lon==139.6503
+                &&"Asia/Tokyo".equals(jp.timeZoneId)
+                &&jp.sunset<kr.sunset,
+                "konteks Jepang Tokyo, tenggelam lebih awal Seoul");
+            LiveLogic.SceneContext ot=LiveLogic.sceneContext(
+                "OTHER",-6.2,106.8,7,now418,12,351,-1,-1,0,null);
+            isTrue(ot.lat==-6.2&&Math.abs(ot.lon-106.8)<0.001
+                &&ot.timeZoneId==null&&ot.isDay(),
+                "Mercusuar tetap koordinat/zona perangkat");
+            // musim panas 18:31 Seoul: matahari masih di atas
+            // horizon DAN konteks menyatakan siang (satu suara)
+            LiveLogic.SceneContext sum=LiveLogic.sceneContext(
+                "KR",-6.2,106.8,7,now418,12,351,18.52,-1,0,"summer");
+            isTrue(sum.isDay()&&sum.sunset>19.3
+                &&LiveLogic.solarAltitudeDeg(sum.epochMs,
+                    sum.lat,sum.lon)>-2,
+                "musim panas 18:31 konteks+ elevasi sama-sama siang");
+            LiveLogic.SceneContext win=LiveLogic.sceneContext(
+                "KR",-6.2,106.8,7,now418,12,351,18.52,-1,0,"winter");
+            isTrue(!win.isDay()&&win.sunset<18.0
+                &&LiveLogic.solarAltitudeDeg(win.epochMs,
+                    win.lat,win.lon)<0,
+                "musim dingin 18:31 konteks+elevasi sama-sama malam");
+            // putar tahun batas bulan kontinu: 31 Jan -> 1 Feb
+            // epoch maju tepat selisih pecahan, bukan lompat
+            LiveLogic.SceneContext a=LiveLogic.sceneContext(
+                "KR",0,0,9,now418,12,351,12,31.9,1,"winter");
+            LiveLogic.SceneContext b=LiveLogic.sceneContext(
+                "KR",0,0,9,now418,12,351,12,32.1,2,"winter");
+            isTrue(Math.abs((b.epochMs-a.epochMs)
+                    -Math.round(0.2*86400000.0))<1000
+                &&Math.abs(b.dayOfYear-a.dayOfYear-0.2)<0.001,
+                "putar tahun batas bulan efemeris kontinu");
+            near(0,LiveLogic.lstHours(now418,126.978)
+                -LiveLogic.lstHours(now418,126.978),0.001,
+                "LST konteks scene deterministik");
+        }
+        // v4.0.18 snapshot chip: restore utuh + aturan urutan
+        {
+            LiveLogic.SimState before=new LiveLogic.SimState();
+            before.country="JP"; before.weather=61;
+            before.weatherValue="61:80:15"; before.season="autumn";
+            before.month=10; before.previewHour=16;
+            before.moon=0.25;
+            LiveLogic.SimState cur=before.copy();
+            cur.country="KR"; cur.weather=0; cur.moon=0.5;
+            cur.previewHour=21; cur.moonKind="blood";
+            cur.copyFrom(before);
+            isTrue(cur.sameAs(before)&&cur.moonKind==null,
+                "snapshot Asli memulihkan keadaan sebelum paksa");
+            isTrue(LiveLogic.weatherForcesContext(true,false,false)
+                &&LiveLogic.weatherForcesContext(false,true,false)
+                &&LiveLogic.weatherForcesContext(false,false,true)
+                &&!LiveLogic.weatherForcesContext(false,false,false),
+                "cuaca khusus Kasagumo/Embun/Hwangsa memaksa konteks");
+            isTrue(LiveLogic.seasonChoiceClearsSnow("spring",71)
+                &&LiveLogic.seasonChoiceClearsSnow("summer",85)
+                &&!LiveLogic.seasonChoiceClearsSnow("winter",71)
+                &&!LiveLogic.seasonChoiceClearsSnow("spring",61),
+                "Salju lalu Semi dibersihkan, dingin tetap salju");
+            isTrue(LiveLogic.countryChoiceClearsWeather(
+                    "KR",true,false)
+                &&LiveLogic.countryChoiceClearsWeather(
+                    "JP",false,true)
+                &&!LiveLogic.countryChoiceClearsWeather(
+                    "JP",true,false)
+                &&!LiveLogic.countryChoiceClearsWeather(
+                    "KR",false,true),
+                "Kasagumo lalu Korea / Hwangsa lalu Jepang jujur");
+            LiveLogic.SimState st=new LiveLogic.SimState();
+            st.previewHour=21; st.country="KR";
+            st.weatherValue="0:5:8"; st.month=0;
+            isTrue(LiveLogic.simChipSelected("hour","21",st,null)
+                &&!LiveLogic.simChipSelected("hour","12",st,null)
+                &&LiveLogic.simChipSelected("country","KR",st,null)
+                &&LiveLogic.simChipSelected("vegmonth","0",st,null)
+                &&LiveLogic.simChipSelected("season","",st,null),
+                "highlight chip jam + negara + bulan Asli");
+        }
+
+        // ===== v4.0.20 satu sumber waktu aktif + bulan/
+        // bintang bergerak astronomi =====
+        {
+            long real=1797500000000L;
+            isTrue(LiveLogic.effectiveTimeMs(real,7200000L,false)==real,
+                "simulasi mati effectiveTimeMs = waktu asli");
+            long target=real+7200000L;
+            long off=LiveLogic.resolveScrubOffsetMs(0,0,target,real,true);
+            isTrue(off==7200000L
+                &&LiveLogic.effectiveTimeMs(real,off,true)==target,
+                "scrub menjagkar offset ke target");
+            // frame berikutnya target membeku (jam pratinjau
+            // tetap) tetapi waktu efektif maju mengikuti dt
+            long off2=LiveLogic.resolveScrubOffsetMs(off,target,
+                target,real+60000L,true);
+            isTrue(off2==off&&LiveLogic.effectiveTimeMs(
+                    real+60000L,off2,true)==target+60000L,
+                "jam pratinjau tetap: effectiveTimeMs terus maju");
+            // scrub baru +4 jam menjagkar ulang
+            long off3=LiveLogic.resolveScrubOffsetMs(off2,target,
+                target+4*3600000L,real+61000L,true);
+            isTrue(LiveLogic.effectiveTimeMs(real+61000L,off3,true)
+                    ==target+4*3600000L,
+                "scrub +4 jam menjagkar ulang offset");
+            isTrue(LiveLogic.resolveScrubOffsetMs(off3,target,
+                    target,real,false)==0L,
+                "simulasi mati offset kembali 0");
+            // bulan Seoul 2026-12-18 18:30 vs 22:30 KST:
+            // az/el berubah nyata, x/y layar bergeser
+            double[] m1=new double[2],m2=new double[2];
+            LiveLogic.moonAltAzDeg(1797586200000L,37.5665,126.9780,m1);
+            LiveLogic.moonAltAzDeg(1797600600000L,37.5665,126.9780,m2);
+            isTrue(m1[0]>40&&m2[0]>25&&m2[1]-m1[1]>60,
+                "bulan 18:30->22:30 az/el bergerak nyata");
+            isTrue(LiveLogic.azimuthScreenX(m2[1],37.5665)
+                    -LiveLogic.azimuthScreenX(m1[1],37.5665)>0.2
+                &&LiveLogic.altitudeScreenY(m2[0])
+                    -LiveLogic.altitudeScreenY(m1[0])>0.05,
+                "posisi layar bulan bergeser kanan-turun");
+            // di bawah horizon alpha nol (tanpa clamp posisi)
+            isTrue(LiveLogic.celestialAltFade(-5)==0f
+                &&LiveLogic.moonSkyFade(-10,-5,90)==0f,
+                "bulan di bawah horizon alpha 0");
+            // bintang/rasi: LST maju ~4 jam dalam 4 jam,
+            // alt/az bintang berubah (rotasi sidereal)
+            double lst1=LiveLogic.lstHours(1797586200000L,126.9780);
+            double lst2=LiveLogic.lstHours(1797600600000L,126.9780);
+            double lstDiff=((lst2-lst1)%24+24)%24;
+            isTrue(lstDiff>3.9&&lstDiff<4.1,
+                "LST maju 4 jam mengikuti effectiveTimeMs");
+            double[] s1=LiveLogic.starAltAz(5.92,-1.94,37.5665,lst1);
+            double[] s2=LiveLogic.starAltAz(5.92,-1.94,37.5665,lst2);
+            isTrue(Math.abs(s2[1]-s1[1])>30||Math.abs(s2[0]-s1[0])>20,
+                "rasi berotasi: alt/az bintang berubah");
+            near(0,LiveLogic.starParallaxX(0.5f,1080),0.001,
+                "parallax bintang tengah nol");
+            isTrue(LiveLogic.starParallaxX(1f,1080)>0
+                &&LiveLogic.starParallaxX(0f,1080)<0
+                &&LiveLogic.starParallaxX(1f,1080)<=11,
+                "parallax bintang tipis maks 1% lebar");
+        }
+        // ===== v4.0.20 ranting + magpie hidup ikut angin =====
+        {
+            // angin utara/selatan (windEast=0) tidak lagi
+            // menolkan ayunan; amplitudo naik ikut angin/badai
+            double calm=0,strong=0,storm=0;
+            for(long t=0;t<30000;t+=250){
+                calm=Math.max(calm,Math.abs(
+                    LiveLogic.branchSwayDeg420(t,3,1,0,0)));
+                strong=Math.max(strong,Math.abs(
+                    LiveLogic.branchSwayDeg420(t,24,10,0.8,0)));
+                storm=Math.max(storm,Math.abs(
+                    LiveLogic.branchSwayDeg420(t,44,18,0.9,1)));
+            }
+            isTrue(calm>0.35&&calm<1.1,
+                "ranting tenang tetap berayun tipis walau windEast=0");
+            isTrue(strong>calm*1.6&&storm>strong
+                &&storm<=2.6,
+                "ayunan ranting membesar ikut angin+gust+badai");
+            isTrue(LiveLogic.branchSwayDeg420(1000,20,8,-1,0)
+                    *LiveLogic.branchSwayDeg420(1000,20,8,1,0)<0,
+                "arah angin membalik tanda ayunan ranting");
+            // anchor magpie = rotasi pivot yang sama persis:
+            // jarak ke pivot kekal, posisi benar-benar bergeser
+            float[] off=new float[2];
+            LiveLogic.branchAnchorOffset420(2.0,282,178,off);
+            double dist=Math.hypot(282+off[0],178+off[1]);
+            isTrue(Math.abs(off[0])+Math.abs(off[1])>5
+                &&Math.abs(dist-Math.hypot(282,178))<0.01,
+                "anchor magpie menempel pivot ranting, ikut bergeser");
+            LiveLogic.branchAnchorOffset420(0,282,178,off);
+            isTrue(off[0]==0&&off[1]==0,
+                "sway nol anchor magpie diam di titik hinggap");
+            // flutter daun + bob/ekor magpie membesar ikut angin
+            double flCalm=0,flStorm=0,bobCalm=0,bobStorm=0;
+            for(long t=0;t<20000;t+=200){
+                flCalm=Math.max(flCalm,Math.abs(
+                    LiveLogic.leafFlutter420(t,7,3,1,0)));
+                flStorm=Math.max(flStorm,Math.abs(
+                    LiveLogic.leafFlutter420(t,7,44,18,1)));
+                bobCalm=Math.max(bobCalm,Math.abs(
+                    LiveLogic.magpieBob420(t,3,1,0)));
+                bobStorm=Math.max(bobStorm,Math.abs(
+                    LiveLogic.magpieBob420(t,44,18,1)));
+            }
+            isTrue(flCalm>0.05&&flStorm>flCalm*2,
+                "daun flutter tipis saat tenang, nyata saat badai");
+            isTrue(bobCalm>0.0005&&bobStorm>bobCalm*1.8
+                &&bobStorm<0.006,
+                "bob magpie hidup ikut angin, tidak lepas ranting");
+            isTrue(LiveLogic.simWindKmhForCode420(95)
+                    >LiveLogic.simWindKmhForCode420(61)
+                &&LiveLogic.simWindKmhForCode420(61)
+                    >LiveLogic.simWindKmhForCode420(0),
+                "chip simulasi badai/hujan memberi angin nyata");
+            isTrue(!Double.isNaN(LiveLogic.branchSwayDeg420(
+                    1000,Double.NaN,Double.NaN,Double.NaN,Double.NaN)),
+                "sway ranting aman NaN");
+        }
+        {   // v4.0.21 Prompt Final resolver multi-scene
+            isTrue(LiveLogic.eventTier("KR","Chuseok")==2
+                &&LiveLogic.eventTier("KR","Dongji")==1
+                &&LiveLogic.eventTier("KR","Obon")==0,
+                "tier KR major/minor, event JP tidak bocor");
+            isTrue(LiveLogic.eventTier("JP","Obon")==2
+                &&LiveLogic.eventTier("JP","Tanabata")==1
+                &&LiveLogic.eventTier("JP","Chuseok")==0,
+                "tier JP major/minor, event KR tidak bocor");
+            isTrue(LiveLogic.eventTier("OTHER","Hari Mercusuar")==1
+                &&LiveLogic.eventTier("OTHER","Seollal")==0,
+                "Mercusuar hanya peringatan maritim minor");
+            eq("Chuseok",LiveLogic.resolveSceneEvent(
+                "KR",2028,10,3,"Gaecheonjeol"),
+                "tabrakan Chuseok/Gaecheonjeol satu event major");
+            eq(null,LiveLogic.resolveSceneEvent(
+                "OTHER",2026,9,25,"Chuseok"),
+                "Chuseok tidak bocor ke Mercusuar");
+            eq("Hari Pelaut",LiveLogic.resolveSceneEvent(
+                "OTHER",2026,6,25,null),"Hari Pelaut minor maritim");
+            isTrue(LiveLogic.isNthSunday(2026,8,16,8,3)
+                &&!LiveLogic.isNthSunday(2026,8,9,8,3),
+                "Hari Mercusuar Minggu ke-3 Agustus");
+            isTrue(LiveLogic.sceneEventState("KR",2026,9,25)==2
+                &&LiveLogic.sceneEventState("KR",2026,9,24)==1
+                &&LiveLogic.sceneEventState("KR",2026,7,1)==0,
+                "state EXACT/WINDOW/NORMAL Korea");
+            near(1.0,LiveLogic.sceneEventCrossfade(
+                "KR",2026,9,25),1e-6,"crossfade hari H penuh");
+            near(0.65,LiveLogic.sceneEventCrossfade(
+                "KR",2026,9,24),1e-6,"crossfade H-1 dipasang");
+            near(0.30,LiveLogic.sceneEventCrossfade(
+                "KR",2026,9,27),1e-6,"crossfade MAJOR H+2");
+            near(0.0,LiveLogic.sceneEventCrossfade(
+                "JP",2026,7,1),1e-6,"NORMAL_DAY ornamen off");
+            eq("Obon",LiveLogic.eventOverridePreset("JP","MAJOR"),
+                "preset Major Jepang Obon");
+            eq("Dongji",LiveLogic.eventOverridePreset("KR","MINOR"),
+                "preset Minor Korea Dongji");
+            eq(null,LiveLogic.eventOverridePreset("KR","OFF"),
+                "override Off tanpa preset");
+            isTrue(LiveLogic.lanternAllowed("Chuseok",0,0f,0f,0f)
+                &&!LiveLogic.lanternAllowed("Chuseok",95,0f,0f,1f)
+                &&!LiveLogic.lanternAllowed("Dongji",45,0.9f,0f,0f)
+                &&!LiveLogic.lanternAllowed("Hangeul",0,0f,0f,0f),
+                "lampion padam cuaca ekstrem dan hari biasa");
+            LiveLogic.SimState ss=new LiveLogic.SimState();
+            ss.eventOverride="MAJOR";
+            isTrue(LiveLogic.simChipSelected(
+                "eventoverride","MAJOR",ss,null)
+                &&!LiveLogic.simChipSelected(
+                "eventoverride","OFF",ss,null),
+                "chip override event ter-highlight benar");
+        }
+        {   // v4.0.21 lampion dahan sakura kembali
+            isTrue(LiveLogic.branchLanternMode("Seollal")
+                &&LiveLogic.branchLanternMode("Buddha")
+                &&LiveLogic.branchLanternMode("Chuseok")
+                &&LiveLogic.branchLanternMode("Dongji")
+                &&LiveLogic.branchLanternMode("Daeboreum")
+                &&!LiveLogic.branchLanternMode("Hangeul")
+                &&!LiveLogic.branchLanternMode(null),
+                "lampion dahan hanya perayaan lampion, hari biasa mati");
+        }
         System.out.println("Uji LiveLogic/LiveState: "+checks+" pemeriksaan, "
             +failures+" gagal");
         if(failures>0)System.exit(1);
