@@ -77,6 +77,12 @@ public final class LiveScheduler {
      *  LiveLogic.shouldReschedule). force=true hanya untuk
      *  boot/ganti paket/ganti jam/zona waktu. */
     public static void schedule(Context ctx,boolean force){
+        // dipanggil dari onResume/boot/widget/engine: kegagalan
+        // scheduler tidak boleh meng-crash pemanggilnya
+        try{ scheduleInternal(ctx,force); }
+        catch(Throwable ignored){}
+    }
+    private static void scheduleInternal(Context ctx,boolean force){
         Context app=ctx.getApplicationContext();
         if(!isWallpaperActive(app)){ cancelAll(app); return; }
         long now=System.currentTimeMillis();
@@ -91,10 +97,17 @@ public final class LiveScheduler {
             // tempo). Pasang ulang hanya bila waktu alarm
             // tercatat sudah lewat (hilang/terlewat).
             try{
+                if(alarms!=null)alarms.cancel(pi(app,REQ_HEART));
                 long nextAlarm=app.getSharedPreferences(
                     "sailfish_wallpaper",Context.MODE_PRIVATE)
                     .getLong("nextAlarmAt",0);
-                if(alarms!=null&&nextAlarm<=now){
+                // Hanya pasang ulang bila alarm benar-benar
+                // hilang (lewat satu siklus penuh). Memasang
+                // ulang tiap nextAlarm lewat membuat tick job /
+                // visibilitas terus memundurkan alarm 15 menit
+                // sehingga alarm tidak pernah jatuh tempo.
+                if(alarms!=null&&(nextAlarm==0
+                        ||nextAlarm<=now-15*60_000L)){
                     alarms.setInexactRepeating(AlarmManager.RTC,
                         now+15*60_000L,
                         AlarmManager.INTERVAL_FIFTEEN_MINUTES,
@@ -164,8 +177,9 @@ public final class LiveScheduler {
             if(done!=null)done.run();
             return;
         }
-        app.getSharedPreferences("sailfish_wallpaper",Context.MODE_PRIVATE)
+        try{ app.getSharedPreferences("sailfish_wallpaper",Context.MODE_PRIVATE)
             .edit().putLong("lastTick",System.currentTimeMillis()).apply();
+        }catch(Throwable ignored){}
         try{ schedule(app); }catch(Throwable ignored){}
         try{ redraw(app); }catch(Throwable ignored){}
         try{

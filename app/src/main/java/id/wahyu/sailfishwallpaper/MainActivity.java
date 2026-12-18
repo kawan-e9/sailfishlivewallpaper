@@ -82,8 +82,9 @@ public final class MainActivity extends Activity {
                 android.Manifest.permission.ACCESS_COARSE_LOCATION);
     }
     private void requestLocationPermission422(){
-        getSharedPreferences("sailfish_wallpaper",MODE_PRIVATE)
-            .edit().putBoolean("locPermAsked422",true).apply();
+        // flag locPermAsked422 dipasang di hasil permintaan:
+        // memasangnya sebelum dialog membuat permintaan yang
+        // terputus terbaca "ditolak permanen" selamanya.
         requestPermissions(new String[]{
             android.Manifest.permission.ACCESS_FINE_LOCATION,
             android.Manifest.permission.ACCESS_COARSE_LOCATION},805);
@@ -191,6 +192,15 @@ public final class MainActivity extends Activity {
     private final Choreographer.FrameCallback tickFrame=new Choreographer.FrameCallback(){
         public void doFrame(long t){
             if(!tickRunning)return;
+            // exception panel/simulasi tidak boleh membunuh
+            // aplikasi maupun rantai frame pratinjau
+            try{ tickFrameBody(t); }
+            catch(Throwable ignored){}
+            finally{
+                if(tickRunning)choreographer().postFrameCallback(tickFrame);
+            }
+        }
+        private void tickFrameBody(long t){
             long nowMs=System.currentTimeMillis();
             // v3.8.7 jari menggeser slider: gerak putar jeda, thumb
             // tidak dilawan setProgress (lastPlayMs tetap diperbarui
@@ -266,9 +276,9 @@ public final class MainActivity extends Activity {
                         invalidatePreview();
                     } }));
             }
-            if(tickRunning)choreographer().postFrameCallback(tickFrame);
         } }; // v3.0.7 pratinjau vsync, v3.8.1 maks 30 fps
     private final class PreviewView extends View {
+        private int drawFailStreak=0;
         private final SceneRenderer renderer=new SceneRenderer(MainActivity.this);
         private final List<SceneRenderer.Ripple> ripples=new ArrayList<>();
         PreviewView(Context c){super(c);}
@@ -307,16 +317,18 @@ public final class MainActivity extends Activity {
                     :Weather.place(MainActivity.this);
                 String mode=simActive()?"auto":Weather.mode(MainActivity.this);
                 renderer.draw(c,getWidth(),getHeight(),now,code,temp,place,0.5f,ripples,true,mode,previewHour);
+                drawFailStreak=0;
             }catch(Throwable t){
-                try{ c.drawColor(0xFF1D3464); }catch(Throwable ignored){}
+                // gagal sesekali jangan ditutup gelap (kedip);
+                // hanya gagal beruntun yang distabilkan gelap
+                if(++drawFailStreak>=3)
+                    try{ c.drawColor(0xFF1D3464); }catch(Throwable ignored){}
             }
         }
         @Override public boolean onTouchEvent(MotionEvent e){
             if(e.getActionMasked()==MotionEvent.ACTION_DOWN){
-                // v4.0.6 sentuhan halus berdenyut di pratinjau
-                renderer.touchScene(e.getX(),e.getY(),getWidth(),
-                    getHeight(),System.currentTimeMillis());
-                invalidatePreview();
+                // v4.0.23 efek sentuh dibuang; ketuk ganda
+                // reset waktu asli di bawah tetap.
                 long t=System.currentTimeMillis();
                 if(t-lastTap<350){ previewHour=-1; simPlaying=false;
                     if(playButton!=null)playButton.setText(
@@ -338,7 +350,7 @@ public final class MainActivity extends Activity {
         col.setBackgroundColor(0xFF03101F);
         // v3.9.7 ruang bawah untuk bar navigasi melayang
         col.setPadding(dp(22),dp(28),dp(22),dp(96));
-        TextView title=text("Sailfish Live Wallpaper v4.0.22",28,true); col.addView(title);
+        TextView title=text("Sailfish Live Wallpaper v4.0.23",28,true); col.addView(title);
         TextView sub=text("Korea \u00b7 Jepang \u00b7 Mercusuar \u2014 cuaca, langit, "
             +"pesawat, musim, dan hari besar live.",14,false);
         sub.setTextColor(0xFF9FC6DE);
@@ -702,7 +714,9 @@ public final class MainActivity extends Activity {
                     return;
                 }
             }catch(Throwable ignored){}
-            toast("Update latar belakang aktif");
+            toast(LiveScheduler.isWallpaperActive(this)
+                ?"Update latar belakang aktif"
+                :"Pasang wallpaper/widget dulu agar update latar jalan");
         }));
         // v3.5.9 API key opsional pengguna (Prompt 203): disimpan
         // privat di HP ini saja, tidak ditampilkan lagi, kosong =
@@ -796,7 +810,9 @@ public final class MainActivity extends Activity {
                  else openAutoStart(); }));
         guideCard.addView(button("4 · Update latar tiap 15 menit",v->{
             LiveScheduler.schedule(this);
-            toast("Update latar 15 menit aktif \u2713");
+            toast(LiveScheduler.isWallpaperActive(this)
+                ?"Update latar 15 menit aktif \u2713"
+                :"Belum aktif: pasang wallpaper/widget dulu");
         }));
         guideCard.addView(button("5 · Terapkan jadi wallpaper hidup",v->{
             Intent i=new Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER);
@@ -909,12 +925,16 @@ public final class MainActivity extends Activity {
     @Override protected void onStop(){stopPreviewLoop(); super.onStop();}
     @Override public void onTrimMemory(int level){
         super.onTrimMemory(level);
-        if(preview!=null&&preview.renderer!=null)
-            preview.renderer.trimMemory(); // v3.9.1
+        try{
+            if(preview!=null&&preview.renderer!=null)
+                preview.renderer.trimMemory(); // v3.9.1
+        }catch(Throwable ignored){}
     }
     @Override protected void onDestroy(){stopPreviewLoop();
-        if(preview!=null&&preview.renderer!=null)
-            preview.renderer.release(); // v3.9.1
+        try{
+            if(preview!=null&&preview.renderer!=null)
+                preview.renderer.release(); // v3.9.1
+        }catch(Throwable ignored){}
         handler.removeCallbacks(scrollIdle);
         handler.removeCallbacksAndMessages(null); super.onDestroy();}
     private void updateInfo(){
@@ -1061,7 +1081,8 @@ public final class MainActivity extends Activity {
             +" Lokasi selalu (pindah negara terdeteksi di latar)\n"
             +(batt?"\u2713":"\u25cb")+" Baterai tanpa batas (sistem tidak menghentikan)\n"
             +bgLine
-            +"\u2713 Update latar 15 menit (tanpa alarm tepat, hemat baterai)";
+            +(LiveScheduler.isWallpaperActive(this)?"\u2713":"\u25cb")
+            +" Update latar 15 menit (tanpa alarm tepat, hemat baterai)";
     }
     /** Layar baterai Samsung One UI / Device Care; nama komponen
      *  beda antar versi One UI, dicoba berurutan, cadangan terakhir

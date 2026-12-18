@@ -117,7 +117,7 @@ public final class DataProviders {
             +"&lon="+String.format(java.util.Locale.US,"%.2f",lon);
     }
     public static String enc(String v){
-        try{ return URLEncoder.encode(v,"UTF-8"); }
+        try{ return URLEncoder.encode(v==null?"":v,"UTF-8"); }
         catch(UnsupportedEncodingException e){ return v; }
     }
     /** Nama provider ber-key yang siap (key/proxy terisi), untuk
@@ -143,10 +143,11 @@ public final class DataProviders {
         return !LiveLogic.breakerOpen(p.getInt("brkFail_"+id,0),
             p.getLong("brkOpen_"+id,0),System.currentTimeMillis());
     }
-    public static void breakerSuccess(Context c,String id){
+    public static synchronized void breakerSuccess(Context c,String id){
         prefs(c).edit().remove("brkFail_"+id).remove("brkOpen_"+id).apply();
     }
-    public static void breakerFailure(Context c,String id){
+    public static synchronized void breakerFailure(Context c,String id){
+        // read-modify-write atomik antar generasi refresh
         SharedPreferences p=prefs(c);
         int n=p.getInt("brkFail_"+id,0)+1;
         p.edit().putInt("brkFail_"+id,n)

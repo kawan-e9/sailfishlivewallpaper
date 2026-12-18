@@ -17,13 +17,14 @@ di aplikasi bisa memutar satu hari, satu tahun musim, sampai ramalan cuaca
 
 | Hal | Nilai |
 |---|---|
-| Versi | **v4.0.22** (audit total + dermaga perspektif + jalan setapak S sewarna dermaga; APK berdampingan dibangun atas perintah Wahyu 2026-12-18) |
-| versionCode | **153** |
-| versionName | **4.0.22** |
+| Versi | **v4.0.23** (APK berdampingan dibuat atas perintah Wahyu 2026-12-18) |
+| versionCode | **154** |
+| versionName | **4.0.23** |
+| APK v4.0.23 | `Sailfish-Live-Wallpaper-v4.0.23.apk` 81.932.694 byte, SHA256 `8e0c1c20d6d29c36804d8e51f825048ecdac0f39cca5c213665e40a11bc5b748`, package berdampingan `id.wahyu.sailfishwallpaper.test` 154/4.0.23, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK v4.0.22 | `Sailfish-Live-Wallpaper-v4.0.22.apk` 81.899.926 byte, SHA256 `b5243d7a32bfae645e1092c50dedc9f4de08f4c715fed9281f0c5c259ed2b202`, package berdampingan `id.wahyu.sailfishwallpaper.test` 153/4.0.22, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | Package | `id.wahyu.sailfishwallpaper` (final); build berdampingan internal tetap `id.wahyu.sailfishwallpaper.test` supaya menimpa instalasi sebelumnya dan v4.0.11 tidak disentuh — nama file APK `Sailfish-Live-Wallpaper-v4.0.22.apk` dan label aplikasi TANPA kata Tes/Test |
 | Platform | Android, Java murni + Canvas, minSdk 26, targetSdk 34 |
-| Uji otomatis | **645 pemeriksaan, 0 gagal**; sweep renderer 1.744 kombinasi, 0 gagal; aset 46/46 cocok manifest |
+| Uji otomatis | **699 pemeriksaan, 0 gagal**; aset 46/46 cocok manifest |
 | ZIP/APK v4.0.21 | APK tes `id.wahyu.sailfishwallpaper.test` 152/4.0.21-test, menimpa APK tes sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK tes v4.0.21 | 81.875.350 byte. SHA256 `872d87341e8b40baf690212886cb2e019c160d683b9896b09dfc6bb7cb3c0f17`, sertifikat tes sama `6a0b7b6d…553f` |
 | ZIP v4.0.11 | 80.455.049 byte. SHA256 `6529c660daa5be7527f5de86b4498b7b257e9366b5937b1472b656b814ba56c8` |
@@ -35,6 +36,156 @@ dibuka di HP Wahyu (lihat v4.0.22). Final package asli tetap
 ditahan sampai Wahyu eksplisit meminta final.
 
 ## Perubahan per versi (ditambah / diperbaiki / dibuang)
+
+### v4.0.23 (154) — APK berdampingan dibuat atas perintah Wahyu
+- Gradasi langit + wash musim kontinu (audit langkah/
+  pop): (a) kuantisasi warna langit untuk cache gradien
+  diperhalus dari 5-bit langkah 8 potong-bawah (kelima
+  stop senja bisa menyeberangi bucket berdekatan =
+  langit melangkah 1 frame, selalu lebih gelap s/d 7)
+  menjadi langkah 2 dengan pembulatan (galat <=1/kanal,
+  monoton, palet praktis persis hitungan; cache tetap
+  kepakai, gradien dibangun ulang paling sering
+  ~1x/menit saat senja waktu asli). (b) wash/tint/
+  filter/palet langit musim tidak lagi membaca string
+  musim diskrit yang berganti tengah malam batas bulan:
+  bobot crossfade smoothstep +-7 hari dari tanggal
+  pecahan (50/50 tepat di batas, murni seminggu
+  sebelum/sesudah, tabel warna/alpha per musim sama
+  persis; chip musim eksplisit tetap murni). Wash layar
+  penuh, tanah salju, pollen, daun semi/gugur ikut
+  memudar-masuk bertahap. Logika murni LiveLogic
+  (seasonWashWeights/seasonTintParams/seasonFilterParams/
+  seasonWashColorAlpha/seasonSkyBlend) + tes kontinuitas
+  sapuan tahun semua rezim (utara/selatan/tropis);
+  cermin preview-v4023.py disamakan.
+- Pesawat diperbagus + dibedakan jenis terdeteksi
+  (koreksi Wahyu): siluet vektor ORISINAL digambar kode
+  (bukan ikon internet, tanpa beban lisensi). Jenis dari
+  data ADS-B adsb.fi (kode tipe ICAO t + kategori +
+  dbFlags militer), fallback prefix callsign OpenSky:
+  compact pendek-gemuk, widebody panjang 13 jendela,
+  cargo berbonggol TANPA jendela penumpang + pintu
+  kargo, pesawat ulang alik delta hidung/perut hitam
+  (simulasi/NASA), drone militer MQ-9 sayap lurus ekor
+  V prop belakang bola sensor, helikopter militer olive
+  stub wing sensor roda (heli sipil teal skid), kargo
+  militer C-17 sayap tinggi ekor T, jet tempur delta
+  kanopi, satelit/ISS panel surya biru bergrid + modul
+  (data ISS asli segar, bukan titik lagi). Satelit
+  selain ISS dibedakan: Tiangong 48274 modul T panel
+  miring + Hubble 20580 tabung aperture, keduanya live
+  wheretheiss.at + label kecil; Starlink train panel
+  datar berderet, satelit cuaca polar dish besar, GPS
+  antena bentuknya siap (tanpa data live segar tidak
+  digambar sebagai satelit asli). Heli/drone
+  rendah (<1.500 m) kini ikut terdeteksi, contrail
+  hanya jet tinggi, simulasi pesawat bergilir semua
+  jenis. Klasifikasi LiveLogic.aircraftKind teruji.
+- Gerhana bulan tembaga dua bug -> SATU bulan: (1)
+  preview menggambar bulan tembaga kedua di tengah
+  langit di samping bulan scene; kini bulan scene yang
+  sama berubah tembaga. (2) Java: bayangan gelap
+  menutupi tembaga saat totalitas + cahaya bulan tetap
+  putih terang; kini cakram sama bertint tembaga,
+  cahaya/sky-light meredup kemerahan, gigitan bayangan
+  hanya fase parsial, totalitas tembaga merata, fase
+  dipaksa purnama.
+- Bug screenshot HP Wahyu: kabut gunung + cahaya gunung
+  digambar sesudah apartemen/Namsan sehingga apartemen
+  ketutupan lapisan translusen dan garisnya pudar.
+  Z-order baru: gunung -> kabut -> apartemen digambar
+  ulang utuh sampai y0,742 dengan garis tepi/atap tegas
+  -> menara kecil -> lampu -> Namsan. Haze sabuk
+  apartemen dibuang.
+- Lampu kepala Namsan bocor hijau: overlay dek lama 7
+  persegi tinggi koordinat sebelum kepala digeser naik
+  menumpuk grid jadi pil hijau. Dibuang total + glow
+  kepala/tiang atas dibuang; lampu kepala HANYA grid
+  jendela vDeck411 warna AQI.
+- Outline gunung dibuang (spur/strata/rim punggungan);
+  palet gunung dipertegas lebih jenuh/dalam antar lapisan.
+- Koreksi lanjutan Wahyu: siluet gunung terbaca hilang
+  sesudah outline dibuang, lalu border line gambar utama
+  dibuang diganti warna sama dalamnya. Siluet dikembalikan
+  tegas TANPA garis border: kontras warna antar lapisan
+  diperlebar (jauh terang, tengah gelap, depan paling
+  gelap) + faset terang/bayangan puncak diperkuat, tepi
+  punggungan diisi gradasi warna dalam lapisan sampai
+  mask siluet.
+- Koreksi berikutnya Wahyu (siluet diperjelas lagi):
+  tangga nilai diperlebar lebih jauh (jauh sage terang
+  8CC7A4, tengah 1E7A4C, depan 083D26), tone vegetasi
+  gunung per lapisan (dulu sama semua lapisan sehingga
+  batas punggungan kabur), vegetasi mulai di bawah
+  pita puncak bersih, blur faset diperkecil. Tetap
+  tanpa border line.
+- Titik 3 Wahyu ("ini apa ya") = pola chevron ^ salju di
+  puncak pinus hutan (dua garis putih membentuk panah),
+  sisa di vegLayer421 + namsanBaseVeg422. Dibuang total,
+  diganti tudung salju pipih lembut alpha rendah.
+- Lampu gedung dasar Namsan terlalu abstrak: grid kolom
+  rata berbingkai mullion, garis lantai/tepi tegas, pola
+  menyala teratur, wash glow dibuang, pintu diperkecil.
+- Roket: api panjang berlapis di bawah nosel berkedip
+  (oranye/kuning/inti putih + pendaran), asap kepulan
+  ekor lebih jelas tertiup angin.
+- Kabut kotak panjang dihaluskan: gradasi landai alpha
+  rendah + pita wisp panjang feather. Cerah (kode 0/1)
+  kabut NOL mutlak walau visibilitas/METAR rendah, haze
+  AQI + kabut pagi mati saat cerah, sisa kabut hilang
+  seketika.
+- Efek sentuh/parallax dibuang total (wallpaper tidak
+  menerima sentuh, pratinjau ketuk tidak mengubah scene,
+  parallax bintang nol; ketuk ganda reset waktu tetap).
+- Koreksi Wahyu titik tradisional mayor: daljip Daeboreum
+  dibuat ulang di lapangan tepi danau kanan x0,825 (dulu
+  x0,13 menabrak pier/dermaga), 5 lidah api+asap+bara
+  condong/menjalar mengikuti arah+kecepatan angin/gust.
+  Lentera teratai Buddha/Baekjung hanya air terbuka kanan
+  x>=0,46, lentera jalur dihapus, tidak nabrak pier.
+  3 lampion lama jalan setapak dibuang total (dead code
+  drawChuseokLanterns385/drawPathLanterns383 dihapus);
+  cheongsachorong merah-biru kini berderet di semua tiang
+  LowerPier dari awal dermaga sampai pintu masuk Namsan.
+- Ucapan drone Tahun Baru diganti Korea (Wahyu): kedua
+  titik (00.00 ucapan + roket/hanabi raksasa) kini
+  새해 복 많이 받으세요 / [tahun]년 (2027년), bukan
+  Happy New Year; huruf baris pertama dikecilkan agar
+  tidak kepotong.
+- Ornamen Ipchun plum disesuaikan: bunga menempel ranting
+  dahan kiri atas + semak plum tepi danau kanan x0,80,
+  kelopak beterbangan hanya zona langit atas; tidak ada
+  ornamen plum di dermaga/jalan setapak.
+- Pinus Natal dibuat lebih bagus: pendek lebar tepi danau
+  kanan x0,855 (dulu x0,125 di atas pier), 5 tingkat cabang
+  scallop melengkung turun organik, garland swag emas,
+  ornamen+lampu hangat berkelip, salju ujung cabang, kado
+  kaki pohon, bintang emas puncak. Tanpa gereja/salib.
+- Ngedim diringankan: lapisan gelap mendung alpha
+  46->26, haze AQI maks 88->42; peneduh manual tetap
+  pilihan pengguna, sensor cahaya tetap dibuang.
+- Jalur bawah diringankan (cache bitmap statis
+  LowerPier): dek/pagar/tiang pancang/socket/dudukan
+  yang dulu +-1.630 draw call digambar ulang tiap frame
+  (1.799 saat salju) kini dirender sekali ke strip
+  bitmap y0,76h..h per resolusi + kunci keadaan yang
+  benar-benar mengubah gambar statis terkuantisasi
+  halus (t siang-malam 1/32, siluet senja 1/24, kabut/
+  basah 1/12, salju 1/16, winter); per frame tinggal
+  1 drawBitmap untuk bagian statis itu. Riak kaki
+  tiang, bendera kibar angin, lampion goyang, lampu
+  kedip/pendar + tiang/lengannya tetap dinamis per
+  frame di atas cache, urutan tumpuk sama, tampilan
+  tidak berubah (selisih warna kuantisasi <=+-4/255).
+  Mode hari libur/angin/jam tidak ikut kunci sehingga
+  tidak memicu rebuild; transisi t 0->1 hanya +-33
+  rebuild, bukan tiap frame. Guard OOM/recycled
+  (gagal alokasi = gambar langsung cara lama, tidak
+  coba alokasi tiap frame di ukuran sama), cache
+  dibuang di trim/release, tanpa saveLayer. Hitungan
+  analitis per frame: mode biasa malam 1.913->284
+  draw call, mode nasional 1.705->76.
 
 ### v4.0.22 (153)
 - Vegetasi bawah Namsan diperbagus lagi (koreksi Wahyu titik
@@ -149,6 +300,13 @@ ditahan sampai Wahyu eksplisit meminta final.
 - Backlog dicatat (bukan bug): tabel hari libur lunar/
   ekuinoks bawaan 2026-2028; 2029+ mengandalkan
   Nager.Date live (cache 7 hari) sampai tabel diperbarui.
+  Selesai di v4.0.23: tabel dibuang, tanggal lunar Korea
+  (bulan baru Meeus + junggi + bulan kabisat, zona KST),
+  ekuinoks/Tsukimi/Setsubun Jepang, dan Ipchun/Hansik/
+  Dongji dihitung astronomi tanpa kedaluwarsa; sekaligus
+  membetulkan tanggal Tiongkok lama (Seollal 2027 7 Feb,
+  2028 27 Jan) dan Yudu 2028 sesudah bulan kabisat ke-5
+  (5 Agu). Tes naik ke 699 pemeriksaan, 0 gagal.
 - Audit lanjutan v4.0.22 (bug pasti sisa, tanpa mengubah
   visual dermaga/tembok): race thread render sesudah
   onDestroy ditutup lock + flag destroyed (postRender
@@ -190,7 +348,7 @@ ditahan sampai Wahyu eksplisit meminta final.
 
 ### v4.0.21 (152)
 - Ditambah: countdown drone Tahun Baru 23.59.50 angka 10 ke 1,
-  00.00 drone Happy New Year [tahun baru], lalu hanabi raksasa
+  00.00 drone 새해 복 많이 받으세요 [tahun]년, lalu hanabi raksasa
   meluncur dan meledak (interval hanabi 23.00-01.00 tetap);
   drone Gwangbokjeol 20.00-22.00 tulisan dua baris
   je[tahun-1945]junyeon/Gwangbokjeol + mugunghwa, variasi

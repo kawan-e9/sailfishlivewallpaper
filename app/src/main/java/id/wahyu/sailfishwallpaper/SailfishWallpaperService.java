@@ -27,7 +27,7 @@ public final class SailfishWallpaperService extends WallpaperService {
         for(SailfishEngine e:copy)e.postTrimMemory();
     }
     private final class SailfishEngine extends Engine {
-        private SceneRenderer renderer;
+        private volatile SceneRenderer renderer;
         private PowerManager powerManager; // di-cache, bukan per frame
         private Choreographer choreographer; // thread render saja
         // v4.0.7 MESIN LANCAR: frame loop + draw di thread
@@ -88,26 +88,33 @@ public final class SailfishWallpaperService extends WallpaperService {
             if(postRenderIfAlive(()->{
                 if(renderer!=null)renderer.trimMemory();
             }))return;
-            // thread render belum pernah dibuat: tidak ada frame
-            // yang balapan, trim langsung aman. Cek destroyed
-            // lagi agar tidak menyentuh renderer yang sedang
-            // di-release onDestroy.
-            if(!isDestroyedEngine()&&renderer!=null)
-                renderer.trimMemory();
+            // Thread render belum pernah dibuat: tidak ada frame
+            // yang balapan, trim langsung aman. Di dalam lock
+            // yang sama dengan penanda destroyed onDestroy,
+            // supaya trim tidak menyalip release renderer.
+            synchronized(renderLock){
+                if(!destroyed&&renderHandler==null&&renderer!=null)
+                    renderer.trimMemory();
+            }
         }
         // pacing adaptif: EMA waktu draw + target 60/30 rata
         private double drawEmaMs=0;
         private long adaptiveTargetNs=16_666_667L;
         private long adaptiveSinceNs=0;
-        private boolean hwCanvasOk=true; private int hwNullStreak=0;
+        // ditulis onSurfaceCreated (main), dibaca/diubah draw (render)
+        private volatile boolean hwCanvasOk=true;
+        private volatile int hwNullStreak=0;
+        private int drawFailStreak=0; // thread render saja
         // v3.7.5 latar joss: visibilitas dan surface dipisah. Dulu
         // onSurfaceDestroyed ikut mengosongkan visible, jadi surface
         // yang dibuat lagi (rotasi/ganti launcher/split-screen) tidak
         // pernah menghidupkan loop sampai visibilitas berubah lagi.
         private volatile boolean visible, surfaceAlive, screenOn=true;
         private volatile boolean loopRunning; // dibaca thread lain
-        private volatile int loopGen421; // anti loop ganda OriginOS
-        private long lastRefreshCheck=0;
+        // anti loop ganda: start/stop/frame semua diserialkan
+        // di thread render + removeFrameCallback sebelum post,
+        // jadi hanya satu rantai frame yang pernah hidup.
+        private volatile long lastRefreshCheck=0;
         private boolean powerSave=false; private long powerSaveCheckedNs=0;
         // konteks perangkat: baterai lemah/hemat saja.
         // Sensor cahaya dibuang v4.0.21 (takut ngedim/flicker).
@@ -144,9 +151,9 @@ public final class SailfishWallpaperService extends WallpaperService {
         private void startLoop(){
             postRender(()->{
                 if(isDestroyedEngine()||loopRunning||!visible
-                        ||!surfaceAlive||!screenOn)
+                        ||!surfaceAlive||!screenOn||renderer==null)
                     return;
-                loopRunning=true; loopGen421++;
+                loopRunning=true;
                 baseFrameNs=0; lastDrawNs=0;
                 nextDrawNs=0; drawEmaMs=0;
                 adaptiveTargetNs=16_666_667L; adaptiveSinceNs=0;
@@ -159,7 +166,7 @@ public final class SailfishWallpaperService extends WallpaperService {
             // post bisa balapan onDestroy (NPE / post ke thread
             // yang sudah quit).
             postRenderIfAlive(()->{
-                loopRunning=false; loopGen421++;
+                loopRunning=false;
                 if(choreographer!=null)
                     choreographer.removeFrameCallback(frameCb);
             });
@@ -257,7 +264,7 @@ public final class SailfishWallpaperService extends WallpaperService {
             }
         };
         @Override public void onCreate(SurfaceHolder h){
-            super.onCreate(h); setTouchEventsEnabled(true);
+            super.onCreate(h); setTouchEventsEnabled(false); // v4.0.23 sentuh dibuang
             try{
                 PowerManager pm=(PowerManager)getSystemService(POWER_SERVICE);
                 screenOn=pm==null||pm.isInteractive();
@@ -274,6 +281,9 @@ public final class SailfishWallpaperService extends WallpaperService {
             if(!isPreview())
                 LiveScheduler.schedule(SailfishWallpaperService.this);
             lastRefreshCheck=System.currentTimeMillis();
+            // visibilitas pertama sesudah ini tidak mengulang
+            // schedule+refresh yang baru saja dilakukan onCreate
+            lastVisibleRefreshMs=lastRefreshCheck;
             Weather.refreshAsync(SailfishWallpaperService.this,null);
             try{
                 IntentFilter f=new IntentFilter(LiveScheduler.ACTION_REDRAW);
@@ -288,6 +298,7 @@ public final class SailfishWallpaperService extends WallpaperService {
             try{ getSharedPreferences("sailfish_wallpaper",MODE_PRIVATE)
                 .registerOnSharedPreferenceChangeListener(prefListener);
             }catch(Throwable ignored){}
+            if(visible&&surfaceAlive&&screenOn)startLoop();
         }
         /** Faktor hemat perangkat, dicek maks 1x/10 dtk:
          *  baterai lemah tidak charging / mode hemat. */
@@ -357,14 +368,7 @@ public final class SailfishWallpaperService extends WallpaperService {
             // v2.7.3: parallax geser halaman dibuang total, wallpaper diam
         }
         @Override public void onTouchEvent(MotionEvent e){
-            // v2.9.3: tanpa kartu info/riak/parallax di wallpaper.
-            // v3.4.3 kasagumo + v4.0.6 sentuhan halus
-            // berdenyut (magpie/Namsan/lentera/air/sky)
-            if(e.getAction()==MotionEvent.ACTION_DOWN&&renderer!=null){
-                android.graphics.Rect fr=getSurfaceHolder().getSurfaceFrame();
-                renderer.touchScene(e.getX(),e.getY(),fr.width(),fr.height(),
-                    System.currentTimeMillis());
-            }
+            // v4.0.23 efek sentuh/parallax DIBUANG total.
             super.onTouchEvent(e);
         }
         @Override public void onDestroy(){
@@ -376,6 +380,7 @@ public final class SailfishWallpaperService extends WallpaperService {
             // thread render engine mati.
             Handler h; HandlerThread t;
             synchronized(renderLock){
+                if(destroyed){ super.onDestroy(); return; }
                 destroyed=true;
                 h=renderHandler; t=renderThread;
                 renderHandler=null; renderThread=null;
@@ -421,8 +426,12 @@ public final class SailfishWallpaperService extends WallpaperService {
         }
         private void draw(){ draw(System.currentTimeMillis()); }
         private void draw(long now){
-            if(!surfaceAlive)return;
-            SurfaceHolder holder=getSurfaceHolder(); Canvas c=null;
+            // jangan lock+post buffer kosong bila belum ada
+            // renderer: itu kedip hitam 60x/detik
+            if(!surfaceAlive||renderer==null)return;
+            SurfaceHolder holder=null; Canvas c=null;
+            try{ holder=getSurfaceHolder(); }catch(Throwable t){ return; }
+            if(holder==null)return;
             try{
                 // v4.0.7 canvas HARDWARE (GPU): penyebab utama
                 // patah-patah wallpaper terpasang adalah
@@ -446,17 +455,19 @@ public final class SailfishWallpaperService extends WallpaperService {
                 }
                 if(c==null)c=holder.lockCanvas();
                 if(c==null)return;
-                if(renderer==null)return;
                 renderer.setDeviceContext(batterySaver);
                 renderer.draw(c,c.getWidth(),c.getHeight(),now,
                     Weather.code(SailfishWallpaperService.this),
                     Weather.temp(SailfishWallpaperService.this),
                     Weather.place(SailfishWallpaperService.this),0.5f,null,false,Weather.mode(SailfishWallpaperService.this));
+                drawFailStreak=0;
             }catch(Throwable ignored){
-                // v4.0.21 frame gagal di tengah jangan diposting
-                // parsial/kosong (kedip): tutup dengan warna
-                // langit gelap penuh sebelum unlock.
-                if(c!=null)try{
+                // Frame gagal sesekali: unlock apa adanya, frame
+                // berikutnya (16 mdtk) menggambar utuh lagi.
+                // Menutupnya warna gelap penuh justru kedip
+                // (flicker) yang terlihat. Hanya kegagalan
+                // beruntun yang ditutup warna langit stabil.
+                if(c!=null&&++drawFailStreak>=3)try{
                     android.graphics.Paint fp=
                         new android.graphics.Paint();
                     fp.setColor(0xFF1D3464);

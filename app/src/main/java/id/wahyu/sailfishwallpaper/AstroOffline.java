@@ -58,7 +58,13 @@ public final class AstroOffline {
                     if(morning){ if(v<0)lo=mid; else hi=mid; }
                     else{ if(v>=0)lo=mid; else hi=mid; }
                 }
-                return (int)Math.round((lo+hi)/2)%1440;
+                // menit elapsed -> menit dinding (DST)
+                long atMs=start+(long)(Math.round((lo+hi)/2)
+                    *60000L);
+                Calendar at=(Calendar)day.clone();
+                at.setTimeInMillis(atMs);
+                return at.get(Calendar.HOUR_OF_DAY)*60
+                    +at.get(Calendar.MINUTE);
             }
             prev=cur;
         }

@@ -135,10 +135,11 @@ final class GeoAstro {
     }
     static String dayLine(Calendar cal,double lat,double lon){
         double[] st=SceneRenderer.sunTimes(cal,lat,lon);
-        double len=Math.max(0,st[1]-st[0]);
+        double len=st[1]>=st[0]?st[1]-st[0]
+            :st[1]+24-st[0]; // tenggelam lewat tengah malam
         int h=(int)len, m=(int)Math.round((len-h)*60);
         if(m>=60){ m=0; h++; } // v3.8.4 audit: bukan "12j 60m"
-        double noon=(st[0]+st[1])/2;
+        double noon=((st[0]+len/2)%24+24)%24;
         return String.format(Locale.ROOT,
             "Siang %dj %02dm · tengah hari matahari %02d:%02d · sidereal %.2fj",
             h,m,(int)noon,(int)((noon%1)*60),
@@ -161,7 +162,16 @@ final class GeoAstro {
                 boolean crossed=morning
                     ?(prev<targetAlt&&aa[0]>=targetAlt)
                     :(prev>=targetAlt&&aa[0]<targetAlt);
-                if(crossed)return min;
+                if(crossed){
+                    // v4.0.23 audit DST: min adalah menit
+                    // elapsed sejak tengah malam; label harus
+                    // menit dinding (hari transisi 23/25 jam
+                    // dulu meleset 1 jam).
+                    Calendar at=(Calendar)cal.clone();
+                    at.setTimeInMillis(start+min*60000L);
+                    return at.get(Calendar.HOUR_OF_DAY)*60
+                        +at.get(Calendar.MINUTE);
+                }
             }
             prev=aa[0];
         }

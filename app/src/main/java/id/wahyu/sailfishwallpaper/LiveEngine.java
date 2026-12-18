@@ -45,6 +45,7 @@ public final class LiveEngine {
         final Context app=ctx.getApplicationContext();
         appCtx407=app; // v4.0.7 update widget saat refresh selesai
         final int gen;
+        boolean waiterOverflow=false;
         synchronized(LiveEngine.class){
             long now0=System.currentTimeMillis();
             if(refreshing&&!LiveLogic.refreshStuck(refreshStartedAt,now0)){
@@ -55,17 +56,26 @@ public final class LiveEngine {
                     // diam: antrean penuh = panggil langsung
                     // (data cache dipakai, refresh berikutnya
                     // menutup), bukan menggantung pemanggil.
+                    // v4.0.23 audit: callback di luar lock,
+                    // callback yang memanggil refresh lagi /
+                    // menunggu thread lain tidak deadlock.
                     if(waiters.size()<64)waiters.add(done);
-                    else try{done.run();}catch(Throwable ignored){}
+                    else waiterOverflow=true;
                 }
-                return;
-            }
+                gen=-1;
+            }else{
             // v3.7.5 watchdog: refresh yang macet >120 dtk (rantai
             // provider menggantung) tidak mengunci refresh selamanya;
             // generasi baru mengambil alih, waiter lama tetap dilayani
             // dan finish() generasi lama diabaikan token generasi.
             refreshing=true; refreshStartedAt=now0;
             gen=++refreshGeneration;
+            }
+        }
+        if(gen<0){
+            if(waiterOverflow&&done!=null)
+                try{done.run();}catch(Throwable ignored){}
+            return;
         }
         // v3.6.0 audit: pengecualian apa pun di jalur ini dulu
         // membuat refreshing=true selamanya (refresh mati total
@@ -213,7 +223,21 @@ public final class LiveEngine {
         // API/prefs korup ke renderer & panel ikut dijepit.
         // Sentinel -1 (belum ada data) dipertahankan.
         e.putFloat("pm25",(float)LiveLogic.clamp(p.getFloat("pm25",-1f),-1,500,-1));
+        e.putFloat("pm10",(float)LiveLogic.clamp(p.getFloat("pm10",-1f),-1,1000,-1));
         e.putFloat("seoulPm25",(float)LiveLogic.clamp(p.getFloat("seoulPm25",-1f),-1,500,-1));
+        e.putFloat("seoulPm10",(float)LiveLogic.clamp(p.getFloat("seoulPm10",-1f),-1,1000,-1));
+        e.putFloat("metarVisKm406",(float)LiveLogic.clamp(
+            p.getFloat("metarVisKm406",-1f),-1,200,-1));
+        float pt=p.getFloat("pressureTrend3h",Float.NaN);
+        e.putFloat("pressureTrend3h",Float.isFinite(pt)
+            ?(float)Math.max(-30,Math.min(30,pt)):Float.NaN);
+        float tm=p.getFloat("tempMean406",Float.NaN);
+        e.putFloat("tempMean406",Float.isFinite(tm)
+            ?(float)LiveLogic.sanitizeTemp(tm):Float.NaN);
+        e.putFloat("flight2Heading",(float)LiveLogic.sanitizeWindDir(
+            p.getFloat("flight2Heading",270f)));
+        e.putFloat("flight2Altitude",(float)LiveLogic.clamp(
+            p.getFloat("flight2Altitude",11000f),0,20000,11000));
         float w80=p.getFloat("wind80",-1f), w120=p.getFloat("wind120",-1f);
         e.putFloat("wind80",w80<0?-1f:(float)LiveLogic.sanitizeWind(w80));
         e.putFloat("wind120",w120<0?-1f:(float)LiveLogic.sanitizeWind(w120));
@@ -434,7 +458,9 @@ public final class LiveEngine {
         b.append("\n\u2022 Panel v3.8.1: pilih/slider tanpa lag")
          .append(" (pratinjau 30 fps, simpan peneduh ditunda)");
         int jma=p.getInt("jmaFujiCode",0);
-        if(jma>0)b.append(" \u00b7 JMA Fuji ").append(LiveLogic.jmaClass(jma))
+        if(jma>0&&LiveLogic.ttlFresh(p.getLong("jmaFujiAt",0),now,
+                3*60*60*1000L))
+            b.append(" \u00b7 JMA Fuji ").append(LiveLogic.jmaClass(jma))
             .append(" (").append(jma).append(")");
         {
             String sceneKey=Weather.countryKey(ctx);
@@ -472,7 +498,9 @@ public final class LiveEngine {
         if(!metar.isEmpty())b.append("\n\u2022 METAR ").append(metar)
             .append(" \u00b7 ").append(LiveLogic.ageLabel(p.getLong("metarAt",0),now));
         float kp=p.getFloat("kpIndex",-1f);
-        if(kp>=0)b.append("\n\u2022 Indeks Kp NOAA ")
+        if(kp>=0&&LiveLogic.ttlFresh(p.getLong("kpAt",0),now,
+                6*60*60*1000L))
+            b.append("\n\u2022 Indeks Kp NOAA ")
             .append(String.format(Locale.ROOT,"%.1f",kp))
             .append(kp>=5?" \u00b7 badai geomagnetik":" \u00b7 tenang");
         if(p.getLong("holidayAt",0)>0)b.append("\n\u2022 Hari libur KR/JP: Nager.Date \u00b7 ")

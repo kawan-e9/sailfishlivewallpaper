@@ -130,7 +130,8 @@ public final class LiveState {
                     ||weatherAt<=0
                     ||weatherAt>System.currentTimeMillis()
                         +24L*3600*1000)return null;
-            if(flightAt<0)flightAt=0;
+            if(flightAt<0||flightAt>System.currentTimeMillis()
+                    +5*60_000L)flightAt=0;
             double dew=Double.parseDouble(m.get("dew"));
             String ck=dec(m.get("countryKey"));
             if(!"KR".equals(ck)&&!"JP".equals(ck))ck="OTHER";

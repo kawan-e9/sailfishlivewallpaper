@@ -27,13 +27,21 @@ public final class SailfishWidgetProvider
     }
     @Override public void onUpdate(Context ctx,
             AppWidgetManager mgr,int[] ids){
+        if(ids==null||ids.length==0)return;
         for(int id:ids)updateOne(ctx,mgr,id);
         lastUpdateMs=System.currentTimeMillis();
         try{ LiveScheduler.schedule(ctx); }catch(Throwable ignored){}
-        if(!LiveLogic.ttlFresh(Weather.weatherAt(ctx),
-                System.currentTimeMillis(),10*60*1000L))
-            try{ Weather.refreshAsync(ctx,()->updateAll(ctx,true)); }
-            catch(Throwable ignored){}
+        try{
+            if(!LiveLogic.ttlFresh(Weather.weatherAt(ctx),
+                    System.currentTimeMillis(),10*60*1000L))
+                Weather.refreshAsync(ctx,()->updateAll(ctx,true));
+        }catch(Throwable ignored){}
+    }
+    @Override public void onDisabled(Context ctx){
+        // widget terakhir dicabut: scheduler menilai ulang
+        // (batal bila wallpaper juga tidak aktif), tidak
+        // menunggu tick berikutnya
+        try{ LiveScheduler.schedule(ctx); }catch(Throwable ignored){}
     }
 
     /** Update semua widget terpasang (throttle 60 dtk). */
