@@ -18,9 +18,10 @@ di aplikasi bisa memutar satu hari, satu tahun musim, sampai ramalan cuaca
 
 | Hal | Nilai |
 |---|---|
-| Versi | **v4.0.29** |
-| versionCode | **160** |
-| versionName | **4.0.29** |
+| Versi | **v4.0.30** |
+| versionCode | **161** |
+| versionName | **4.0.30** |
+| APK v4.0.30 | `Living-Geographic-Ambience-v4.0.30.apk` 81.926.504 byte. SHA256 `67f297f62175dbd0c70b9d8e7cc7a8537d1be71d70d93bc803c4e31f32ee76fb`. package berdampingan `id.wahyu.sailfishwallpaper.test` 161/4.0.30. label "Living Geographic Ambience" tanpa kata Tes/Test. sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya. v4.0.11 lama berdampingan tidak disentuh |
 | APK v4.0.29 | `Living-Geographic-Ambience-v4.0.29.apk` 81.922.408 byte, SHA256 `21b58efd4b9abf4469de8d45d6ae27ff75c402733b905f896731e956993ed661`, package berdampingan `id.wahyu.sailfishwallpaper.test` 160/4.0.29, label "Living Geographic Ambience" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK v4.0.28 | `Sailfish-Live-Wallpaper-v4.0.28.apk` 81.953.174 byte, SHA256 `0e7f7da324f175d83260bc2668c3cc6d97d3bd011762991d21b8da548c34e54f`, package berdampingan `id.wahyu.sailfishwallpaper.test` 159/4.0.28, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK v4.0.27 | `Sailfish-Live-Wallpaper-v4.0.27.apk` 81.936.790 byte, SHA256 `7394fd043857518bf907489de5444b61d727e8387b8d6f6a675e6c12c224966e`, package berdampingan `id.wahyu.sailfishwallpaper.test` 158/4.0.27, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
@@ -29,9 +30,9 @@ di aplikasi bisa memutar satu hari, satu tahun musim, sampai ramalan cuaca
 | APK v4.0.24 | `Sailfish-Live-Wallpaper-v4.0.24.apk` 81.916.310 byte, SHA256 `bb0e58f440b39af38a27294c7b47ae737f3ea4ce0112b72e45cdf3ef47c81698`, package berdampingan `id.wahyu.sailfishwallpaper.test` 155/4.0.24, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK v4.0.23 | `Sailfish-Live-Wallpaper-v4.0.23.apk` 81.932.694 byte, SHA256 `8e0c1c20d6d29c36804d8e51f825048ecdac0f39cca5c213665e40a11bc5b748`, package berdampingan `id.wahyu.sailfishwallpaper.test` 154/4.0.23, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK v4.0.22 | `Sailfish-Live-Wallpaper-v4.0.22.apk` 81.899.926 byte, SHA256 `b5243d7a32bfae645e1092c50dedc9f4de08f4c715fed9281f0c5c259ed2b202`, package berdampingan `id.wahyu.sailfishwallpaper.test` 153/4.0.22, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
-| Package | `id.wahyu.sailfishwallpaper` (final); build berdampingan internal tetap `id.wahyu.sailfishwallpaper.test` supaya menimpa instalasi sebelumnya dan v4.0.11 tidak disentuh — nama file APK `Living-Geographic-Ambience-v4.0.29.apk` dan label aplikasi TANPA kata Tes/Test |
+| Package | `id.wahyu.sailfishwallpaper` (final); build berdampingan internal tetap `id.wahyu.sailfishwallpaper.test` supaya menimpa instalasi sebelumnya dan v4.0.11 tidak disentuh — nama file APK `Living-Geographic-Ambience-v4.0.30.apk` dan label aplikasi TANPA kata Tes/Test |
 | Platform | Android, Java murni + Canvas, minSdk 26, targetSdk 34 |
-| Uji otomatis | **766 pemeriksaan, 0 gagal**; aset 46/46 cocok manifest |
+| Uji otomatis | **787 pemeriksaan, 0 gagal**; aset 46/46 cocok manifest |
 | ZIP/APK v4.0.21 | APK tes `id.wahyu.sailfishwallpaper.test` 152/4.0.21-test, menimpa APK tes sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK tes v4.0.21 | 81.875.350 byte. SHA256 `872d87341e8b40baf690212886cb2e019c160d683b9896b09dfc6bb7cb3c0f17`, sertifikat tes sama `6a0b7b6d…553f` |
 | ZIP v4.0.11 | 80.455.049 byte. SHA256 `6529c660daa5be7527f5de86b4498b7b257e9366b5937b1472b656b814ba56c8` |
@@ -43,6 +44,49 @@ dibuka di HP Wahyu (lihat v4.0.22). Final package asli tetap
 ditahan sampai Wahyu eksplisit meminta final.
 
 ## Perubahan per versi (ditambah / diperbaiki / dibuang)
+
+### v4.0.30 (161)
+
+- SUPER WALLPAPER ala Xiaomi: layar kunci close-up
+  1,38x (aset dimaksimalkan, izin Wahyu) fokus menara/gunung kanan-atas + veil gelap
+  tipis; buka kunci (USER_PRESENT) zoom-out halus
+  1.200 ms ease-out ke home lebar penuh, fokus kembali
+  tengah, veil terangkat. Layar mati = kunci lagi
+  (bangun berikutnya close-up). Kembali ke layar kunci
+  terdeteksi KeyguardManager di visibilitas; OEM tanpa
+  USER_PRESENT tetap zoom-out dari visibilitas.
+- TANPA parallax sentuh: sentuh tetap dibuang total
+  (setTouchEventsEnabled(false), onOffsetsChanged
+  diam); gerakan kamera hanya dari buka kunci.
+- Satu transform kamera di SceneRenderer.draw()
+  (zoom+geser fokus seluruh adegan, dipulihkan
+  restoreToCount), logika murni teruji
+  LiveLogic.superProgress430/superZoom430/
+  superFocus430/superVeilAlpha430. Pratinjau pemilih
+  wallpaper selalu home lebar (progres 1).
+- DETAIL ala Xiaomi: kedalaman lapisan (ranting+
+  magpie latar depan zoom ekstra +18% (lanskap tengah +9%) saat terkunci,
+  menyatu di home = zoom-out berlapis 3D), sapuan
+  cahaya diagonal melintasi layar di tengah transisi,
+  veil gradasi atas aman-jam layar kunci (jam/tanggal
+  terbaca), drift kamera hidup sangat pelan saat
+  terkunci (periode 24 dtk, 0,4% lebar). Logika murni
+  superDepthZoom430/superSweepAlpha430/superSweepX430/
+  superLockDrift430/superClockVeil430 teruji.
+- Panel: tombol "Super Wallpaper: kunci -> home"
+  memutar transisi 1,4 dtk di pratinjau.
+- PERBAIKAN WIDGET "Tidak dapat menambahkan widget"
+  (screenshot HP Wahyu): 6 layout widget memakai kelas
+  <View> polos yang DILARANG RemoteViews; diganti
+  TextView kosong (spacer/pembatas sama persis).
+  Bitmap langit/sparkline widget dikecilkan
+  (360x225 / 360x90) agar aman batas transaksi
+  RemoteViews. Penjaga di build-apk.sh gagal cepat
+  bila <View> polos kembali ke layout widget.
+- Preview: `preview-v4.0.30-super-wallpaper.jpg`
+  (komposit representatif 4 tahap, bukan screenshot HP;
+  rasa akhir transisi hanya terbukti di HP Wahyu
+  sesudah ia menyuruh buat APK).
 
 ### v4.0.29 (160)
 

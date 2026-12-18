@@ -35,7 +35,7 @@
             android:letterSpacing="0.18"
             android:maxLines="1"
             android:ellipsize="end"/>
-            <View android:layout_width="0dp" android:layout_height="1dp"
+            <TextView android:layout_width="0dp" android:layout_height="1dp"
                 android:layout_weight="1"/>
         <TextView
             android:id="@+id/widget_refresh"

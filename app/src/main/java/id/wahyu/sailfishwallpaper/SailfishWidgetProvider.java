@@ -657,7 +657,7 @@ public class SailfishWidgetProvider
         synchronized(SailfishWidgetProvider.class){
             if(skyCache!=null&&skyKey==key)return skyCache;
         }
-        int w=480,h=300;
+        int w=360,h=225; // kecil: batas transaksi RemoteViews
         Bitmap bmp=Bitmap.createBitmap(w,h,
             Bitmap.Config.ARGB_8888);
         Canvas c=new Canvas(bmp);
@@ -831,7 +831,7 @@ public class SailfishWidgetProvider
     /** Sparkline suhu ramalan 12 jam + isian lembut. */
     private static Bitmap sparkBitmap429(double[] temps,
             int accent){
-        int w=480,h=120;
+        int w=360,h=90;
         Bitmap bmp=Bitmap.createBitmap(w,h,
             Bitmap.Config.ARGB_8888);
         Canvas c=new Canvas(bmp);

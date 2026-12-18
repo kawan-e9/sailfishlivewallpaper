@@ -4403,4 +4403,134 @@ public final class LiveLogic {
         if(code==3)return 0xFF9FB6C4;
         return 0xFF5AC8F0;
     }
+    /** v4.0.30 SUPER WALLPAPER (ala Xiaomi): layar kunci
+     *  close-up, buka kunci zoom-out halus ke home lebar.
+     *  Progres 0 = terkunci (close-up), 1 = home (lebar).
+     *  Ease-out kubik: cepat di awal lalu melambat mendarat,
+     *  tanpa parallax sentuh (sentuh tetap dibuang). */
+    public static double superProgress430(long elapsedMs,
+            long durMs){
+        if(durMs<=0)return 1.0;
+        double t=elapsedMs/(double)durMs;
+        if(Double.isNaN(t)||t<=0)return 0.0;
+        if(t>=1)return 1.0;
+        double u=1.0-t; return 1.0-u*u*u;
+    }
+    /** Zoom kamera super wallpaper: 1,38x close-up terkunci
+     *  -> 1,0x home. Monoton turun, tidak pernah <1 (tidak
+     *  ada tepi kosong) dan tidak pernah >1,38. */
+    public static double superZoom430(double progress){
+        double p=Double.isNaN(progress)?1.0
+            :Math.max(0.0,Math.min(1.0,progress));
+        return 1.38-0.38*p; // aset dimaksimalkan (izin Wahyu)
+    }
+    /** Titik fokus kamera {x,y} pecahan layar: terkunci
+     *  close-up menara/gunung kanan-atas, home kembali ke
+     *  tengah. Bergerak searah zoom (satu gerakan kamera). */
+    public static double[] superFocus430(double progress){
+        double p=Double.isNaN(progress)?1.0
+            :Math.max(0.0,Math.min(1.0,progress));
+        return new double[]{0.60-0.10*p,0.40+0.10*p};
+    }
+    /** Veil gelap layar kunci yang terangkat saat buka
+     *  kunci (alpha 0..30): cahaya "terbuka" bersama zoom. */
+    public static int superVeilAlpha430(double progress){
+        double p=Double.isNaN(progress)?1.0
+            :Math.max(0.0,Math.min(1.0,progress));
+        return (int)Math.round(30.0*(1.0-p));
+    }
+    /** v4.0.30 detail ala Xiaomi: KEDALAMAN LAPISAN.
+     *  Latar depan (ranting+magpie) zoom ekstra saat
+     *  terkunci (depth 1 -> +18%, tengah 0,5 -> +9%) dan menyatu 1,0 di
+     *  home, jadi zoom-out terasa berlapis tiga dimensi,
+     *  bukan satu gambar diperkecil. Langit depth 0. */
+    public static double superDepthZoom430(double progress,
+            double depth){
+        double p=Double.isNaN(progress)?1.0
+            :Math.max(0.0,Math.min(1.0,progress));
+        double d=Double.isNaN(depth)?0.0
+            :Math.max(0.0,Math.min(1.0,depth));
+        return 1.0+0.18*d*(1.0-p);
+    }
+    /** Sapuan cahaya diagonal saat buka kunci: alpha
+     *  puncak di tengah transisi, nol di kedua ujung. */
+    public static int superSweepAlpha430(double progress){
+        double p=Double.isNaN(progress)?1.0
+            :Math.max(0.0,Math.min(1.0,progress));
+        return (int)Math.round(46.0*Math.sin(Math.PI*p));
+    }
+    /** Posisi sapuan cahaya -0,2..1,2 melintasi layar. */
+    public static double superSweepX430(double progress){
+        double p=Double.isNaN(progress)?1.0
+            :Math.max(0.0,Math.min(1.0,progress));
+        return -0.2+1.4*p;
+    }
+    /** Drift hidup layar kunci ala Xiaomi: kamera
+     *  melayang sangat pelan (periode 24 dtk, amplitudo
+     *  0,4% lebar) hanya saat terkunci; hilang di home.
+     *  Bukan parallax sentuh/geser halaman. */
+    public static double superLockDrift430(long nowMs,
+            double progress){
+        double p=Double.isNaN(progress)?1.0
+            :Math.max(0.0,Math.min(1.0,progress));
+        if(p>=1.0)return 0.0;
+        return 0.004*(1.0-p)
+            *Math.sin(nowMs/24000.0*2.0*Math.PI);
+    }
+    /** Veil atas aman-jam layar kunci: gradasi gelap
+     *  di sepertiga atas supaya jam/tanggal kunci
+     *  terbaca, terangkat bersama zoom. Alpha puncak. */
+    public static int superClockVeil430(double progress){
+        double p=Double.isNaN(progress)?1.0
+            :Math.max(0.0,Math.min(1.0,progress));
+        return (int)Math.round(64.0*(1.0-p));
+    }
+    /** v4.0.31 Mercusuar Indonesia: faktor musim hujan
+     *  tropis 0..1 kontinu dari bulan (puncak Jan-Feb,
+     *  kemarau Jul-Agu) diperkuat cuaca hujan asli.
+     *  Bukan empat musim Korea/Jepang. */
+    public static double tropicalWet431(int month,
+            int weatherCode){
+        int m=Math.max(1,Math.min(12,month));
+        double[] base={0.92,0.88,0.72,0.52,0.34,0.20,
+                       0.12,0.10,0.18,0.36,0.62,0.84};
+        double wet=base[m-1];
+        if(weatherCode>=95)wet=Math.max(wet,0.95);
+        else if(weatherCode>=80)wet=Math.max(wet,0.85);
+        else if(weatherCode>=51)wet=Math.max(wet,0.75);
+        else if(weatherCode==0||weatherCode==1)
+            wet*=0.72;
+        return Math.max(0.0,Math.min(1.0,wet));
+    }
+    /** Kedip lampu minyak teras rumah masa kecil:
+     *  teplok (kind 0) api kecil napas pelan, petromaks
+     *  (kind 1) lebih terang stabil berdesis halus.
+     *  Angin/gust membuat api miring bergetar, tidak
+     *  pernah padam total. Hasil 0,45..1,15. */
+    public static double oilLampFlicker431(long nowMs,
+            int kind,double windFactor,double gust){
+        double wf=Double.isNaN(windFactor)?0.0
+            :Math.max(0.0,Math.min(1.0,windFactor));
+        double g=Double.isNaN(gust)?0.0
+            :Math.max(-1.0,Math.min(1.0,gust));
+        double base=kind==1?0.94:0.84;
+        double breath=kind==1
+            ?0.035*Math.sin(nowMs/613.0)
+             +0.025*Math.sin(nowMs/173.0+1.7)
+            :0.09*Math.sin(nowMs/431.0)
+             +0.05*Math.sin(nowMs/149.0+0.6);
+        double wind=wf*(kind==1?0.10:0.20)
+            *Math.sin(nowMs/(kind==1?211.0:167.0)+g*2.4)
+            +wf*g*(kind==1?0.03:0.07);
+        return Math.max(0.45,Math.min(1.15,
+            base+breath-wind));
+    }
+    /** Sorot mercusuar berputar: kekuatan berkas ke
+     *  kiri 0..1 dari fase putar; berkas kanan lawannya.
+     *  Kabut/hujan memendekkan jangkauan di renderer. */
+    public static double lighthouseBeam431(long nowMs){
+        double ph=(nowMs%16000L)/16000.0;
+        double s=Math.sin(ph*2.0*Math.PI);
+        return 0.5+0.5*s;
+    }
 }
