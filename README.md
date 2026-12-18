@@ -17,9 +17,10 @@ di aplikasi bisa memutar satu hari, satu tahun musim, sampai ramalan cuaca
 
 | Hal | Nilai |
 |---|---|
-| Versi | **v4.0.25** |
-| versionCode | **156** |
-| versionName | **4.0.25** |
+| Versi | **v4.0.26** |
+| versionCode | **157** |
+| versionName | **4.0.26** |
+| APK v4.0.26 | `Sailfish-Live-Wallpaper-v4.0.26.apk` 81.928.598 byte, SHA256 `bab8471ce7c1d954d8daaf7f3995e7fbaa4c3dd5feb4649139f1508b632e7682`, package berdampingan `id.wahyu.sailfishwallpaper.test` 157/4.0.26, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK v4.0.25 | `Sailfish-Live-Wallpaper-v4.0.25.apk` 81.936.790 byte, SHA256 `cb6593f4de438d6df210bfde51b67d0b3660834b819859cf2508f6b08576dbfc`, package berdampingan `id.wahyu.sailfishwallpaper.test` 156/4.0.25, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK v4.0.24 | `Sailfish-Live-Wallpaper-v4.0.24.apk` 81.916.310 byte, SHA256 `bb0e58f440b39af38a27294c7b47ae737f3ea4ce0112b72e45cdf3ef47c81698`, package berdampingan `id.wahyu.sailfishwallpaper.test` 155/4.0.24, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK v4.0.23 | `Sailfish-Live-Wallpaper-v4.0.23.apk` 81.932.694 byte, SHA256 `8e0c1c20d6d29c36804d8e51f825048ecdac0f39cca5c213665e40a11bc5b748`, package berdampingan `id.wahyu.sailfishwallpaper.test` 154/4.0.23, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
@@ -38,6 +39,46 @@ dibuka di HP Wahyu (lihat v4.0.22). Final package asli tetap
 ditahan sampai Wahyu eksplisit meminta final.
 
 ## Perubahan per versi (ditambah / diperbaiki / dibuang)
+
+### v4.0.26 (157)
+
+- DESAIN ULANG TOTAL (Wahyu: tambalan sebelumnya masih
+  kurang/malah aneh): apartemen crop bitmap pendek +
+  semak oval tambalan + vegetasi pita horizontal/detail
+  oval DIBUANG. Apartemen baru vektor detail dari nol:
+  5 blok lebih tinggi bervariasi, muka gradasi + sisi
+  samping, bay aksen, grid jendela berbingkai (malam
+  sebagian menyala), parapet + kotak atap, pintu
+  berkanopi, cerobong/salju/asap/twinkle selaras
+  koordinat baru; rect jendela acak melayang di
+  vegetasi dibuang. Vegetasi baru hutan pohon individu
+  berlapis kedalaman di satu lereng gradasi kontinu:
+  pinus bertingkat scallop + pohon gugur bercabang
+  tajuk multi-lobus, palet per pohon musim kontinu,
+  clearance jalur/pondasi/jendela apartemen, cache
+  statis tetap.
+
+- Diperbaiki (screenshot Wahyu titik 1): gradasi vegetasi
+  depan aneh/pita horizontal — ramp warna kontinu antar
+  lapis (bawah lapis = atas lapis berikut, semua musim +
+  malam), kabut antar lapis ditipiskan separuh, detail
+  tajuk membulat alpha diturunkan.
+- Dibuang (titik 2 + audit semua musim): vektor pinus
+  kerucut lama depan apartemen (dari crop aset KR.png,
+  muncul semua musim) ditutup muka gedung + semak
+  membulat dua baris kaki gedung; segitiga pinus tekstur
+  gunung/bukit Namsan, detail pinus hutan, dan detail
+  segitiga bawah Namsan dibuang total jadi tajuk/lobus
+  membulat; fungsi mati wispBlur dibuang. Audit fungsi
+  privat: tidak ada yang mati tersisa.
+- Diperbaiki (titik 3): gradasi/siluet gunung tengah
+  kurang tegas — tangga nilai antar lapis diperlebar
+  (jauh sage terang, tengah hijau dalam, depan paling
+  gelap), gradasi mulai di punggungan tiap lapis,
+  tanpa border line/outline.
+- APK v4.0.26 dibangun atas perintah Wahyu (kalau jelek
+  kembali ke sebelumnya), ZIP berisi APK + README +
+  preview + SHA256SUMS, GitHub di-update.
 
 ### v4.0.25 (156)
 
