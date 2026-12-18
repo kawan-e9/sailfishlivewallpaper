@@ -148,6 +148,16 @@ public final class LiveLogic {
         double dd=targetDoy-realDoy;
         while(dd<-182.0)dd+=365.0;
         while(dd>182.0)dd-=365.0;
+        // v4.0.25 koreksi Wahyu (video HP): putar musim
+        // 1 tahun=60 dtk membuat siang-malam STROBE.
+        // Akar: tanggal pecahan simDoy ikut menggeser
+        // epoch sebesar pecahan hari, jadi jam efektif
+        // berputar 24 jam tiap hari simulasi lewat
+        // (~6 hari/dtk). Sekarang geser tanggal dibulatkan
+        // ke hari utuh: JAM DIKUNCI di jam pilihan/asli,
+        // yang maju hanya tanggal/musim/fenologi. Matahari,
+        // bulan, bintang tidak lagi berkedip siang-malam.
+        dd=Math.round(dd);
         long epoch=nowMs
             +Math.round(dh*3600000.0)
             +Math.round(dd*86400000.0);
@@ -281,7 +291,9 @@ public final class LiveLogic {
         public String eventOverride; // v4.0.21 Auto/Off/Major/Minor
         public int weather=-999, cloud=-999, month=0, plane=0;
         public boolean kasagumo, afterRain, hwangsa, eclipse;
+        public boolean milkyWay; // v4.0.25 simulasi Bima Sakti
         public double temp, moon=-1, previewHour=-1, yearDoy=-1;
+        public double wind=-1; // v4.0.25 simulasi angin
         public SimState copy(){
             SimState s=new SimState(); s.copyFrom(this); return s;
         }
@@ -293,8 +305,9 @@ public final class LiveLogic {
             weather=o.weather; cloud=o.cloud; month=o.month;
             plane=o.plane; kasagumo=o.kasagumo;
             afterRain=o.afterRain; hwangsa=o.hwangsa;
-            eclipse=o.eclipse; temp=o.temp; moon=o.moon;
-            previewHour=o.previewHour; yearDoy=o.yearDoy;
+            eclipse=o.eclipse; milkyWay=o.milkyWay;
+            temp=o.temp; moon=o.moon;
+            previewHour=o.previewHour; yearDoy=o.yearDoy; wind=o.wind;
         }
         public boolean sameAs(SimState o){
             if(o==null)return false;
@@ -305,12 +318,129 @@ public final class LiveLogic {
                 &&cloud==o.cloud&&month==o.month&&plane==o.plane
                 &&kasagumo==o.kasagumo&&afterRain==o.afterRain
                 &&hwangsa==o.hwangsa&&eclipse==o.eclipse
+                &&milkyWay==o.milkyWay
                 &&temp==o.temp&&moon==o.moon
-                &&previewHour==o.previewHour&&yearDoy==o.yearDoy;
+                &&previewHour==o.previewHour&&yearDoy==o.yearDoy
+                &&wind==o.wind;
         }
         private static boolean eq(String a,String b){
             return a==null?b==null:a.equals(b);
         }
+    }
+    /** v4.0.25 preset simulasi hari libur: satu sumber untuk
+     *  scene, musim, bulan daun, jam khas, angin, cuaca+suhu
+     *  musiman, dan fase bulan khas. Memilih chip hari libur
+     *  di pengaturan menyesuaikan semuanya otomatis supaya
+     *  motif interaktifnya langsung terlihat (bendera berkibar
+     *  sepoi, lampion/balon/drone tenang-sepoi, hanabi malam
+     *  cerah); "Asli" memulihkan snapshot sebelum hari libur.
+     *  Angin memakai nilai chip angin (2/14/30) dan awan nilai
+     *  chip cuaca (cerah 5, berawan 45, salju 88) supaya
+     *  highlight chip ikut menyala. null = bukan hari libur. */
+    public static final class HolidayPreset {
+        public final String country, season;
+        public final int month, weather, cloud;
+        public final double hour, wind, temp, moon;
+        HolidayPreset(String country,String season,int month,
+                double hour,double wind,int weather,int cloud,
+                double temp,double moon){
+            this.country=country; this.season=season;
+            this.month=month; this.hour=hour; this.wind=wind;
+            this.weather=weather; this.cloud=cloud;
+            this.temp=temp; this.moon=moon;
+        }
+    }
+    public static HolidayPreset holidayPreset(String hol){
+        if(hol==null)return null;
+        switch(hol){
+            // Korea: malam cerah tenang untuk drone/hanabi
+            case "Malam Tahun Baru":
+                return new HolidayPreset("KR","winter",12,23.92,2,0,5,-3,-1);
+            case "Tahun Baru":
+                return new HolidayPreset("KR","winter",1,9,14,2,45,-2,-1);
+            case "Seollal": // lampion kotak + bangpaeyeon sepoi
+                return new HolidayPreset("KR","winter",2,9,14,2,45,0,-1);
+            case "Ipchun": // kelopak plum tertiup sepoi
+                return new HolidayPreset("KR","winter",2,12,14,2,45,2,-1);
+            case "Daeboreum": // api daljip condong angin, purnama
+                return new HolidayPreset("KR","winter",2,18.5,14,0,5,0,0.5);
+            case "Samiljeol": // barisan Taegeukgi berkibar
+                return new HolidayPreset("KR","spring",3,12,14,0,5,8,-1);
+            case "Samjinnal":
+                return new HolidayPreset("KR","spring",3,12,14,2,45,10,-1);
+            case "Hansik":
+                return new HolidayPreset("KR","spring",4,12,14,2,45,14,-1);
+            case "Hari Anak": // sore layangan + balon naik sepoi
+                return new HolidayPreset("KR","spring",5,16.5,14,0,5,20,-1);
+            case "Buddha": // senja lampion + lentera teratai
+                return new HolidayPreset("KR","spring",5,18.5,14,2,45,18,-1);
+            case "Hyeonchungil": // setengah tiang, angin lembut
+                return new HolidayPreset("KR","summer",6,12,14,2,45,24,-1);
+            case "Dano":
+                return new HolidayPreset("KR","summer",6,12,14,2,45,25,-1);
+            case "Yudu": // kunang-kunang malam tenang
+                return new HolidayPreset("KR","summer",7,18.5,2,0,5,26,-1);
+            case "Gwangbokjeol": // flypast 10.00, bendera berkibar
+                return new HolidayPreset("KR","summer",8,10,14,0,5,28,-1);
+            case "Chilseok": // Bima Sakti malam cerah tenang
+                return new HolidayPreset("KR","summer",8,21,2,0,5,26,-1);
+            case "Baekjung": // lentera teratai senja tenang
+                return new HolidayPreset("KR","summer",8,18.5,2,2,45,27,-1);
+            case "Chuseok": // cheongsachorong + tupai senja
+                return new HolidayPreset("KR","autumn",9,18.5,14,2,45,20,0.5);
+            case "Gaecheonjeol":
+                return new HolidayPreset("KR","autumn",10,12,14,0,5,16,-1);
+            case "Hangeul":
+                return new HolidayPreset("KR","autumn",10,12,14,2,45,15,-1);
+            case "Jungyangjeol":
+                return new HolidayPreset("KR","autumn",10,12,14,2,45,14,-1);
+            case "Dongji": // lampion merah malam dingin tenang
+                return new HolidayPreset("KR","winter",12,21,2,0,5,-4,-1);
+            case "Natal": // salju ringan, jejak rusa terlihat
+                return new HolidayPreset("KR","winter",12,21,2,71,88,-2,-1);
+            // Jepang
+            case "JP:Omisoka":
+                return new HolidayPreset("JP","winter",12,23.92,2,0,5,-1,-1);
+            case "JP:Shogatsu": case "JP:Seijin no Hi":
+                return new HolidayPreset("JP","winter",1,10,14,2,45,4,-1);
+            case "JP:Setsubun": case "JP:Kenkoku Kinen":
+            case "JP:Tenno Tanjobi":
+                return new HolidayPreset("JP","winter",2,10,14,2,45,6,-1);
+            case "JP:Hinamatsuri": case "JP:Shunbun no Hi":
+            case "JP:Hanami":
+                return new HolidayPreset("JP","spring",3,12,14,0,5,13,-1);
+            case "JP:Showa no Hi": case "JP:Kenpo Kinenbi":
+            case "JP:Midori no Hi": case "JP:Kodomo no Hi":
+                return new HolidayPreset("JP","spring",5,11,14,0,5,20,-1);
+            case "JP:Umi no Hi":
+                return new HolidayPreset("JP","summer",7,12,14,0,5,29,-1);
+            case "JP:Tanabata":
+                return new HolidayPreset("JP","summer",7,21,2,0,5,27,-1);
+            case "JP:Yama no Hi":
+                return new HolidayPreset("JP","summer",8,12,14,2,45,29,-1);
+            case "JP:Obon":
+                return new HolidayPreset("JP","summer",8,21,2,0,5,27,-1);
+            case "JP:Kokumin no Kyujitsu": case "JP:Keiro no Hi":
+            case "JP:Shubun no Hi":
+                return new HolidayPreset("JP","autumn",9,12,14,2,45,24,-1);
+            case "JP:Tsukimi":
+                return new HolidayPreset("JP","autumn",9,21,2,0,5,20,0.5);
+            case "JP:Supotsu no Hi":
+                return new HolidayPreset("JP","autumn",10,12,14,0,5,19,-1);
+            case "JP:Bunka no Hi": case "JP:Shichi-Go-San":
+            case "JP:Kinro Kansha":
+                return new HolidayPreset("JP","autumn",11,12,14,2,45,13,-1);
+            case "JP:Natal":
+                return new HolidayPreset("JP","winter",12,21,2,71,88,1,-1);
+            default: return null;
+        }
+    }
+    /** v4.0.25 preset simulasi Bima Sakti: musim panas,
+     *  malam cerah, tanpa bulan (fase baru + renderer
+     *  menyembunyikan cakram/cahaya bulan), angin tenang.
+     *  Scene Korea bulan Agustus jam 22.00. */
+    public static HolidayPreset milkyWayPreset(){
+        return new HolidayPreset("KR","summer",8,22.0,2,0,5,26,0);
     }
     /** Cuaca khusus yang memaksa konteks lain. */
     public static boolean weatherForcesContext(boolean kasagumo,
@@ -341,9 +471,24 @@ public final class LiveLogic {
         switch(group){
             case "country":
                 return value.equals(s.country==null?"":s.country);
-            case "weather":
-                return value.equals(s.weatherValue==null
-                    ?"":s.weatherValue);
+            case "weather": {
+                // v4.0.25 cocokkan kode+awan+bendera khusus,
+                // suhu bebas: preset hari libur memakai suhu
+                // musiman, chip cuaca tetap ikut menyala
+                if(value.isEmpty())return s.weather==-999;
+                String[] f=value.split(":");
+                if(f.length<2)return false;
+                boolean k=f.length>3&&f[3].equals("1");
+                boolean a=f.length>4&&f[4].equals("1");
+                boolean h=f.length>5&&f[5].equals("1");
+                return (int)parseDoubleSafe(f[0])==s.weather
+                    &&(int)parseDoubleSafe(f[1])==s.cloud
+                    &&k==s.kasagumo&&a==s.afterRain
+                    &&h==s.hwangsa; }
+            case "wind": // v4.0.25 chip angin
+                return s.wind<0?value.isEmpty()
+                    :!value.isEmpty()&&Math.abs(
+                        parseDoubleSafe(value)-s.wind)<0.001;
             case "moon":
                 return s.moon<0?value.isEmpty()
                     :!value.isEmpty()&&Math.abs(
@@ -365,6 +510,8 @@ public final class LiveLogic {
                 return value.equals(s.moonKind==null?"":s.moonKind);
             case "eclipse":
                 return value.equals(s.eclipse?"eclipse":"");
+            case "milkyway":
+                return value.equals(s.milkyWay?"milkyway":"");
             case "hour":
                 return s.previewHour>=0&&!value.isEmpty()
                     &&Math.abs(parseDoubleSafe(value)
@@ -1424,29 +1571,171 @@ public final class LiveLogic {
         return kind==AC_COMPACT||kind==AC_WIDE||kind==AC_CARGO
             ||kind==AC_MIL_CARGO||kind==AC_FIGHTER; }
 
-    public static double rocketScaleFactor(){ return 0.030; }
-    /** v3.8.2 jari-jari kepulan asap roket dalam satuan s,
-     *  back 0..1 makin jauh di belakang ekor. Dulu sampai
-     *  0,85s bertumpuk alpha jadi gumpalan putih solid lebih
-     *  besar dari badannya; sekarang maks 0,46s dan kekuatannya
-     *  kecil (rocketSmokeStrength) jadi kepulan samar saja. */
-    public static double rocketSmokeRadiusFactor(double back){
-        double b=Math.max(0.0,Math.min(1.0,
-            Double.isNaN(back)?0.0:back));
-        return 0.16+0.30*b;
-    }
-    /** v3.8.2 kekuatan kepulan asap roket 0..1: samar dan
-     *  memudar ke belakang, tidak pernah jadi putih solid. */
-    public static double rocketSmokeStrength(double back){
-        double b=Math.max(0.0,Math.min(1.0,
-            Double.isNaN(back)?0.0:back));
-        return 0.13*(1.0-b);
+
+    /** v4.0.25 Morning Calm Korea: pagi fajar-terbit awal,
+     *  kabut tipis + cahaya lembut + danau tenang. Faktor
+     *  0..1 kontinu (anti-berkedip): puncak alt matahari
+     *  -1..+6 derajat, hilang di bawah -7 / di atas +16,
+     *  hanya cerah-berawan sebagian (awan <=65%), angin
+     *  tenang (<=18 km/jam memudar), tanpa hujan/salju/
+     *  badai/kabut pekat (kode 45/48 = kabut asli sendiri,
+     *  Morning Calm tidak menumpuk). NaN aman = 0. */
+    public static double morningCalmFactor(double sunAltDeg,
+            int weatherCode,double cloudPct,double windKmh){
+        if(Double.isNaN(sunAltDeg)||Double.isNaN(cloudPct)
+                ||Double.isNaN(windKmh))return 0.0;
+        if(weatherCode>=51)return 0.0; // hujan/salju/badai
+        if(weatherCode==45||weatherCode==48)return 0.0;
+        double dawn=ramp01((float)sunAltDeg,-7f,-1f)
+            *(1.0-ramp01((float)sunAltDeg,6f,16f));
+        double clear=1.0-ramp01((float)cloudPct,35f,65f);
+        double calm=1.0-ramp01((float)windKmh,7f,18f);
+        return clamp(dawn*clear*calm,0.0,1.0,0.0);
     }
 
-    /** v3.9.2 progres roket sesekali: simulasi siklus 36 dtk
-     *  (roket 18 dtk pertama), wallpaper asli sekali per 2 jam
-     *  selama 50 dtk di awal siklus. -1 = tidak tampil. */
-    public static double rocketProgress(long nowMs,boolean sim){
+    // ===== v4.0.25 Starlink train data asli (TLE CelesTrak) =====
+    // Elemen: {epochMs, inc, raan, ecc, argp, meanAnom,
+    // meanMotionRevDay, launchYYNNN}. Propagasi Kepler
+    // sederhana dari elemen rata-rata TLE (bukan SGP4 penuh;
+    // cukup akurat visual beberapa km untuk train segar,
+    // elemen diperbarui <=12 jam, dipakai maks 36 jam).
+    public static double[] parseTle425(String l1,String l2){
+        try{
+            if(l1==null||l2==null||l1.length()<64||l2.length()<63)
+                return null;
+            if(l1.charAt(0)!='1'||l2.charAt(0)!='2')return null;
+            int yy=Integer.parseInt(l1.substring(18,20).trim());
+            double day=Double.parseDouble(l1.substring(20,32).trim());
+            int year=yy<57?2000+yy:1900+yy;
+            java.util.Calendar cal=java.util.Calendar.getInstance(
+                java.util.TimeZone.getTimeZone("UTC"));
+            cal.clear(); cal.set(year,0,1,0,0,0);
+            long epoch=cal.getTimeInMillis()
+                +(long)((day-1.0)*86400000.0);
+            String des=l1.substring(9,17).trim(); // YYNNNAAA
+            double launch=Double.parseDouble(des.substring(0,5));
+            double inc=Double.parseDouble(l2.substring(8,16).trim());
+            double raan=Double.parseDouble(l2.substring(17,25).trim());
+            double ecc=Double.parseDouble("0."+l2.substring(26,33).trim());
+            double argp=Double.parseDouble(l2.substring(34,42).trim());
+            double ma=Double.parseDouble(l2.substring(43,51).trim());
+            double mm=Double.parseDouble(l2.substring(52,63).trim());
+            if(!(inc>=0&&inc<=180&&ecc>=0&&ecc<0.1&&mm>10&&mm<18))
+                return null;
+            return new double[]{epoch,inc,raan,ecc,argp,ma,mm,launch};
+        }catch(Throwable t){ return null; }
+    }
+    /** Ketinggian orbit km dari mean motion (rev/hari). */
+    public static double tleAltitudeKm425(double meanMotion){
+        if(!(meanMotion>0))return -1;
+        double n=meanMotion*2*Math.PI/86400.0; // rad/dtk
+        double a=Math.cbrt(398600.4418/(n*n));
+        return a-6371.0;
+    }
+    /** Pilih train: satu peluncuran (designator sama),
+     *  >=6 satelit, epoch <=60 hari, sebaran mean anomaly
+     *  melingkar <=45 derajat (masih berderet), ketinggian
+     *  250-700 km. Skor terkecil = sebaran - jumlah.
+     *  Hasil terurut mean anomaly; kosong bila tidak ada
+     *  train layak (jangan gambar karangan). */
+    public static java.util.List<double[]> selectStarlinkTrain425(
+            java.util.List<double[]> all,long nowMs){
+        java.util.Map<Double,java.util.List<double[]>> byLaunch=
+            new java.util.HashMap<>();
+        if(all!=null)for(double[] e:all){
+            if(e==null||e.length<8)continue;
+            byLaunch.computeIfAbsent(e[7],
+                k->new java.util.ArrayList<>()).add(e);
+        }
+        java.util.List<double[]> best=null; double bestScore=1e18;
+        for(java.util.List<double[]> g:byLaunch.values()){
+            if(g.size()<6)continue;
+            double newest=0; for(double[] e:g)newest=Math.max(newest,e[0]);
+            if(nowMs-newest>60L*86400000L)continue;
+            double alt=tleAltitudeKm425(g.get(0)[6]);
+            if(alt<250||alt>700)continue;
+            double[] mas=new double[g.size()];
+            for(int i=0;i<g.size();i++)
+                mas[i]=((g.get(i)[5]%360)+360)%360;
+            java.util.Arrays.sort(mas);
+            double maxGap=0;
+            for(int i=0;i<mas.length;i++){
+                double nxt=mas[(i+1)%mas.length]
+                    +(i==mas.length-1?360:0);
+                maxGap=Math.max(maxGap,nxt-mas[i]);
+            }
+            double spread=360-maxGap;
+            if(spread>45)continue;
+            double score=spread-Math.min(g.size(),40);
+            if(score<bestScore){ bestScore=score; best=g; }
+        }
+        if(best==null)return java.util.Collections.emptyList();
+        java.util.List<double[]> out=new java.util.ArrayList<>(best);
+        out.sort((a,b)->Double.compare(
+            ((a[5]%360)+360)%360,((b[5]%360)+360)%360));
+        if(out.size()>36)out=out.subList(0,36);
+        return out;
+    }
+    /** Propagasi Kepler: {lat, lon, altKm} pada nowMs. */
+    public static double[] propagateTle425(double[] e,long nowMs){
+        if(e==null||e.length<8)return null;
+        double dt=(nowMs-e[0])/1000.0;
+        double n=e[6]*2*Math.PI/86400.0;
+        double a=Math.cbrt(398600.4418/(n*n));
+        double M=Math.toRadians(e[5])+n*dt;
+        double E=M;
+        for(int i=0;i<6;i++)
+            E=E-(E-e[3]*Math.sin(E)-M)/(1-e[3]*Math.cos(E));
+        double nu=Math.atan2(Math.sqrt(1-e[3]*e[3])*Math.sin(E),
+            Math.cos(E)-e[3]);
+        double r=a*(1-e[3]*Math.cos(E));
+        double u=Math.toRadians(e[4])+nu; // argumen lintang
+        double inc=Math.toRadians(e[1]), raan=Math.toRadians(e[2]);
+        double x=r*(Math.cos(raan)*Math.cos(u)
+            -Math.sin(raan)*Math.sin(u)*Math.cos(inc));
+        double y=r*(Math.sin(raan)*Math.cos(u)
+            +Math.cos(raan)*Math.sin(u)*Math.cos(inc));
+        double z=r*Math.sin(u)*Math.sin(inc);
+        // GMST derajat (rumus baku)
+        double jd=nowMs/86400000.0+2440587.5;
+        double gmst=(280.46061837+360.98564736629*(jd-2451545.0))%360;
+        double lon=Math.toDegrees(Math.atan2(y,x))-gmst;
+        lon=((lon+540)%360)-180;
+        double lat=Math.toDegrees(Math.asin(z/r));
+        return new double[]{lat,lon,r-6371.0};
+    }
+    public static String encodeTrain425(
+            java.util.List<double[]> train){
+        StringBuilder sb=new StringBuilder();
+        for(double[] e:train){
+            if(sb.length()>0)sb.append(';');
+            for(int i=0;i<8;i++){
+                if(i>0)sb.append(',');
+                sb.append(i==0?Long.toString((long)e[0])
+                    :String.format(java.util.Locale.US,"%.6f",e[i]));
+            }
+        }
+        return sb.toString();
+    }
+    public static java.util.List<double[]> decodeTrain425(String csv){
+        java.util.List<double[]> out=new java.util.ArrayList<>();
+        if(csv==null||csv.isEmpty())return out;
+        for(String row:csv.split(";")){
+            String[] f=row.split(",");
+            if(f.length<8)continue;
+            try{
+                double[] e=new double[8];
+                for(int i=0;i<8;i++)e[i]=Double.parseDouble(f[i]);
+                out.add(e);
+            }catch(Throwable ignored){}
+        }
+        return out;
+    }
+
+    /** v4.0.25 progres SIMULASI Starlink train (panel saja;
+     *  wallpaper asli memakai data TLE CelesTrak asli,
+     *  bukan siklus ini). Siklus 36 dtk, train 18 dtk. */
+    public static double starlinkSimProgress(long nowMs,boolean sim){
         if(sim){
             double cyc=Math.floorMod(nowMs,36000L)/1000.0;
             return cyc<18?cyc/18.0:-1;
@@ -1454,7 +1743,7 @@ public final class LiveLogic {
         long cyc=Math.floorMod(nowMs,7_200_000L);
         return cyc<50_000L?cyc/50_000.0:-1;
     }
-    /** v3.9.2 progres heli sesekali (bergantian dengan roket). */
+    /** v3.9.2 progres heli sesekali (bergantian dgn train simulasi). */
     public static double heliProgress(long nowMs,boolean sim){
         if(sim){
             double cyc=Math.floorMod(nowMs,36000L)/1000.0;
@@ -1464,39 +1753,13 @@ public final class LiveLogic {
         return (cyc>=3_600_000L&&cyc<3_655_000L)
             ?(cyc-3_600_000L)/55_000.0:-1;
     }
-    /** v3.9.2 arah roket/heli bergantian tiap siklus. */
+    /** v3.9.2 arah train/heli bergantian tiap siklus. */
     public static boolean skyVehicleFlip(long nowMs,boolean sim){
         return sim?Math.floorMod(
                         Math.floorDiv(nowMs,36000L),2L)==1L
                   :Math.floorMod(
                         Math.floorDiv(nowMs,7_200_000L),2L)==1L;
     }
-    private static double clampProg(double prog){
-        if(Double.isNaN(prog)||Double.isInfinite(prog))return 0.0;
-        return Math.max(0.0,Math.min(1.0,prog));
-    }
-    /** v3.9.2 lintasan roket Korea: meluncur dari BELAKANG
-     *  pegunungan (mulai di celah punggungan x 0,315, y 0,705
-     *  tertutup lapis gunung/apartemen), naik hampir vertikal
-     *  lalu melengkung halus ke arah bergantian. Dulu roket
-     *  mulai di gedung dasar Namsan miring 34 derajat menyilang
-     *  langit (aneh kata Wahyu dari video HP-nya). */
-    public static double koreaRocketX(double prog,boolean flip){
-        double e=clampProg(prog);
-        e=e*e*(3-2*e); // lengkung menyamping makin terasa di atas
-        return 0.315+(flip?-1:1)*0.150*e;
-    }
-    public static double koreaRocketY(double prog){
-        // akselerasi naik: lambat saat muncul dari balik
-        // punggungan, makin cepat sampai keluar atas layar
-        return 0.705-0.795*Math.pow(clampProg(prog),1.32);
-    }
-    /** Kemiringan badan roket Korea: tegak saat meluncur,
-     *  miring maks 20 derajat mengikuti lengkung di atas. */
-    public static double koreaRocketTiltDeg(double prog,boolean flip){
-        return (flip?-1:1)*20.0*Math.pow(clampProg(prog),1.6);
-    }
-
     /** v3.8.2 pitch badan mengikuti arah gerak (capung):
      *  derajat dari vektor kecepatan, dibatasi +-28 derajat
      *  supaya hover/dart tidak jungkir balik aneh. dx dianggap
@@ -2226,15 +2489,21 @@ public final class LiveLogic {
             double windKmh,double gustKmh,double windEast,
             double stormF){
         double inten=branchWindIntensity(windKmh,gustKmh,stormF);
-        double amp=0.35+1.95*Math.pow(inten,1.3);
+        double amp=0.52+1.85*Math.pow(inten,1.3); // v4.0.25 pelan tapi tetap terasa
         double east=Double.isNaN(windEast)?0
             :Math.max(-1,Math.min(1,windEast));
         double dir=(east<0?-1:1)*(0.45+0.55*Math.abs(east));
         double t=nowMs/1000.0;
-        double period=7.5-3.5*inten;
+        // v4.0.25 koreksi Wahyu: goyang ranting simulasi
+        // kecepatan aneh/terlalu cepat. Periode utama
+        // diperlambat (11 dtk tenang -> 6,5 dtk badai),
+        // komponen frekuensi tinggi 2,17 rad/dtk yang
+        // membuat ujung ranting bergetar kasar dibuang,
+        // tinggal dua gelombang lambat yang menyatu halus.
+        double period=11.0-4.5*inten;
         double osc=Math.sin(t/period*Math.PI*2)
-            +0.38*Math.sin(t*0.83+1.7)
-            +0.20*Math.sin(t*2.17+4.1)*(0.4+0.6*inten);
+            +0.34*Math.sin(t*0.41+1.7)
+            +0.10*Math.sin(t*0.93+4.1)*(0.4+0.6*inten);
         double sway=amp*dir*osc/1.35;
         return Math.max(-2.6,Math.min(2.6,sway));
     }
@@ -2245,8 +2514,9 @@ public final class LiveLogic {
         double inten=branchWindIntensity(windKmh,gustKmh,stormF);
         if(!Double.isFinite(seed))seed=0;
         double t=nowMs/1000.0;
-        double f=0.62*Math.sin(t*(2.1+3.4*inten)+seed*2.39)
-            +0.38*Math.sin(t*(5.3+6.0*inten)+seed*5.71);
+        // v4.0.25 flutter daun ikut diperlambat halus
+        double f=0.62*Math.sin(t*(1.1+1.7*inten)+seed*2.39)
+            +0.38*Math.sin(t*(2.4+2.8*inten)+seed*5.71);
         return f*(0.22+0.78*inten);
     }
     /** Bob magpie hinggap (fraksi tinggi layar): napas +
@@ -2255,8 +2525,8 @@ public final class LiveLogic {
             double windKmh,double gustKmh,double stormF){
         double inten=branchWindIntensity(windKmh,gustKmh,stormF);
         double t=nowMs/1000.0;
-        return Math.sin(t*2.6)*(0.0011+0.0016*inten)
-            +Math.sin(t*0.83+1.7)*0.0022*inten;
+        return Math.sin(t*1.4)*(0.0011+0.0016*inten)
+            +Math.sin(t*0.41+1.7)*0.0022*inten;
     }
     /** Rotasi ekor/kepala magpie hinggap (derajat): flick
      *  ekor cepat kecil + menoleh pelan, ikut angin. */
@@ -2566,7 +2836,7 @@ public final class LiveLogic {
         if(Double.isNaN(sunAltDeg)
                 ||Double.isInfinite(sunAltDeg))return 0f;
         float a=moonStop(sunAltDeg,MOON_ALTS,new float[]{
-            0.32f,0.38f,0.52f,0.62f,0.82f,0.95f,1.0f});
+            0.15f,0.22f,0.42f,0.58f,0.82f,0.95f,1.0f}); // v4.0.25 bulan siang tipis
         float c=moonCloud01(cloud01);
         return a*(1f-0.78f*(float)Math.pow(c,1.3));
     }
@@ -2579,7 +2849,7 @@ public final class LiveLogic {
         if(Double.isNaN(sunAltDeg)
                 ||Double.isInfinite(sunAltDeg))return 0f;
         float g=moonStop(sunAltDeg,MOON_ALTS,new float[]{
-            0.05f,0.08f,0.20f,0.30f,0.52f,0.72f,0.85f});
+            0.02f,0.04f,0.14f,0.26f,0.52f,0.72f,0.85f});
         float c=moonCloud01(cloud01);
         return g*(1f-0.55f*c)+0.10f*g*4f*c*(1f-c);
     }
@@ -2927,6 +3197,19 @@ public final class LiveLogic {
         return !(code>=51&&code<=67||code>=71&&code<=77
             ||code>=80&&code<=82||code>=95);
     }
+    /** v4.0.25 balon Hari Anak sore: memudar masuk
+     *  15.00-15.40, penuh sampai 18.20, memudar keluar
+     *  sampai 19.00; hujan/salju/badai menahan balon.
+     *  Mengembalikan faktor tampil 0..1 (halus, anti-pop). */
+    public static double childrensDayBalloonFade(double hour,int code){
+        if(!Double.isFinite(hour)||hour<15.0||hour>=19.0)return 0;
+        if(code>=51&&code<=67||code>=71&&code<=77
+                ||code>=80&&code<=82||code>=95)return 0;
+        double in=Math.min(1,(hour-15.0)/0.67);
+        double out=Math.min(1,(19.0-hour)/0.67);
+        double f=Math.min(in,out);
+        return f*f*(3-2*f);
+    }
 
     // ===== v4.0.0 Suplemen Bagian D/E/F: prioritas cuaca,
     // smoothing anti-loncat, pengaman performa =====
@@ -2996,12 +3279,16 @@ public final class LiveLogic {
         if(!Float.isFinite(hwangsa)||hwangsa<=0)return 0f;
         if(!Float.isFinite(rain))rain=0f;
         if(!Float.isFinite(storm))storm=0f;
-        if(storm>=0.45f||rain>=0.70f)return 0f;
         float eff=hwangsa;
         if(rain>0.25f){
             float factor=1f-((rain-0.25f)/0.45f)*0.85f;
             eff*=Math.max(0f,Math.min(1f,factor));
         }
+        // v4.0.25 audit berkedip: dulu cutoff keras
+        // storm>=0,45/rain>=0,70 mematikan debu seketika;
+        // sekarang lereng halus sampai nol
+        eff*=1f-ramp01(rain,0.70f,0.75f);
+        eff*=1f-ramp01(storm,0.40f,0.50f);
         return Math.max(0f,Math.min(1f,eff));
     }
     /** Bagian D.2 aturan berlindung: badai/hujan deras ->
@@ -3011,9 +3298,23 @@ public final class LiveLogic {
     }
     /** Bagian D.3: mendung hitam/badai -> matahari/bulan
      *  nyaris hilang (0,08), halo tidak tembus awan hitam. */
+    /** Lereng halus 0..1 antara lo..hi (anti tebing alpha). */
+    public static float ramp01(float v,float lo,float hi){
+        if(!Float.isFinite(v))return 0f;
+        if(hi<=lo)return v>=hi?1f:0f;
+        float f=(v-lo)/(hi-lo);
+        f=Math.max(0f,Math.min(1f,f));
+        return f*f*(3f-2f*f);
+    }
     public static float celestialAlphaTarget(float cloud01,
                                              float storm){
-        return (cloud01>=0.85f||storm>=0.50f)?0.08f:1.0f;
+        // v4.0.25 audit berkedip: dulu biner 1,0<->0,08 di
+        // cloud 0,85/storm 0,50; awan berosilasi di ambang =
+        // matahari/bulan/bintang berkedip hebat. Lereng
+        // kontinu, ujung sama (penuh 0,08 di mendung hitam).
+        float dim=Math.max(ramp01(cloud01,0.65f,0.90f),
+            ramp01(storm,0.35f,0.60f));
+        return 1f-0.92f*dim;
     }
     /** Bagian D.4 otomasi lampu: malam penuh, senja bertahap
      *  (night01), siang mendung hitam/badai menyala 0,45-0,70,
@@ -3025,11 +3326,10 @@ public final class LiveLogic {
         if(!Float.isFinite(storm))storm=0f;
         if(!Float.isFinite(effHwangsa))effHwangsa=0f;
         float base=Math.max(0f,Math.min(1f,night01));
-        float boost=0f;
-        if(storm>=0.45f)boost=0.70f;
-        else if(cloud01>=0.85f)
-            boost=Math.min(0.69f,0.45f+(cloud01-0.85f)*1.6f);
-        else if(effHwangsa>=0.70f)boost=0.32f;
+        // v4.0.25 lereng kontinu, bukan lompat 0->0,45/0,70
+        float boost=Math.max(0.70f*ramp01(storm,0.30f,0.55f),
+            Math.max(0.69f*ramp01(cloud01,0.70f,0.95f),
+                0.32f*ramp01(effHwangsa,0.55f,0.85f)));
         return Math.max(base,boost*(1f-base));
     }
     /** Bagian E WeatherSmoother: interpolasi per-frame berbasis
@@ -3075,11 +3375,15 @@ public final class LiveLogic {
                 windDirSign=tWindSign; lampGlow=targetLamp;
                 celestialAlpha=targetCel; init=true; return;
             }
-            float dt=(float)Math.max(0.001,Math.min(0.1,dtSec));
+            // v4.0.25 k eksponensial dari dt nyata, dt dibatasi
+            // 0,75 dtk: frame lambat/gap besar mengejar lebih
+            // jauh tapi tidak pernah snap 100% dalam 1 frame,
+            // dan cahaya sepakat kecepatan dengan cuaca
+            float dt=(float)Math.max(0.001,Math.min(0.75,dtSec));
             float mul=Math.max(0.2f,rateMul);
-            float kW=Math.min(1f,dt*1.2f*mul);
-            float kWind=Math.min(1f,dt*0.9f*mul);
-            float kL=Math.min(1f,dt*1.6f*mul);
+            float kW=1f-(float)Math.exp(-dt*1.2*mul);
+            float kWind=1f-(float)Math.exp(-dt*0.9*mul);
+            float kL=1f-(float)Math.exp(-dt*1.6*mul);
             rain+=(tRain-rain)*kW;
             storm+=(tStorm-storm)*kW;
             hwangsa+=(tHwangsa-hwangsa)*kW;
@@ -3363,9 +3667,10 @@ public final class LiveLogic {
         float fog=Float.isNaN(fogF)?0f:Math.max(0f,Math.min(1f,fogF));
         float rain=Float.isNaN(rainF)?0f:Math.max(0f,Math.min(1f,rainF));
         float storm=Float.isNaN(stormF)?0f:Math.max(0f,Math.min(1f,stormF));
-        float heavy=stormIntensityOf(weatherCode);
-        if(weatherCode==45||weatherCode==48)fog=Math.max(fog,0.8f);
-        float dim=1f-Math.max(Math.max(storm,heavy)*0.55f,
+        // v4.0.25 hanya faktor TER-smoothing: dulu kode
+        // mentah (badai/kabut) meredupkan motif seketika
+        // walau faktor halusnya masih naik bertahap
+        float dim=1f-Math.max(storm*0.55f,
             Math.max(fog*0.45f,rain*0.35f));
         return Math.max(0.35f,Math.min(1f,dim));
     }

@@ -17,15 +17,16 @@ di aplikasi bisa memutar satu hari, satu tahun musim, sampai ramalan cuaca
 
 | Hal | Nilai |
 |---|---|
-| Versi | **v4.0.24** (APK berdampingan dibuat atas perintah Wahyu 2026-12-18) |
-| versionCode | **155** |
-| versionName | **4.0.24** |
+| Versi | **v4.0.25** |
+| versionCode | **156** |
+| versionName | **4.0.25** |
+| APK v4.0.25 | `Sailfish-Live-Wallpaper-v4.0.25.apk` 81.936.790 byte, SHA256 `cb6593f4de438d6df210bfde51b67d0b3660834b819859cf2508f6b08576dbfc`, package berdampingan `id.wahyu.sailfishwallpaper.test` 156/4.0.25, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK v4.0.24 | `Sailfish-Live-Wallpaper-v4.0.24.apk` 81.916.310 byte, SHA256 `bb0e58f440b39af38a27294c7b47ae737f3ea4ce0112b72e45cdf3ef47c81698`, package berdampingan `id.wahyu.sailfishwallpaper.test` 155/4.0.24, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK v4.0.23 | `Sailfish-Live-Wallpaper-v4.0.23.apk` 81.932.694 byte, SHA256 `8e0c1c20d6d29c36804d8e51f825048ecdac0f39cca5c213665e40a11bc5b748`, package berdampingan `id.wahyu.sailfishwallpaper.test` 154/4.0.23, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK v4.0.22 | `Sailfish-Live-Wallpaper-v4.0.22.apk` 81.899.926 byte, SHA256 `b5243d7a32bfae645e1092c50dedc9f4de08f4c715fed9281f0c5c259ed2b202`, package berdampingan `id.wahyu.sailfishwallpaper.test` 153/4.0.22, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | Package | `id.wahyu.sailfishwallpaper` (final); build berdampingan internal tetap `id.wahyu.sailfishwallpaper.test` supaya menimpa instalasi sebelumnya dan v4.0.11 tidak disentuh — nama file APK `Sailfish-Live-Wallpaper-v4.0.22.apk` dan label aplikasi TANPA kata Tes/Test |
 | Platform | Android, Java murni + Canvas, minSdk 26, targetSdk 34 |
-| Uji otomatis | **699 pemeriksaan, 0 gagal**; aset 46/46 cocok manifest |
+| Uji otomatis | **703 pemeriksaan, 0 gagal**; aset 46/46 cocok manifest |
 | ZIP/APK v4.0.21 | APK tes `id.wahyu.sailfishwallpaper.test` 152/4.0.21-test, menimpa APK tes sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK tes v4.0.21 | 81.875.350 byte. SHA256 `872d87341e8b40baf690212886cb2e019c160d683b9896b09dfc6bb7cb3c0f17`, sertifikat tes sama `6a0b7b6d…553f` |
 | ZIP v4.0.11 | 80.455.049 byte. SHA256 `6529c660daa5be7527f5de86b4498b7b257e9366b5937b1472b656b814ba56c8` |
@@ -37,6 +38,120 @@ dibuka di HP Wahyu (lihat v4.0.22). Final package asli tetap
 ditahan sampai Wahyu eksplisit meminta final.
 
 ## Perubahan per versi (ditambah / diperbaiki / dibuang)
+
+### v4.0.25 (156)
+
+- Diperbaiki (video Wahyu): putar perpindahan musim 1 tahun =
+  60 detik ikut memutar jam siang-malam jadi strobe. Geser
+  tanggal simulasi sekarang hari utuh, jam dikunci, hanya
+  tanggal/musim/fenologi yang maju.
+- Diperbaiki: pinus musim dingin kerucut kurus identik dan
+  pita vegetasi bawah abu — pinus lebih lebar/pendek undakan
+  scallop melengkung, tajuk membulat lebih banyak, palet
+  dingin hijau-teal tua bukan abu-biru; faset gunung
+  dilembutkan tidak piramida lurus.
+- Diperbaiki (video mendung): bulan sabit + bintang/rasi
+  tembus mendung — mendung visibilitas bintang nyaris nol,
+  pendaran bulan di balik awan sangat samar; bulan siang
+  jauh lebih tipis menyatu langit.
+- Diperbaiki: Sinterklas sprite statis terpotong diganti
+  vektor kode hidup — tiga rusa kaki berderap fase beda,
+  kepala mengangguk, tanduk, lonceng, hidung depan merah,
+  kereta + runner utuh tidak terpotong, jejak salju
+  kepulan + percik + kilau emas di belakang kereta tertiup
+  angin. Sprite CC0 tetap di aset/manifest, tidak digambar.
+- Diperbaiki (screenshot ngedim): overlay dim bertumpuk
+  diringankan — veil mendung dobel dibuang, gradasi mendung,
+  grain bawah, vignette malam, haze AQI, basah bawah semua
+  diturunkan. Sensor cahaya tetap dibuang total.
+- Diperbaiki: ranting kiri atas goyang kecepatan aneh —
+  periode 11 detik tenang sampai 6,5 detik badai, komponen
+  getar cepat dibuang, daun/magpie ikut pelan halus.
+- Ditambah: simulasi angin panel Asli/Tenang 2/Sepoi 14/
+  Kencang 30/Badai 48 km/jam, sepakat di ranting, bendera,
+  lampion, awan, riak, windsock; ikut snapshot/reset chip.
+- Ditambah: windsock oranye-putih di puncak gunung
+  depan di atas apartemen nomor 3 (ralat Wahyu, bukan
+  atap apartemen nomor 2; tiang x0,345 pangkal y0,646
+  tertanam di punggungan), arah
+  kibar mengikuti angin asli (timur kanan, barat kiri,
+  utara/selatan foreshorten), tenang terkulai, badai lurus
+  penuh, gelombang menjalar + gust.
+- Ditambah: balon Hari Anak sore (15.00-19.00 memudar
+  halus, hujan/badai ditahan) naik pelan siklus 80-115
+  detik fase beda, hanyut mengikuti arah + kecepatan
+  angin asli/simulasi, mengecil saat menjauh, tali
+  melengkung; simulasi Hari Anak kini jam 16.30.
+- Diperbaiki: drone keluar bertahap lebih lebar, kelip tiap
+  titik frekuensi/fase sendiri tidak bareng seperti
+  pertunjukan asli; hanabi raksasa tahun baru digeser
+  kanan-bawah dan digambar di belakang tulisan drone,
+  tidak menutupi tulisan.
+- Diperbaiki (audit bug gede dim/flicker/berkedip hebat
+  sebelum APK): snap smoothing gap>4 detik dibuang (interval
+  draw idle rutin dulu mematikan semua smoothing permanen,
+  tiap refresh melompat ke data mentah); target
+  celestial/lampu/Hwangsa biner jadi lereng kontinu;
+  tebing awan 75% jadi lereng 65-90% dan semua gerbang
+  langit membaca persen awan ter-smoothing satu sumber;
+  target awan kontinu; anticip/clear/wet dismoothing;
+  winterClear/snowSky/lantai bintang tidak memotong
+  seketika; redup motif libur hanya faktor ter-smoothing;
+  anggaran dim overlay (mendung/AQI/basah mengecil saat
+  gloom/malam sudah gelap); smoother dt eksponensial
+  terbatas 0,75 detik tidak snap.
+- Ditambah: preset simulasi hari libur satu sumber
+  (`LiveLogic.holidayPreset`) — memilih chip hari libur
+  Korea/Jepang di panel simulasi pengaturan menyesuaikan
+  scene, musim, bulan daun, jam khas, angin (tenang 2 /
+  sepoi 14), cuaca+suhu musiman, dan fase bulan khas
+  otomatis; chip angin/cuaca/musim/bulan ikut menyala;
+  "Asli" memulihkan keadaan sebelum hari libur utuh;
+  pilihan manual sesudahnya tetap menang.
+- Ditambah: simulasi Bima Sakti tombol panel (chip
+  Asli/Bima Sakti sesudah Gerhana bulan) — preset Korea
+  musim panas Agustus 22.00 malam cerah awan 5% angin
+  tenang 2 km/jam tanpa bulan (cakram/cahaya langit/
+  pantulan bulan dimatikan total), pita Bima Sakti
+  dipertegas + 420 bintang padat sepanjang pita bergeser
+  LST; "Asli" memulihkan keadaan sebelumnya utuh.
+- Ditambah: pesawat ketiga lebih kecil jauh (terdekat
+  ketiga ADS-B OpenSky/adsb.fi, callsign beda dari
+  pesawat 1-2, dibersihkan saat pindah lokasi/provider
+  satu pesawat) — skala 0,034w, lebih tinggi di layar,
+  contrail lebih samar, fase lintasan beda; simulasi
+  contoh sendiri. Sekalian bug adsb.fi best2Alt
+  self-assign diperbaiki.
+- Dibuang/diganti: roket ilustrasi (Korea belakang
+  gunung + scene lain, badan/api/asap) dibuang total,
+  diganti Starlink train DATA ASLI — TLE grup starlink
+  CelesTrak (gratis tanpa API key, cache 12 jam hemat
+  data), dipilih satu peluncuran yang masih berderet
+  (sebaran mean anomaly <=45 derajat, >=6 satelit),
+  propagasi Kepler dari elemen TLE, deret titik terang
+  mengikuti alt/az asli + label kecil "Starlink".
+  Hanya malam/senja + awan <=55% + tanpa hujan/badai;
+  data >36 jam atau train di bawah cakrawala tidak
+  digambar (bukan karangan). Chip panel kini
+  "Starlink & heli" (simulasi train contoh + heli
+  bergantian). Roket hanabi/countdown Tahun Baru tetap.
+  Catatan jujur: propagasi Kepler sederhana, bukan
+  SGP4 penuh — posisi visual cukup akurat untuk train
+  segar, elemen diperbarui <=12 jam.
+- Ditambah: Morning Calm pagi Korea — kabut tipis
+  berlapis feather di kaki gunung (di belakang
+  apartemen, tidak menutupi garis apartemen) + cahaya
+  fajar lembut dari timur + danau kaca tenang (gradasi
+  lembut, kilau memanjang, kabut tipis di atas air).
+  Faktor kontinu dari alt matahari asli (puncak
+  -1..+6 derajat, hilang <-7/>+16) + awan
+  ter-smoothing <=65% + angin tenang; hujan/salju/
+  badai/kabut pekat tidak menumpuk. Drift pelan
+  mengikuti arah angin.
+- Verifikasi: tes 703 pemeriksaan 0 gagal (tes roket
+  ilustrasi diganti tes Morning Calm/Starlink), compile
+  semua Java platform-35 OK, aset 46/46. APK/ZIP/
+  commit/push BELUM dibuat, menunggu perintah Wahyu.
 
 ### v4.0.24 (155) — APK berdampingan dibuat atas perintah Wahyu
 

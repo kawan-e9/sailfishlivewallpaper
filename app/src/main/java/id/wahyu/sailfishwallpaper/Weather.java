@@ -383,6 +383,19 @@ public final class Weather {
         return prefs(c).getString("flight2Category",""); }
     public static boolean flight2Military(Context c){
         return prefs(c).getBoolean("flight2Military",false); }
+    /** v4.0.25 pesawat ketiga (terdekat ketiga, lebih kecil/jauh). */
+    public static String flight3Callsign(Context c){
+        return prefs(c).getString("flight3Callsign",""); }
+    public static float flight3Heading(Context c){
+        return prefs(c).getFloat("flight3Heading",80f); }
+    public static float flight3Altitude(Context c){
+        return prefs(c).getFloat("flight3Altitude",12200f); }
+    public static String flight3Type(Context c){
+        return prefs(c).getString("flight3Type",""); }
+    public static String flight3Category(Context c){
+        return prefs(c).getString("flight3Category",""); }
+    public static boolean flight3Military(Context c){
+        return prefs(c).getBoolean("flight3Military",false); }
     /** v4.0.4 tumpukan salju persisten antar-restart proses:
      *  1 float + timestamp disimpan renderer berkala. */
     public static float snowAccumSaved(Context c){
@@ -476,7 +489,7 @@ public final class Weather {
              // pesawat kota lama (negara sama pun) jangan
              // melintas di langit kota baru sampai 12 mnt
              .putString("flightCallsign","")
-             .putString("flight2Callsign","")
+             .putString("flight2Callsign","").putString("flight3Callsign","")
              .putString("flightType","")
              .putString("flightCategory","")
              .putBoolean("flightMilitary",false)
@@ -790,6 +803,9 @@ public final class Weather {
                         try{ fetchSunFallback(ctx); }catch(Throwable ignored){}
                     if(budget.getAsBoolean())
                         try{ fetchIss(ctx); }catch(Throwable ignored){}
+                    if(budget.getAsBoolean())
+                        try{ fetchStarlinkTrain(ctx); }
+                        catch(Throwable t){ auxRetry(ctx,"starlinkTryAt",180); }
                 }
                 if(flightBlockDue&&budget.getAsBoolean()){
                     prefs(ctx).edit().putLong("flightTryAt",
@@ -820,6 +836,60 @@ public final class Weather {
             }).start();
         });
     }
+
+    /** v4.0.25 Starlink train DATA ASLI: TLE grup starlink
+     *  CelesTrak (gratis, tanpa API key), cache 12 jam
+     *  (hemat data; file ~1-2 MB sekali), dipilih satu
+     *  peluncuran yang masih berderet, hanya elemen train
+     *  itu yang disimpan. Gagal = train lama tetap dipakai
+     *  maks 36 jam, sesudah itu tidak digambar. */
+    private static void fetchStarlinkTrain(Context ctx)throws Exception{
+        long now=System.currentTimeMillis();
+        if(!LiveLogic.throttleDue(prefs(ctx).getLong(
+                "starlinkTryAt",0),now,12L*60*60*1000L))return;
+        prefs(ctx).edit().putLong("starlinkTryAt",now).apply();
+        String body=httpGet(
+            "https://celestrak.org/NORAD/elements/gp.php?GROUP=starlink&FORMAT=tle",
+            "SailfishLiveWallpaper/4.0.25",4_000_000);
+        String[] lines=body.split("\n");
+        java.util.List<double[]> all=new java.util.ArrayList<>();
+        for(int i=0;i+2<lines.length;i++){
+            if(lines[i].startsWith("1 ")||lines[i].startsWith("2 "))
+                continue;
+            double[] e=LiveLogic.parseTle425(
+                lines[i+1].trim(),lines[i+2].trim());
+            if(e!=null)all.add(e);
+            i+=2;
+        }
+        java.util.List<double[]> train=
+            LiveLogic.selectStarlinkTrain425(all,now);
+        if(train.size()<6)return; // tidak ada train layak
+        prefs(ctx).edit()
+            .putString("starlinkTrainCsv",
+                LiveLogic.encodeTrain425(train))
+            .putLong("starlinkTrainAt",now)
+            .putInt("starlinkTrainCount",train.size())
+            .apply();
+    }
+    public static int starlinkTrainCount(Context c){
+        return prefs(c).getInt("starlinkTrainCount",0); }
+    /** Alt/az tiap satelit train asli di atas cakrawala
+     *  pengamat scene; kosong bila data >36 jam/tidak ada. */
+    public static java.util.List<double[]> starlinkTrainAltAz(
+            Context c,double obsLat,double obsLon,long nowMs){
+        java.util.List<double[]> out=new java.util.ArrayList<>();
+        long at=prefs(c).getLong("starlinkTrainAt",0);
+        if(at<=0||nowMs-at>36L*60*60*1000L||nowMs<at)return out;
+        for(double[] e:LiveLogic.decodeTrain425(
+                prefs(c).getString("starlinkTrainCsv",""))){
+            double[] pos=LiveLogic.propagateTle425(e,nowMs);
+            if(pos==null)continue;
+            double[] aa=AstroOffline.satelliteAltAz(
+                obsLat,obsLon,pos[0],pos[1],pos[2]);
+            if(aa[0]>4.0)out.add(aa);
+        }
+        return out;
+    }
     /** OpenSky Network states/all dalam kotak ±0,38° (~40 km) dari lokasi.
      *  Koordinat kotak dibulatkan 2 desimal. Ambil pesawat mengudara
      *  terdekat (>1.500 m, ada callsign); gagal/429 = diam + jeda panjang,
@@ -849,6 +919,8 @@ public final class Weather {
         String best2Call=""; float best2Heading=270f, best2Alt=11000f;
         double best2Dist=Double.MAX_VALUE; // v4.0.6 pesawat kedua
         String bestCat="",best2Cat=""; // v4.0.23 states[17]
+        String best3Call="",best3Cat=""; float best3Heading=80f,best3Alt=12200f;
+        double best3Dist=Double.MAX_VALUE; // v4.0.25 pesawat ketiga
         if(states!=null)for(int i=0;i<states.length();i++){
             JSONArray s=states.optJSONArray(i); if(s==null)continue;
             String call=s.optString(1,"").trim();
@@ -865,6 +937,12 @@ public final class Weather {
                 s.optInt(17,0));
             if(dist<bestDist){
                 if(!bestCall.equals(call)){
+                    if(!best2Call.isEmpty()&&!best2Call.equals(call)
+                            &&!best2Call.equals(bestCall)){
+                        best3Dist=best2Dist; best3Call=best2Call;
+                        best3Heading=best2Heading; best3Alt=best2Alt;
+                        best3Cat=best2Cat;
+                    }
                     best2Dist=bestDist; best2Call=bestCall;
                     best2Heading=bestHeading; best2Alt=bestAlt;
                     best2Cat=bestCat;
@@ -873,9 +951,19 @@ public final class Weather {
                 bestHeading=(float)LiveLogic.sanitizeWindDir(s.optDouble(10,90));
                 bestAlt=(float)alt;
             }else if(dist<best2Dist&&!call.equals(bestCall)){
+                if(!best2Call.isEmpty()&&!best2Call.equals(call)){
+                    best3Dist=best2Dist; best3Call=best2Call;
+                    best3Heading=best2Heading; best3Alt=best2Alt;
+                    best3Cat=best2Cat;
+                }
                 best2Dist=dist; best2Call=call; best2Cat=cat;
                 best2Heading=(float)LiveLogic.sanitizeWindDir(s.optDouble(10,270));
                 best2Alt=(float)alt;
+            }else if(dist<best3Dist&&!call.equals(bestCall)
+                    &&!call.equals(best2Call)){
+                best3Dist=dist; best3Call=call; best3Cat=cat;
+                best3Heading=(float)LiveLogic.sanitizeWindDir(s.optDouble(10,80));
+                best3Alt=(float)alt;
             }
         }
         if(bestCall.isEmpty())return; // v3.8.4: jangan hapus pesawat
@@ -896,6 +984,12 @@ public final class Weather {
             .putString("flight2Type","")
             .putString("flight2Category",best2Cat)
             .putBoolean("flight2Military",false)
+            .putString("flight3Callsign",cleanCallsign(best3Call))
+            .putFloat("flight3Heading",best3Heading)
+            .putFloat("flight3Altitude",best3Alt)
+            .putString("flight3Type","")
+            .putString("flight3Category",best3Cat)
+            .putBoolean("flight3Military",false)
             .apply();
     }
     /** v3.5.7 cadangan pesawat adsb.fi (opendata.adsb.fi, tanpa
@@ -915,6 +1009,9 @@ public final class Weather {
         double best2Dist=Double.MAX_VALUE; // v4.0.6 pesawat kedua
         String bestType="",bestCat="",best2Type="",best2Cat="";
         boolean bestMil=false,best2Mil=false; // v4.0.23
+        String best3Call="",best3Type="",best3Cat="";
+        float best3Heading=80f,best3Alt=12200f;
+        double best3Dist=Double.MAX_VALUE; boolean best3Mil=false;
         if(ac!=null)for(int i=0;i<ac.length();i++){
             JSONObject a=ac.optJSONObject(i); if(a==null)continue;
             String call=a.optString("flight","").trim();
@@ -941,8 +1038,15 @@ public final class Weather {
             // pesawat selalu fallback callsign.
             if(dist<bestDist){
                 if(!bestCall.equals(call)){
+                    if(!best2Call.isEmpty()&&!best2Call.equals(call)
+                            &&!best2Call.equals(bestCall)){
+                        best3Dist=best2Dist; best3Call=best2Call;
+                        best3Heading=best2Heading; best3Alt=best2Alt;
+                        best3Type=best2Type; best3Cat=best2Cat;
+                        best3Mil=best2Mil;
+                    }
                     best2Dist=bestDist; best2Call=bestCall;
-                    best2Heading=bestHeading; best2Alt=best2Alt;
+                    best2Heading=bestHeading; best2Alt=bestAlt;
                     best2Type=bestType; best2Cat=bestCat;
                     best2Mil=bestMil;
                 }
@@ -951,10 +1055,22 @@ public final class Weather {
                 bestHeading=(float)LiveLogic.sanitizeWindDir(a.optDouble("track",90));
                 bestAlt=altM;
             }else if(dist<best2Dist&&!call.equals(bestCall)){
+                if(!best2Call.isEmpty()&&!best2Call.equals(call)){
+                    best3Dist=best2Dist; best3Call=best2Call;
+                    best3Heading=best2Heading; best3Alt=best2Alt;
+                    best3Type=best2Type; best3Cat=best2Cat;
+                    best3Mil=best2Mil;
+                }
                 best2Dist=dist; best2Call=call;
                 best2Type=type0; best2Cat=cat0; best2Mil=mil0;
                 best2Heading=(float)LiveLogic.sanitizeWindDir(a.optDouble("track",270));
                 best2Alt=altM;
+            }else if(dist<best3Dist&&!call.equals(bestCall)
+                    &&!call.equals(best2Call)){
+                best3Dist=dist; best3Call=call;
+                best3Type=type0; best3Cat=cat0; best3Mil=mil0;
+                best3Heading=(float)LiveLogic.sanitizeWindDir(a.optDouble("track",80));
+                best3Alt=altM;
             }
         }
         if(bestCall.isEmpty())return; // tetap kosong, jangan timpa segar
@@ -974,6 +1090,12 @@ public final class Weather {
             .putString("flight2Type",best2Type)
             .putString("flight2Category",best2Cat)
             .putBoolean("flight2Military",best2Mil)
+            .putString("flight3Callsign",cleanCallsign(best3Call))
+            .putFloat("flight3Heading",best3Heading)
+            .putFloat("flight3Altitude",best3Alt)
+            .putString("flight3Type",best3Type)
+            .putString("flight3Category",best3Cat)
+            .putBoolean("flight3Military",best3Mil)
             .apply();
     }
     /** v3.5.7 JMA (Japan Meteorological Agency, bosai, tanpa key):
@@ -1154,6 +1276,10 @@ public final class Weather {
     }
     private static double round2(double v){ return Math.round(v*100.0)/100.0; }
     private static String httpGet(String u,String userAgent)throws Exception{
+        return httpGet(u,userAgent,2_000_000);
+    }
+    private static String httpGet(String u,String userAgent,
+            int maxBytes)throws Exception{
         // v3.6.0 audit: HTTPS saja (API key pengguna tidak pernah
         // lewat http polos / redirect turun), timeout 6 dtk,
         // status dibaca sekali, error stream ditutup, cap 2 MB.
@@ -1183,7 +1309,7 @@ public final class Weather {
                     if(System.currentTimeMillis()>deadline)
                         throw new IOException("deadline total");
                     sb.append(buf,0,n);
-                    if(sb.length()>2_000_000)
+                    if(sb.length()>maxBytes)
                         throw new IOException("respons terlalu besar");
                 }
             }
@@ -1931,12 +2057,14 @@ public final class Weather {
         // berdampingan pesawat baru ini.
         prefs(ctx).edit().putString("flightCallsign",cleanCallsign(bestCall))
             .putFloat("flightHeading",bestHeading).putFloat("flightAltitude",bestAlt)
-            .putString("flight2Callsign","")
+            .putString("flight2Callsign","").putString("flight3Callsign","")
             // tipe/kategori provider sebelumnya jangan menempel
             .putString("flightType","").putString("flightCategory","")
             .putBoolean("flightMilitary",false)
             .putString("flight2Type","").putString("flight2Category","")
             .putBoolean("flight2Military",false)
+            .putString("flight3Type","").putString("flight3Category","")
+            .putBoolean("flight3Military",false)
             .putString("flightCountry",fc).putString("flightSource","AviationStack")
             .putLong("flightAt",System.currentTimeMillis()).apply();
     }
@@ -1964,11 +2092,13 @@ public final class Weather {
         if(bestCall.isEmpty())return;
         prefs(ctx).edit().putString("flightCallsign",cleanCallsign(bestCall))
             .putFloat("flightHeading",bestHeading).putFloat("flightAltitude",bestAlt)
-            .putString("flight2Callsign","")
+            .putString("flight2Callsign","").putString("flight3Callsign","")
             .putString("flightType","").putString("flightCategory","")
             .putBoolean("flightMilitary",false)
             .putString("flight2Type","").putString("flight2Category","")
             .putBoolean("flight2Military",false)
+            .putString("flight3Type","").putString("flight3Category","")
+            .putBoolean("flight3Military",false)
             .putString("flightCountry",fc).putString("flightSource",source)
             .putLong("flightAt",System.currentTimeMillis()).apply();
     }

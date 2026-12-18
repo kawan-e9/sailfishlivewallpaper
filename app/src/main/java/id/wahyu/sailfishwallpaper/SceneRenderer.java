@@ -514,6 +514,12 @@ public final class SceneRenderer {
     private boolean frameHideWild=false;
     private boolean simHwangsa=false; // chip simulasi Hwangsa
     public void setSimHwangsa(boolean v){ simHwangsa=v; }
+    // v4.0.25 simulasi angin panel: -1=asli, km/jam paksa
+    // (tenang 2, sepoi 14, badai 48) pratinjau saja;
+    // ranting/bendera/lampion/awan/riak semua membaca
+    // smoothWindKmh yang sama, jadi sepakat.
+    private double simWindKmh425=-1;
+    public void setSimWind(double kmh){ simWindKmh425=kmh; }
     // v4.0.4 paket kecil: antisipasi hujan, kebasahan
     // mengering, salju persisten, sensor/baterai, gerhana,
     // bulan istimewa (blood/strawberry/blue/red)
@@ -521,6 +527,8 @@ public final class SceneRenderer {
     public void setSimEclipse(boolean v){ simEclipse404=v; }
     private String simMoonKind404=null;
     public void setSimMoonKind(String v){ simMoonKind404=v; }
+    private boolean simMilkyWay425=false;
+    public void setSimMilkyWay(boolean v){ simMilkyWay425=v; }
     private volatile float batterySaver404=0f;
     public void setDeviceContext(float saver){
         batterySaver404=Math.max(0f,Math.min(1f,saver)); }
@@ -716,7 +724,8 @@ public final class SceneRenderer {
     private float windFactor(){
         if(!Float.isNaN(frameWindFactor))return frameWindFactor;
         double v=smoothWindKmh>=0?smoothWindKmh:Weather.windSpeed(ctx);
-        double gust=Math.max(0,Weather.windGust(ctx)-v);
+        double gust=simWindKmh425>=0?v*0.45
+            :Math.max(0,Weather.windGust(ctx)-v);
         return frameWindFactor=clamp01((v+gust*0.35)/32.0); }
     private float windEast(){
         if(!Float.isNaN(frameWindEast))return frameWindEast;
@@ -734,15 +743,15 @@ public final class SceneRenderer {
      *  atas dipakai sprite, daun, dan anchor magpie. */
     private float branchSwayDeg(long nowMs){
         double v=windKmh();
-        double gust=simWeatherCode!=-999?v*0.45
-            :Math.max(0,Weather.windGust(ctx)-v);
+        double gust=(simWeatherCode!=-999||simWindKmh425>=0)
+            ?v*0.45:Math.max(0,Weather.windGust(ctx)-v);
         return (float)LiveLogic.branchSwayDeg420(nowMs,v,gust,
             windEast(),smoothStormF);
     }
     private double branchGustKmh(){
         double v=windKmh();
-        return simWeatherCode!=-999?v*0.45
-            :Math.max(0,Weather.windGust(ctx)-v);
+        return (simWeatherCode!=-999||simWindKmh425>=0)
+            ?v*0.45:Math.max(0,Weather.windGust(ctx)-v);
     }
     // pivot pangkal ranting kiri atas (fraksi w/h)
     private static final float BR_PIVOT_X=-0.03f,BR_PIVOT_Y=0.005f;
@@ -774,6 +783,16 @@ public final class SceneRenderer {
         if(frameCloudSet)return frameCloud;
         frameCloudSet=true;
         return frameCloud=simCloud!=-999?simCloud:Weather.cloudCover(ctx); }
+    // v4.0.25 audit berkedip: persen awan TER-smoothing
+    // (smoother400.cloudCover) satu sumber untuk semua
+    // gerbang langit; data mentah berosilasi di ambang 75%
+    // dulu membuat matahari/bulan/bintang/planet berkedip
+    // tampil-hilang tiap refresh. -1 = belum ada frame.
+    private float frameCloudPct425=-1f;
+    private float smoothAnticip425=-1f,smoothClear425=0f,
+        smoothWet425=0f;
+    private float smoothCloudPct(){
+        return frameCloudPct425>=0?frameCloudPct425:effCloud(); }
     /** Faktor mendung kontinu 0..1 dari smoothCloudF untuk
      *  tint/dim: 0 cerah-berawan sebagian, 1 mendung penuh. */
     private float cloudyF423(){
@@ -1283,7 +1302,8 @@ public final class SceneRenderer {
     }
     /** Seberapa matahari/bulan terlihat menembus cuaca: mendung & hujan
      *  menyembunyikan cakramnya, tinggal pendaran sangat samar. */
-    private float skyVisibility(int code){ return skyVisibility(code,effCloud()); }
+    private float skyVisibility(int code){
+        return skyVisibility(code,Math.round(smoothCloudPct())); }
     // v3.6.7 musim dingin CERAH: tidak ada awan sama sekali
     // (helai awan, bank awan, bayangan awan, selubung mendung mati).
     private static boolean winterClear(String season,int code){
@@ -1301,8 +1321,12 @@ public final class SceneRenderer {
         else if((code>=71&&code<=77)||code==85||code==86)v=0f;      // v3.5.8 salju turun: matahari/bulan tertutup awan, tidak bersinar
         else if(code>=95)v=0f;                      // badai
         else v=0.5f;
-        if(cloudCover>75)return Math.min(v,0.03f);
-        if(cloudCover>=0)v*=1f-0.65f*(cloudCover/100f);
+        if(cloudCover>=0){
+            v*=1f-0.65f*(cloudCover/100f);
+            // v4.0.25 tebing 75% -> lereng 65-90%: dulu
+            // 75->76% visibilitas jatuh 7-17x dalam 1 frame
+            v*=1f-0.92f*LiveLogic.ramp01(cloudCover,65f,90f);
+        }
         return v;
     }
     /** v4.0.19 permukaan bulan vector flat lembut
@@ -1734,7 +1758,7 @@ public final class SceneRenderer {
 // 0.35, jadi gerimis/mendung pun bintang tetap terbaca lembut.
 float starVis;
 if(weatherCode==0)starVis=1f; else if(weatherCode==1)starVis=0.9f;
-else if(weatherCode==2)starVis=0.72f; else if(weatherCode==3)starVis=0.52f;
+else if(weatherCode==2)starVis=0.55f; else if(weatherCode==3)starVis=0.03f; // v4.0.25 mendung: bintang tertutup awan, bukan tembus jelas
 // v3.9.6 kabut/gerimis/hujan/salju/badai: bintang HILANG
 // (dulu lantai 0,35 membuat bintang tembus badai, tidak
 // natural). Lantai visibilitas hanya langit cerah-berawan.
@@ -1752,11 +1776,20 @@ else if(weatherCode>=45){
     starVis=0.52f*(1f-wxF);
 }
 else starVis=0.6f;
-int ccStar=effCloud();
+int ccStar=Math.round(smoothCloudPct());
 // kontinu: dulu tangga awan >75% memotong visibilitas
 // bintang seketika; lereng 0,30 ini sama di titik 100%.
-if(ccStar>=0)starVis*=1f-0.30f*(ccStar/100f);
-float starFloor=weatherCode<45?0.35f:0f;
+// v4.0.25 tutupan awan menutup bintang sungguhan:
+// 92% (chip Mendung) tinggal ~8% visibilitas, dan
+// lantai 0,35 hanya langit cerah/berawan sebagian
+// (kode <=2), tidak lagi mengangkat mendung.
+if(ccStar>=0){float ccf=ccStar/100f;
+    starVis*=1f-0.92f*ccf*ccf;}
+// v4.0.25 lantai bintang memudar mengikuti faktor
+// cuaca terhaluskan, bukan potong kode 2->3 seketika
+float starFloor=0.35f*(1f-cloudyF423())
+    *(1f-Math.max(0f,Math.min(1f,smoothRainF)))
+    *(1f-Math.max(0f,Math.min(1f,smoothStormF)));
 float starA=clamp01((-elev-0.03)/0.28)
     *Math.max(starFloor,starVis); // siang 0%
 if(starA>0.02f){
@@ -1766,12 +1799,35 @@ if(starA>0.02f){
     float parX=0f; // v4.0.23 parallax DIBUANG total
     // Bima Sakti tipis diagonal, bergeser pelan mengikuti LST
     float mwShift=(float)(-Math.cos(2*Math.PI*(lst%24.0)/24.0))*w*0.175f; // kontinu saat LST wrap
+    // v4.0.25 simulasi Bima Sakti: pita diagonal dipertegas
+    // + bintang padat deterministik di sepanjang pita
+    // (tanpa Random/alokasi per frame), bergeser LST sama
+    float mwBoost=simMilkyWay425?2.8f:1f;
     for(int i=0;i<7;i++){
         float fx=i/6f;
         drawWisp(c,w*(0.08f+0.84f*fx)+mwShift,h*(0.46f-0.34f*fx),
-                 w*0.42f,h*0.030f,0xFFDCE9F8,(int)(17*starA
+                 w*0.42f,h*0.030f,0xFFDCE9F8,(int)(17*mwBoost*starA
             *starMoonDim419(w*(0.08f+0.84f*fx)+mwShift,
                 h*(0.46f-0.34f*fx))));
+    }
+    if(simMilkyWay425){
+        for(int i=0;i<420;i++){
+            double h1=LiveLogic.hash01(4250,i);
+            double h2=LiveLogic.hash01(4260,i);
+            double h3=LiveLogic.hash01(4270,i);
+            double spread=(h2+h2-1.0)*0.055;
+            float sx=(float)(w*(0.04+0.88*h1)+mwShift
+                +spread*w*0.35);
+            float sy=(float)(h*(0.475-0.36*h1)+spread*h);
+            if(sx<-8||sx>w+8||sy<0||sy>h*0.62f)continue;
+            float core=1f-(float)Math.min(1.0,Math.abs(spread)/0.055);
+            float tw=0.82f+0.18f*(float)Math.sin(nowMs/2600.0+i*1.7);
+            int a=(int)((36+150*h3)*core*core*starA*tw);
+            if(a<=3)continue;
+            p.setColor(alpha(0xFFEBF2FF,Math.min(220,a)));
+            c.drawCircle(sx,sy,Math.max(0.7f,
+                (float)(0.7+1.6*h3)*(w/1080f)),p);
+        }
     }
     // medan bintang latar deterministik, berputar mengikuti jam
     float fieldShift=(float)(((lst%24.0)/24.0)*(w+24)); // periodik persis lebar tiling
@@ -1905,7 +1961,11 @@ if(starA>0.02f){
         cf=clamp01(cf+frameAnticip404*0.38f*(1f-cf)
             -frameClear404*0.30f*cf);
         boolean wc367=winterClear(season,weatherCode);
-        if(wc367){ cf=0f; cloudy=false; } // dingin cerah: langit bersih total
+        // v4.0.25 dingin cerah langit bersih, tapi cf
+        // mengikuti smoothing (dulu cf=0 paksa: kode 2->1
+        // langit mendung penuh bersih total 1 frame)
+        if(wc367)cf*=1f-LiveLogic.ramp01(
+            1f-Math.max(0f,Math.min(1f,smoothCloudF)),0.55f,0.95f);
         // faktor mendung kontinu utk tint lanskap: 0 di
         // cerah/berawan sebagian (smooth 0,45), 1 di mendung
         // penuh; transisi mengikuti smoothing cuaca.
@@ -1927,9 +1987,12 @@ if(starA>0.02f){
         skyMid=lerpColor(skyMid,0xFF9FB0B8,0.50f*ff);
         skyHor=lerpColor(skyHor,0xFFC3CED2,0.55f*ff);
         if(snowSky){ // langit salju: putih kelabu, bukan gelap
-            skyTop=lerpColor(skyTop,0xFF5E7182,0.62f*gf+0.30f);
-            skyMid=lerpColor(skyMid,0xFF8FA2B0,0.60f*gf+0.28f);
-            skyHor=lerpColor(skyHor,0xFFC9D5DC,0.58f*gf+0.26f);
+            // v4.0.25 offset konstan +0,26..0,30 dulu hilang
+            // seketika saat kode salju<->hujan; skala gf
+            float snowK=0.30f+0.70f*gf;
+            skyTop=lerpColor(skyTop,0xFF5E7182,(0.62f*gf+0.30f)*snowK);
+            skyMid=lerpColor(skyMid,0xFF8FA2B0,(0.60f*gf+0.28f)*snowK);
+            skyHor=lerpColor(skyHor,0xFFC9D5DC,(0.58f*gf+0.26f)*snowK);
         }else{       // hujan/badai: slate gelap muram
             skyTop=lerpColor(skyTop,0xFF131B25,0.86f*gf);
             skyMid=lerpColor(skyMid,0xFF27333F,0.82f*gf);
@@ -2021,7 +2084,7 @@ if(starA>0.02f){
             float aqiDim=sunAqi<0||sunAqi<=100?1f
                 :sunAqi<=150?1f-0.18f*(sunAqi-100)/50f
                 :Math.max(0.66f,0.82f-0.16f*(sunAqi-150)/50f);
-            sunStrength=snowing?0f:clamp01((elev+0.18)/0.5)*vis*sunFade
+            sunStrength=clamp01((elev+0.18)/0.5)*vis*sunFade
                 *frameCelestial*(1f-0.50f*smoothFogF)
                 *(1f-0.45f*smoothRainF)*aqiDim;
             frameSunStrength=sunStrength;
@@ -2040,7 +2103,7 @@ if(starA>0.02f){
                              (Weather.uvIndex(ctx)-6.0)/1.5)),low);
                      // UV dulu tangga >6 = glow +35% seketika
             }
-            else if(!wc367&&(sunStrength>0.005f||effCloud()>75)){
+            else if(!wc367&&(sunStrength>0.005f||smoothCloudPct()>75)){
                 // v3.0.0 mendung: matahari BENAR-BENAR tertutup bank awan
                 // (bukan cuma redup) — pendaran samar di balik awan tebal
                 // yang melayang pelan menutupi posisi cakramnya.
@@ -2072,13 +2135,15 @@ if(starA>0.02f){
             sunAA403[0],sunAA403[1],moonAA403[0],moonAA403[1]);
         float moonFade=LiveLogic.moonSkyFade(sunAA403[0],
             moonAA403[0],moonSep);
-        if(moonFade>0.01f){
+        // v4.0.25 simulasi Bima Sakti tanpa bulan: cakram,
+        // cahaya langit, dan pantulan bulan dimatikan total
+        if(!simMilkyWay425&&moonFade>0.01f){
             moonAA403[0]=moonAltEff;
             altAzPos(moonAA403,w,h,moonPosArr);
             float mx=moonPosArr[0], my=moonPosArr[1];
             moonPos=moonPosArr;
-            float cloud01=effCloud()>=0?effCloud()/100f
-                :Math.max(0f,Math.min(1f,smoothCloudF));
+            float cloud01=Math.max(0f,Math.min(1f,
+                smoothCloudPct()/100f));
             boolean snowingM=(weatherCode>=71&&weatherCode<=77)
                     ||weatherCode==85||weatherCode==86;
             // visibilitas kode cuaca tanpa tutupan awan
@@ -2121,7 +2186,7 @@ if(starA>0.02f){
             // nyala (gap besar) langsung ke target
             long moonGap=lastMoonSmoothMs419==0?0
                 :nowMs-lastMoonSmoothMs419;
-            if(smoothMoonAlpha419<0||moonGap>4000){
+            if(smoothMoonAlpha419<0){ // v4.0.25 gap besar tidak snap
                 smoothMoonAlpha419=targetAlpha;
                 smoothMoonGlow419=targetGlow;
                 smoothMoonR419=(targetTint>>16)&0xFF;
@@ -2129,7 +2194,7 @@ if(starA>0.02f){
                 smoothMoonB419=targetTint&0xFF;
             }else{
                 float mk=(float)(1.0-Math.exp(
-                    -Math.max(0,moonGap)/850.0));
+                    -Math.min(750,Math.max(0,moonGap))/850.0));
                 smoothMoonAlpha419+=(targetAlpha
                     -smoothMoonAlpha419)*mk;
                 smoothMoonGlow419+=(targetGlow
@@ -2153,13 +2218,16 @@ if(starA>0.02f){
             moonStrength=smoothMoonGlow419
                 *clamp01((8.0-sunAA403[0])/20.0)*altW;
             frameMoonStrength421=moonStrength;
-            if(!wc367&&(effCloud()>75||visW<=0.10f)){
+            if(!wc367&&(smoothCloudPct()>75||visW<=0.10f)){
                 // tertutup awan/salju: pantulan + cahaya gunung
                 // ikut nol, bukan tetap berpendar dari bulan
                 // yang tidak terlihat.
                 moonStrength=0f; frameMoonStrength421=0f;
+                // v4.0.25 mendung: tinggal pendaran sangat
+                // samar di balik awan, cakram/sabit bulan
+                // tidak terbaca tembus (video Wahyu)
                 if(!snowingM)drawSoftGlow(c,mx,my,moonR,
-                    curMoonCol,0.30f*smoothMoonGlow419+0.03f);
+                    curMoonCol,0.10f*smoothMoonGlow419);
                 drawCloudBank(c,mx,my,moonR,nowMs,cf,
                     sunAA403[0]>-2); // bulan tertutup awan
             }else{
@@ -2283,12 +2351,13 @@ if(starA>0.02f){
             drawPlanets(c,w,h,nowMs,frameAzMs,nightSkyF);
             drawIssPass365(c,w,h,nowMs,nightSkyF,weatherCode);
         }
-        // v3.9.2 roket Korea meluncur dari BELAKANG pegunungan:
-        // digambar sebelum bitmap lanskap, jadi tertutup lapis
-        // gunung/apartemen/hutan sampai hidungnya muncul di atas
-        // punggungan, lalu naik melengkung halus ke langit.
-        if(countryKey.equals("KR")){
-            drawKoreaRocketBehind(c,w,h,nowMs,weatherCode,t>0.42f);
+        // v4.0.25 roket ilustrasi DIBUANG, diganti Starlink
+        // train data asli (TLE CelesTrak) di lapisan langit
+        // sebelum bitmap lanskap: tertutup gunung/menara
+        // secara alami. Tanpa data segar tidak digambar.
+        {
+            float nightSkyF2=clamp01((0.10-elev)/0.30);
+            drawStarlinkTrain425(c,w,h,nowMs,nightSkyF2,weatherCode);
         }
         Bitmap fg=foregroundBmpFor(countryKey);
         if(fg!=null){
@@ -2314,6 +2383,7 @@ if(starA>0.02f){
                 // apartemen digambar ulang tegas -> menara
                 // kecil -> lampu -> Namsan.
                 drawKoreaMountainFog(c,w,h,nowMs,t,weatherCode);
+                drawMorningCalm425(c,w,h,nowMs,weatherCode);
                 drawKoreaApartments423(c,w,h,fg,
                     sceneTintCached(t,frameSeasonWash423,cloudyF,countryKey,gf),t);
                 // v4.0.21 menara kecil lebih dekat Namsan:
@@ -2398,6 +2468,8 @@ if(starA>0.02f){
             drawReflection(c,w,h,moonPos[0],0xFFF0E6CC,moonStrength*0.8f,nowMs,countryKey);
         // v3.5.3 riak permukaan danau/laut ikut angin asli
         drawWindRipples(c,w,h,nowMs,t,countryKey,weatherCode);
+        if(countryKey.equals("KR"))
+            drawMorningCalmLake425(c,w,h,nowMs,weatherCode);
         // v3.5.7 riak cincin di permukaan air kena tetes hujan
         drawRainRipples(c,w,h,nowMs,t,countryKey,weatherCode);
         // v2.5: kapal/jung berlayar sangat pelan bolak-balik di lanskap
@@ -2537,8 +2609,8 @@ if(starA>0.02f){
      *  memudar, malam lampu navigasi merah berkedip pelan. Hujan deras /
      *  badai disembunyikan. Simulasi: melintas berulang agar bisa diuji. */
     private void drawPlane(Canvas c,int w,int h,long nowMs,boolean day,int weatherCode){
-        // v3.8.2 simulasi "Roket & heli" (3) eksklusif, pesawat
-        // radar tidak ikut melintas menumpuk roket/heli
+        // v3.8.2 simulasi "Starlink & heli" (3) eksklusif, pesawat
+        // radar tidak ikut melintas menumpuk train/heli
         if(simPlane==2||simPlane==3)return;
         // v4.0.0 D.2 pesawat radar berlindung saat badai/hujan
         // deras; simulasi melintas tetap tampil untuk diuji
@@ -2571,6 +2643,7 @@ if(starA>0.02f){
         // altitude/callsign berubah di tengah lintasan (arah
         // berbalik, ketinggian/tipe/ukuran loncat seketika).
         boolean sim=simPlane==1;
+        drawThirdPlane425(c,w,h,nowMs,day,sim); // v4.0.25 lebih kecil/jauh
         drawSecondPlane406(c,w,h,nowMs,day,sim); // v4.0.6
         double prog=LiveLogic.planePassProgress(nowMs,sim);
         if(prog<0)return; // jeda antar lintasan
@@ -2714,6 +2787,90 @@ if(starA>0.02f){
         }
     }
 
+    /** v4.0.25 Morning Calm Korea: kabut tipis berlapis
+     *  feather (tanpa tepi kotak/pita keras) di kaki gunung
+     *  + cahaya fajar lembut dari timur, digambar di
+     *  BELAKANG apartemen/Namsan (tidak menutupi garis
+     *  apartemen). Faktor kontinu LiveLogic dari alt
+     *  matahari asli + awan ter-smoothing + angin asli/
+     *  simulasi; cerah berkabut tipis hanya pagi, hilang
+     *  halus menjelang alt +16 derajat. Drift sangat
+     *  pelan mengikuti arah angin. */
+    private float morningCalm425(int weatherCode){
+        return (float)LiveLogic.morningCalmFactor(sunAA403[0],
+            weatherCode,smoothCloudPct(),windKmh());
+    }
+    private void drawMorningCalm425(Canvas c,int w,int h,long nowMs,
+                                    int weatherCode){
+        float f=morningCalm425(weatherCode);
+        if(f<=0.01f)return;
+        // cahaya lembut fajar di timur (kanan), menyatu langit
+        drawSoftGlow(c,w*0.86f,h*0.52f,w*0.55f,0xFFFFD9A8,0.20f*f);
+        drawSoftGlow(c,w*0.72f,h*0.60f,w*0.42f,0xFFFFE7C4,0.14f*f);
+        // tiga lapis kabut tipis kaki gunung, elips feather
+        float drift=windEast()*(float)Math.sin(nowMs/90000.0)*w*0.012f;
+        float[][] layers={{0.50f,0.615f,0.62f,0.030f,46f},
+            {0.38f,0.665f,0.72f,0.036f,58f},
+            {0.58f,0.715f,0.66f,0.032f,40f}};
+        for(int i=0;i<layers.length;i++){
+            float[] L=layers[i];
+            float cx=(L[0]+(i-1)*0.03f)*w+drift*(1f+i*0.4f);
+            c.save(); c.translate(cx,L[1]*h); c.scale(1f,L[3]/L[2]);
+            p.setDither(true);
+            gradCols3[0]=alpha(0xFFF6E9D8,(int)(L[4]*f));
+            gradCols3[1]=alpha(0xFFF1E4D2,(int)(L[4]*0.45f*f));
+            gradCols3[2]=alpha(0xFFF1E4D2,0);
+            p.setShader(new RadialGradient(0,0,L[2]*w,
+                gradCols3,GRAD_POS3,Shader.TileMode.CLAMP));
+            c.drawCircle(0,0,L[2]*w,p);
+            p.setShader(null); p.setDither(false); c.restore();
+        }
+    }
+    /** Danau tenang Morning Calm: permukaan kaca gradasi
+     *  lembut + kilau cahaya pagi memanjang horizontal +
+     *  kabut tipis melayang di atas air. Di atas riak
+     *  angin (meredam visualnya), di bawah dermaga/hari
+     *  libur yang digambar sesudahnya. */
+    private void drawMorningCalmLake425(Canvas c,int w,int h,
+            long nowMs,int weatherCode){
+        float f=morningCalm425(weatherCode);
+        if(f<=0.01f)return;
+        p.setDither(true);
+        gradCols3[0]=alpha(0xFFFFE3BC,(int)(52*f));
+        gradCols3[1]=alpha(0xFFF6E9D8,(int)(30*f));
+        gradCols3[2]=alpha(0xFFF6E9D8,0);
+        p.setShader(new LinearGradient(0,h*0.925f,0,h,
+            gradCols3,GRAD_POS3,Shader.TileMode.CLAMP));
+        c.drawRect(0,h*0.925f,w,h,p);
+        p.setShader(null); p.setDither(false);
+        // kilau memanjang tenang (bukan riak lingkaran)
+        p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND);
+        for(int i=0;i<14;i++){
+            double ph=LiveLogic.hash01(425,i*17+5);
+            float y=h*(0.938f+0.052f*(float)ph);
+            float len=w*(0.05f+0.13f*(float)LiveLogic.hash01(425,i*31+2));
+            float x=w*(0.08f+0.80f*(float)LiveLogic.hash01(425,i*13+7))
+                +(float)Math.sin(nowMs/14000.0+i*1.9)*w*0.004f;
+            p.setStrokeWidth(Math.max(0.8f,w*0.0016f));
+            p.setColor(alpha(0xFFFFEBC8,
+                (int)((26+40*ph)*f)));
+            c.drawLine(x-len/2,y,x+len/2,y,p);
+        }
+        p.setStyle(Paint.Style.FILL);
+        // kabut tipis di atas air, feather penuh
+        float drift=windEast()*(float)Math.sin(nowMs/110000.0)*w*0.010f;
+        c.save(); c.translate(w*0.55f+drift,h*0.945f);
+        c.scale(1f,0.045f);
+        p.setDither(true);
+        gradCols3[0]=alpha(0xFFF8EDDC,(int)(64*f));
+        gradCols3[1]=alpha(0xFFF8EDDC,(int)(28*f));
+        gradCols3[2]=alpha(0xFFF8EDDC,0);
+        p.setShader(new RadialGradient(0,0,w*0.62f,
+            gradCols3,GRAD_POS3,Shader.TileMode.CLAMP));
+        c.drawCircle(0,0,w*0.62f,p);
+        p.setShader(null); p.setDither(false); c.restore();
+    }
+
     /** v4.0.6 pesawat kedua: lebih jauh/kecil, fase lintasan
      *  digeser, heading/ketinggian asli pesawat terdekat kedua
      *  (simulasi: contoh berlawanan arah). Skala + ketinggian
@@ -2762,6 +2919,50 @@ if(starA>0.02f){
         drawPlaneFlat(c,x,y,pw*0.5f,dir,kind2,seed2,day,nowMs);
     }
 
+
+    /** v4.0.25 pesawat ketiga: terdekat ketiga ADS-B,
+     *  jauh lebih kecil (0,034w) + lebih tinggi di layar +
+     *  contrail lebih samar dari pesawat kedua, fase beda
+     *  supaya tidak berbarengan. Simulasi contoh sendiri. */
+    private void drawThirdPlane425(Canvas c,int w,int h,long nowMs,
+                                    boolean day,boolean sim){
+        String call3=sim?(effCountry().equals("JP")?"JNA303":"JJA303")
+            :Weather.flight3Callsign(ctx);
+        if(!sim&&(call3.isEmpty()||!Weather.flightFresh(ctx)))return;
+        float heading=sim?80f:Weather.flight3Heading(ctx);
+        float altitude=sim?12200f:Weather.flight3Altitude(ctx);
+        double prog=LiveLogic.planePassProgress(nowMs+341000L,sim);
+        if(prog<0)return;
+        boolean east=heading>=0&&heading<=180;
+        float dir=east?1f:-1f;
+        float x=(float)(east?-0.08+1.16*prog:1.08-1.16*prog)*w;
+        float altF=clamp01((altitude-2000f)/10000f);
+        float y=h*(0.19f-0.09f*altF)-(float)prog*h*0.015f
+            +(float)Math.sin(nowMs/13000.0*Math.PI*2)*h*0.001f;
+        float pw=w*0.034f*LiveLogic.planeScaleForAltitude(altitude);
+        float contrail=clamp01((altitude-6000f)/6000f);
+        if(contrail>0.05f){
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeCap(Paint.Cap.ROUND);
+            for(int i=0;i<10;i++){
+                float d0=i/10f, d1=(i+1)/10f;
+                p.setStrokeWidth(Math.max(0.6f,w*0.0011f*(1f-d0)));
+                p.setColor(alpha(day?0xFFFFFFFF:0xFFC8DCFF,
+                    (int)((day?34:20)*contrail*(1f-d0)*(1f-d0))));
+                c.drawLine(x-dir*pw*0.55f-dir*w*0.13f*d0,
+                    y+h*0.002f*d0,
+                    x-dir*pw*0.55f-dir*w*0.13f*d1,
+                    y+h*0.002f*d1,p);
+            }
+            p.setStyle(Paint.Style.FILL);
+        }
+        int seed3=Math.floorMod(call3.hashCode(),100000);
+        int kind3=sim?LiveLogic.AC_COMPACT
+            :LiveLogic.aircraftKind(call3,Weather.flight3Type(ctx),
+                Weather.flight3Category(ctx),
+                Weather.flight3Military(ctx),altitude);
+        drawPlaneFlat(c,x,y,pw*0.5f,dir,kind3,seed3,day,nowMs);
+    }
 
     /** v4.0.23 siluet khusus vektor orisinal (bukan ikon
      *  internet, tanpa beban lisensi): ulang alik, drone
@@ -3276,182 +3477,83 @@ if(starA>0.02f){
         c.restore();
     }
 
-    /** v3.4.9 roket + helikopter sesekali: masing-masing SEKALI per
-     *  2 jam (roket di awal siklus, heli 1 jam sesudahnya), arah
-     *  bergantian. Simulasi "Roket & heli" siklus 36 dtk. */
+    /** v4.0.25 heli sesekali (roket ilustrasi dibuang,
+     *  diganti Starlink train data asli di lapisan langit).
+     *  Simulasi chip 3 = train simulasi + heli bergantian. */
     private void drawSkyVehicles(Canvas c,int w,int h,long nowMs,
                                  boolean day,int weatherCode,String key){
-        // v3.8.2: dulu baris pertama memanggil dirinya sendiri
-        // (rekursi tak berujung) dan fungsi ini tidak pernah
-        // dipanggil dari render, jadi roket/heli tidak pernah
-        // keluar di wallpaper asli. Sekarang dipanggil sesudah
-        // drawPlane; simulasi roket & heli eksklusif di sana.
-        // v3.9.2 roket Korea tidak digambar di sini (sudah di
-        // belakang pegunungan sebelum bitmap lanskap).
         if(simPlane==2)return;
         boolean storm=weatherCode>=95||weatherCode==65
             ||weatherCode==67||weatherCode==82;
         boolean sim=simPlane==3;
-        if(storm&&!sim)return; // v3.9.3 sim roket/heli tetap tampil
-        double rocketP=LiveLogic.rocketProgress(nowMs,sim);
+        if(storm&&!sim)return;
         double heliP=LiveLogic.heliProgress(nowMs,sim);
         boolean flip=LiveLogic.skyVehicleFlip(nowMs,sim);
-        if(rocketP>=0&&!"KR".equals(key)&&(sim||effCloud()<=85))
-            drawRocket(c,w,h,nowMs,rocketP,flip,day);
-        if(heliP>=0&&(sim||weatherCode<51))drawHelicopter(c,w,h,nowMs,heliP,flip,day);
+        if(heliP>=0&&(sim||weatherCode<51))
+            drawHelicopter(c,w,h,nowMs,heliP,flip,day);
     }
-    /** v3.9.2 roket Korea di belakang pegunungan render baru:
-     *  pendaran + kepulan asap muncul dulu di celah punggungan,
-     *  hidung roket menyusul, badan naik hampir vertikal lalu
-     *  melengkung halus (maks miring 20 derajat). Asap kolom
-     *  keabu-abuan samar tertiup angin, bukan gumpalan putih. */
-    private void drawKoreaRocketBehind(Canvas c,int w,int h,long nowMs,
-                                       int weatherCode,boolean day){
+    /** v4.0.25 Starlink train: deret titik terang berurutan
+     *  mengikuti alt/az asli tiap satelit satu peluncuran
+     *  (TLE CelesTrak, propagasi Kepler LiveLogic), label
+     *  kecil "Starlink" sekali. Hanya malam/senja cukup
+     *  gelap + awan <=55% + tanpa hujan/badai; data >36 jam
+     *  atau train di bawah cakrawala = tidak digambar
+     *  (bukan karangan). Chip simulasi 3 menampilkan train
+     *  contoh melintas agar bisa dinilai di panel. */
+    private void drawStarlinkTrain425(Canvas c,int w,int h,long nowMs,
+            float nightF,int weatherCode){
         if(simPlane==2)return;
-        boolean storm=weatherCode>=95||weatherCode==65
-            ||weatherCode==67||weatherCode==82;
         boolean sim=simPlane==3;
-        if(!sim&&(storm||effCloud()>85))return; // v3.9.3
-        double prog=LiveLogic.rocketProgress(nowMs,sim);
-        if(prog<0)return;
-        boolean flip=LiveLogic.skyVehicleFlip(nowMs,sim);
-        float dir=flip?-1f:1f;
-        float x=(float)LiveLogic.koreaRocketX(prog,flip)*w;
-        float y=(float)LiveLogic.koreaRocketY(prog)*h;
-        float s=w*(float)LiveLogic.rocketScaleFactor();
-        // pendaran peluncuran di celah punggungan (x 0,315):
-        // paruh atasnya terlihat di atas gunung sebelum roket muncul
-        double glowEnv=Math.sin(Math.PI*Math.min(1.0,prog/0.30));
-        if(prog<0.30)
-            drawSoftGlow(c,w*0.315f,h*0.618f,w*0.085f,0xFFFFB35C,
-                         (float)(0.55*glowEnv));
-        // kolom asap di belakang ekor, membesar & memudar ke bawah,
-        // bergeser tertiup angin asli makin jauh dari roket
-        for(int i=1;i<=13;i++){
-            double back=i/13.0;
-            float tx=x-dir*(float)(back*w*0.020)
-                +windEast()*windFactor()*(float)(back*w*0.045)
-                +(float)(Math.sin(nowMs/1100.0+i*1.7)*w*0.004*back);
-            float ty=y+s*2.2f+(float)(back*h*0.170);
-            drawSoftGlow(c,tx,ty,
-                s*(float)(0.70+2.10*back),
-                day?0xFFE8EEF4:0xFFB9CBE0,
-                (float)(0.30*(1.0-0.55*back)
-                        *Math.min(1.0,prog/0.06+0.25)));
+        if(!sim&&(nightF<0.35f||weatherCode>=45||effCloud()>55))
+            return;
+        p.setStyle(Paint.Style.FILL);
+        float labelX=-1,labelY=-1;
+        if(sim){
+            double prog=LiveLogic.starlinkSimProgress(nowMs,true);
+            if(prog<0)return;
+            boolean flip=LiveLogic.skyVehicleFlip(nowMs,true);
+            float dir=flip?-1f:1f;
+            float cx=(float)(flip?1.05-1.10*prog:-0.05+1.10*prog)*w;
+            float cy=h*(0.30f-0.10f*(float)prog);
+            for(int i=0;i<16;i++){
+                float x=cx-dir*i*w*0.016f;
+                float y=cy+i*h*0.0045f;
+                if(x<-w*0.02f||x>w*1.02f)continue;
+                float tw=0.75f+0.25f*(float)Math.sin(nowMs/700.0+i*1.3);
+                drawSoftGlow(c,x,y,w*0.010f,0xFFDCE9FF,0.35f*tw);
+                p.setColor(alpha(0xFFFFFFFF,(int)(235*tw)));
+                c.drawCircle(x,y,Math.max(1.4f,w*0.0022f),p);
+                if(i==0){labelX=x;labelY=y;}
+            }
+        }else{
+            java.util.List<double[]> pts=Weather.starlinkTrainAltAz(
+                ctx,frameAzLat,frameAzLon,System.currentTimeMillis());
+            if(pts.size()<3)return; // train belum/lewat cakrawala
+            float[] pp=new float[2];
+            for(int i=0;i<pts.size();i++){
+                altAzPos(pts.get(i),w,h,pp);
+                float x=pp[0],y=pp[1];
+                if(x<-w*0.02f||x>w*1.02f||y<0||y>h*0.72f)continue;
+                float tw=0.80f+0.20f*(float)Math.sin(nowMs/800.0+i*1.7);
+                drawSoftGlow(c,x,y,w*0.010f,0xFFDCE9FF,
+                    0.38f*tw*nightF);
+                p.setColor(alpha(0xFFFFFFFF,
+                    (int)(240*tw*Math.min(1f,nightF+0.25f))));
+                c.drawCircle(x,y,Math.max(1.4f,w*0.0022f),p);
+                if(labelX<0){labelX=x;labelY=y;}
+            }
+            if(labelX<0)return;
         }
-        drawRocketBody(c,x,y,s,
-            (float)LiveLogic.koreaRocketTiltDeg(prog,flip),day,nowMs);
-    }
-    private void drawRocket(Canvas c,int w,int h,long nowMs,double prog,
-                            boolean flip,boolean day){
-        double e=prog*prog*(3-2*prog); // akselerasi halus
-        float dir=flip?-1f:1f;
-        float x=(float)(flip?0.86-0.62*e:0.14+0.62*e)*w;
-        float y=(float)(0.72-0.86*Math.pow(e,1.25))*h;
-        // v3.8.2 roket kecil rapi (Wahyu: yang putih kegedean
-        // aneh): skala dari LiveLogic, asap kepulan kecil
-        // keabu-abuan sangat samar dan pendek di belakang ekor
-        // saja, bukan gumpalan putih besar menelan badan.
-        float s=w*(float)LiveLogic.rocketScaleFactor();
-        for(int i=1;i<=10;i++){
-            double back=i/10.0;
-            float tx=x-dir*(float)(s*0.85+back*w*0.032);
-            float ty=y+(float)(s*1.35+back*h*0.032)
-                +(float)(Math.sin(nowMs/900.0+i*1.3)*w*0.002*back);
-            drawSoftGlow(c,tx,ty,
-                s*(float)LiveLogic.rocketSmokeRadiusFactor(back),
-                day?0xFFDCE6EF:0xFFAFC4DC,
-                (float)LiveLogic.rocketSmokeStrength(back));
+        if(labelX>=0){
+            p.setTypeface(TF_MEDIUM423);
+            p.setTextSize(w*0.016f);
+            p.setTextAlign(Paint.Align.LEFT);
+            p.setColor(alpha(0xFF10202E,120));
+            c.drawText("Starlink",labelX+w*0.012f+1.5f,
+                labelY-h*0.008f+1.5f,p);
+            p.setColor(alpha(0xFFDCE9FF,210));
+            c.drawText("Starlink",labelX+w*0.012f,labelY-h*0.008f,p);
         }
-        drawRocketBody(c,x,y,s,dir*34f,day,nowMs);
-    }
-    /** Badan roket kecil rapi v3.8.2 (api, sirip, jendela). */
-    private void drawRocketBody(Canvas c,float x,float y,float s,
-                                float tiltDeg,boolean day,long nowMs){
-        c.save(); c.translate(x,y); c.rotate(tiltDeg);
-        p.setStyle(Paint.Style.FILL);
-        // sirip merah besar bertepi gelap, jelas bentuk roket
-        p.setColor(0xFFD63A2F);
-        Path f1=new Path();
-        f1.moveTo(-s*0.40f,s*0.30f); f1.lineTo(-s*0.88f,s*1.18f);
-        f1.lineTo(-s*0.38f,s*1.14f); f1.close(); c.drawPath(f1,p);
-        Path f2=new Path();
-        f2.moveTo(s*0.40f,s*0.30f); f2.lineTo(s*0.88f,s*1.18f);
-        f2.lineTo(s*0.38f,s*1.14f); f2.close(); c.drawPath(f2,p);
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(Math.max(1.5f,s*0.045f));
-        p.setColor(alpha(0xFF7E1F18,200));
-        c.drawPath(f1,p); c.drawPath(f2,p);
-        p.setStyle(Paint.Style.FILL);
-        // badan putih gradasi + hidung merah
-        Path body=new Path();
-        body.moveTo(0,-s*1.55f);
-        body.quadTo(s*0.48f,-s*0.85f,s*0.44f,s*0.10f);
-        body.lineTo(s*0.40f,s*1.10f); body.lineTo(-s*0.40f,s*1.10f);
-        body.lineTo(-s*0.44f,s*0.10f);
-        body.quadTo(-s*0.48f,-s*0.85f,0,-s*1.55f);
-        body.close();
-        p.setShader(new LinearGradient(-s*0.5f,0,s*0.5f,0,
-            day?0xFFFFFFFF:0xFFD7E4F4,day?0xFFB9CFE4:0xFF7E97B8,
-            Shader.TileMode.CLAMP));
-        c.drawPath(body,p); p.setShader(null);
-        c.save(); c.clipPath(body);
-        p.setColor(0xFFD63A2F); c.drawRect(-s,-s*1.6f,s,-s*0.95f,p);
-        p.setColor(0xFF0E9A8B); c.drawRect(-s,s*0.62f,s,s*0.80f,p);
-        c.restore();
-        // garis tepi badan + nosel gelap: siluet roket terbaca jelas
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(Math.max(1.5f,s*0.05f));
-        p.setColor(alpha(day?0xFF3A5A78:0xFF22364E,215));
-        c.drawPath(body,p);
-        p.setStyle(Paint.Style.FILL);
-        p.setColor(0xFF2A3644);
-        Path nozzle=new Path();
-        nozzle.moveTo(-s*0.30f,s*1.08f); nozzle.lineTo(s*0.30f,s*1.08f);
-        nozzle.lineTo(s*0.42f,s*1.30f); nozzle.lineTo(-s*0.42f,s*1.30f);
-        nozzle.close(); c.drawPath(nozzle,p);
-        // v4.0.23 api roket di BAWAH nosel, panjang berlapis
-        // berkedip: luar oranye, tengah kuning, inti putih,
-        // plus pendaran hangat; asap kepulan di ekor (fungsi
-        // pemanggil). Dulu api pendek tertutup nosel.
-        float fl=0.85f+0.30f*(float)Math.sin(nowMs/47.0)
-                +0.12f*gustNoise(nowMs,3);
-        drawSoftGlow(c,0,s*1.85f,s*1.15f,0xFFFF9A4D,0.55f*fl);
-        float[][] flameLayers={{0.42f,1.75f,0xFFFF7A3C,215},
-            {0.30f,1.35f,0xFFFFB35C,235},{0.18f,0.95f,0xFFFFE9A8,245},
-            {0.09f,0.60f,0xFFFFFFFF,250}};
-        for(float[] L:flameLayers){
-            Path fp=new Path();
-            fp.moveTo(-s*L[0],s*1.24f);
-            fp.quadTo(-s*L[0]*0.55f,s*(1.24f+L[1]*fl*0.55f),
-                0,s*(1.24f+L[1]*fl));
-            fp.quadTo(s*L[0]*0.55f,s*(1.24f+L[1]*fl*0.55f),
-                s*L[0],s*1.24f);
-            fp.close();
-            p.setColor(alpha((int)L[2],(int)L[3])); c.drawPath(fp,p);
-        }
-        // jendela teal
-        p.setColor(0xFF12384A);
-        c.drawCircle(0,-s*0.35f,s*0.24f,p);
-        p.setColor(alpha(0xFF9FE8F2,235));
-        c.drawCircle(0,-s*0.35f,s*0.175f,p);
-        p.setColor(alpha(0xFFFFFFFF,220));
-        c.drawCircle(-s*0.05f,-s*0.41f,s*0.05f,p);
-        // detail: ring jendela, garis panel + rivet, arsir sirip
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(Math.max(1f,s*0.035f));
-        p.setColor(alpha(0xFF8AA6BC,220));
-        c.drawCircle(0,-s*0.35f,s*0.24f,p);
-        c.drawLine(-s*0.43f,s*0.18f,s*0.43f,s*0.18f,p);
-        p.setStyle(Paint.Style.FILL);
-        p.setColor(alpha(0xFF5A7A96,200));
-        for(int i=-2;i<=2;i++)
-            c.drawCircle(i*s*0.16f,s*0.30f,Math.max(0.7f,s*0.022f),p);
-        poly383(c,new float[]{-s*0.40f,s*0.55f,-s*0.72f,s*1.12f,
-            -s*0.38f,s*1.14f},0xFFB02A20,255);
-        poly383(c,new float[]{s*0.40f,s*0.55f,s*0.72f,s*1.12f,
-            s*0.38f,s*1.14f},0xFFB02A20,255);
-        c.restore();
     }
     private void drawHelicopter(Canvas c,int w,int h,long nowMs,double prog,
                                 boolean flip,boolean day){
@@ -4463,9 +4565,16 @@ if(starA>0.02f){
             float tCloud=effCloud()>=0?effCloud()/100f
                 :(cloudy?0.9f:0.2f);
             long gap=lastDrawMs400==0?0:nowMs-lastDrawMs400;
-            if(gap>4000)visibleSinceMs400=nowMs; // layar baru nyala
-            boolean instant=snapSmoother400||gap>4000
-                ||lastDrawMs400==0;
+            // v4.0.25 audit berkedip hebat: dulu gap>4 dtk =
+            // snap smoothing 100% tiap frame; bila interval
+            // draw idle rutin >4 dtk semua smoothing mati
+            // permanen dan tiap refresh melompat ke data
+            // mentah. Sekarang hanya frame pertama/reset
+            // eksplisit yang snap; gap besar mengejar lewat
+            // dt terbatas di WeatherSmoother. visibleSince
+            // hanya reset sesudah jeda panjang (layar mati).
+            if(gap>60000)visibleSinceMs400=nowMs;
+            boolean instant=snapSmoother400||lastDrawMs400==0;
             snapSmoother400=false;
             smoother400.update(tRain,tStorm,tHwangsa,tCloud,
                 (float)(Weather.windSpeed(ctx)/3.6),windEast(),
@@ -4475,6 +4584,7 @@ if(starA>0.02f){
             frameEffHwangsa=smoother400.getEffectiveHwangsa();
             frameHideWild=smoother400.shouldHideWildlifeAndAircraft();
             frameCelestial=smoother400.celestialAlpha;
+            frameCloudPct425=smoother400.cloudCover*100f;
             frameLampBoost=Math.max(0f,
                 Math.min(1f,smoother400.lampGlow-nightF));
             // v4.0.4 faktor paket kecil sekali per frame
@@ -4485,9 +4595,26 @@ if(starA>0.02f){
             frameClear404=simWx404?0f:LiveLogic.clearingFactor(
                 Weather.pressureTrend3h(ctx),Weather.precipProb(ctx));
             if(weatherCode>=51)frameAnticip404=0f; // sudah hujan
-            frameWet404=LiveLogic.wetnessFactor(weatherCode,
+            float wetT=LiveLogic.wetnessFactor(weatherCode,
                 simDew?20:Weather.minutesSinceRainEnd(ctx),
                 tempC,Weather.uvIndex(ctx),Weather.windSpeed(ctx));
+            // v4.0.25 anticip/clear/wet dismoothing seperti
+            // faktor lain (dulu mentah per refresh: cf geser
+            // +-0,38 dan overlay basah muncul/hilang seketika)
+            if(smoothAnticip425<0){
+                smoothAnticip425=frameAnticip404;
+                smoothClear425=frameClear404;
+                smoothWet425=wetT;
+            }else{
+                float kk=(float)(1.0-Math.exp(
+                    -Math.min(750,Math.max(0,gap))/1800.0));
+                smoothAnticip425+=(frameAnticip404-smoothAnticip425)*kk;
+                smoothClear425+=(frameClear404-smoothClear425)*kk;
+                smoothWet425+=(wetT-smoothWet425)*kk;
+            }
+            frameAnticip404=smoothAnticip425;
+            frameClear404=smoothClear425;
+            frameWet404=smoothWet425;
             frameEclipse404=simEclipse404?1f
                 :LiveLogic.lunarEclipseFactor(effectiveTimeMs420);
             // lampu menyala sedikit lebih awal saat langit
@@ -4499,7 +4626,15 @@ if(starA>0.02f){
         // v2.7.12: faktor cuaca dismoothing eksponensial ~2,5 dtk agar
         // awan gelap/hujan/petir masuk-keluar bertahap, tidak mendadak.
         {
-            float tCloud=cloudy?1f:(weatherCode==2||effCloud()>40?0.45f:0f);
+            // v4.0.25 target awan kontinu satu sumber persen
+            // awan (dulu biner cloudy>75% vs celestial kontinu
+            // bergerak berlawanan = denyut)
+            float tCloud=effCloud()>=0
+                ?LiveLogic.ramp01(effCloud(),25f,92f)
+                :(cloudy?1f:weatherCode==2?0.45f:0f);
+            if(weatherCode==3||weatherCode==45||weatherCode==48
+                    ||weatherCode>=51)
+                tCloud=Math.max(tCloud,0.85f);
             float tRain=((weatherCode>=51&&weatherCode<=67)||(weatherCode>=80&&weatherCode<=82)||weatherCode>=95)?1f
                     :("rainy".equals(simSeason)?0.7f:0f); // v3.9.3 musim hujan terasa
                 // v3.5.8 hujan intensitas tinggi (63/81 sedang-tinggi
@@ -4513,7 +4648,9 @@ if(starA>0.02f){
                     ||Float.isNaN(smoothStormF)||Float.isNaN(smoothFogF)){
                 smoothCloudF=tCloud; smoothRainF=tRain; smoothStormF=tStorm; smoothFogF=tFog; }
             else{
-                double dt=Math.max(0,Math.min(4000,nowMs-lastSmoothMs));
+                // v4.0.25 dt dibatasi 750 ms: gap 4 dtk dulu
+                // k=0,80 nyaris snap ke target biner
+                double dt=Math.max(0,Math.min(750,nowMs-lastSmoothMs));
                 // v3.9.3 simulasi pratinjau: transisi 0,35 dtk
                 // supaya pilihan chip langsung keluar; cuaca
                 // asli tetap bertahap 2,5 dtk anti lompat.
@@ -4541,6 +4678,10 @@ if(starA>0.02f){
                     // deras terasa di ranting, daun, awan
                     wKmh=LiveLogic.simWindKmhForCode420(simWeatherCode);
                     tx=0.72f; ty=0.69f;
+                }
+                if(simWindKmh425>=0){ // v4.0.25 chip angin
+                    // menang atas angin chip cuaca/asli
+                    wKmh=simWindKmh425; tx=0.72f; ty=0.69f;
                 }
                 double tTemp=LiveLogic.sanitizeTemp(Weather.temp(ctx));
                 if(Float.isNaN(smoothWindKmh)||Float.isNaN(smoothWindX)
@@ -4652,7 +4793,11 @@ if(starA>0.02f){
             waterWeight=nightF; // bintang hanya saat malam
         }
         if(smoothCloudF>0.02f){ // v2.9.0 gelapan mendung bergradasi 5-stop + dither
-            int ca=(int)(26*smoothCloudF); // v4.0.23 ngedim diringankan
+            // v4.0.25 anggaran dim total: overlay mendung
+            // mengecil saat badai/hujan (tint gloom langit +
+            // lanskap sudah menggelapkan, jangan ditumpuk)
+            int ca=(int)(15*smoothCloudF
+                *(1f-0.55f*Math.max(smoothStormF,smoothRainF)));
             p.setDither(true);
             p.setShader(new LinearGradient(0,0,0,h,
                 new int[]{alpha(0xFF2B3846,ca),alpha(0xFF35434F,(int)(ca*0.8f)),
@@ -4830,7 +4975,7 @@ if(starA>0.02f){
         if(effKey.equals("KR"))drawEoksae399(c,w,h,nowMs,nightF);
         // pesawat radar asli melintas sesekali di langit atas
         drawPlane(c,w,h,nowMs,day,weatherCode);
-        // v3.8.2 roket + heli sesekali benar-benar digambar
+        // v4.0.25 heli sesekali (train di lapisan langit)
         // (dulu drawSkyVehicles tidak pernah dipanggil)
         drawSkyVehicles(c,w,h,nowMs,day,weatherCode,effKey);
         // v3.1 z-order koreksi: pohon interaktif dulu, lentera batu
@@ -4848,8 +4993,9 @@ if(starA>0.02f){
             // memudar mengikuti smoothCloudF: dulu gerbang
             // kode 0/1 membuat haze muncul/hilang seketika
             // (alpha s.d. 42) saat kode cuaca berganti.
-            int ha=(int)(Math.min(42,(aqiNow-80)*0.30)
-                *clamp01((smoothCloudF-0.05f)/0.40f));
+            int ha=(int)(Math.min(26,(aqiNow-80)*0.30) // v4.0.25 anti tumpuk dim
+                *clamp01((smoothCloudF-0.05f)/0.40f)
+                *(1f-0.6f*Math.max(smoothStormF,smoothRainF)));
             p.setShader(new LinearGradient(0,h*0.25f,0,h,
                 new int[]{alpha(0xFF9A8F7A,0),alpha(0xFF9A8F7A,ha)},
                 null,Shader.TileMode.CLAMP));
@@ -4943,7 +5089,8 @@ if(starA>0.02f){
         p.setDither(true);
         p.setShader(new LinearGradient(0,h*0.72f,0,h,
             new int[]{alpha(0xFF14202C,0),
-                alpha(0xFF14202C,(int)(52*frameWet404))},
+                alpha(0xFF14202C,(int)(30*frameWet404
+                    *(1f-0.45f*nightF)))}, // v4.0.25 anti tumpuk dim malam
             null,Shader.TileMode.CLAMP));
         c.drawRect(0,h*0.72f,w,h,p);
         p.setShader(null); p.setDither(false);
@@ -5006,7 +5153,7 @@ if(starA>0.02f){
         // (5) bintang lebih dalam: medan sangat redup di antara bintang
         // katalog, hanya malam cukup cerah (siang tetap 0%).
         float starDeep=clamp01((-elev-0.10)/0.30)
-            *(1f-0.75f*Math.max(0f,Math.min(1f,smoothCloudF)));
+            *(1f-0.97f*Math.max(0f,Math.min(1f,smoothCloudF))); // v4.0.25 mendung menutup bintang dalam juga
         if(starDeep>0.03f){
             for(int i=0;i<55;i++){
                 double h1=Math.abs(Math.sin(i*149.3)*43758.5453)%1.0;
@@ -5023,10 +5170,15 @@ if(starA>0.02f){
         }
         // (6) transisi cuaca lebih natural: selubung gradasi sangat
         // tipis mengikuti faktor mendung/kabut/badai terhaluskan.
-        float veil=wc367?0f:Math.max(smoothCloudF*0.5f,
-                    Math.max(smoothFogF*0.7f,smoothStormF*0.8f));
+        // v4.0.25 ngedim bertumpuk (screenshot Wahyu):
+        // veil mendung di sini DOBEL dengan gradasi
+        // mendung layar penuh di draw() + tint langit
+        // mendung, jadi komponen awan dibuang; sisa
+        // kabut/badai saja dan lebih tipis.
+        float veil=wc367?0f:Math.max(smoothFogF*0.45f,
+                    smoothStormF*0.5f);
         if(veil>0.04f){
-            int va=(int)(26*veil);
+            int va=(int)(16*veil);
             p.setDither(true);
             p.setShader(new LinearGradient(0,0,0,h*0.82f,
                 new int[]{alpha(0xFF8FA6B8,va),alpha(0xFFB9C9D4,va/2),
@@ -5936,17 +6088,23 @@ if(starA>0.02f){
         float x=-0.02f;
         int i=0;
         while(x<1.02f&&i<150){
-            float hw=0.009f+0.015f
-                *(float)LiveLogic.hash01(seed,i);
+            // v4.0.25 pinus musim dingin (screenshot Wahyu
+            // "vektor lawas"): dulu kerucut kurus identik
+            // berderet depan apartemen. Dingin sekarang
+            // lebih lebar + lebih pendek + bervariasi,
+            // tajuk membulat, bukan segitiga seragam.
+            float hw=(0.012f+0.017f
+                *(float)LiveLogic.hash01(seed,i))
+                *(1f+0.45f*win);
             float cx=x+hw;
             float base=vegContour421(cx,top,dip,seed);
             float ph=treeH*(0.55f+0.95f
                 *(float)LiveLogic.hash01(seed+3,i))
-                *vegClear421(cx);
+                *vegClear421(cx)*(1f-0.20f*win);
             // puncak tidak menutup jendela/kaca apartemen
             if(cx<0.70f)ph=Math.min(ph,
                 Math.max(0.012f,base-0.728f));
-            boolean decid=LiveLogic.hash01(seed+5,i)<0.24;
+            boolean decid=LiveLogic.hash01(seed+5,i)<0.36f+0.20f*win; // dingin: lebih banyak tajuk membulat
             if(decid){ // tajuk gugur membulat menyatu lapis
                 float r=hw*1.35f, ch=ph*0.50f;
                 for(int k=0;k<=7;k++){
@@ -6024,18 +6182,33 @@ if(starA>0.02f){
             if(fx>0.66f&&fy<0.824f)continue; // clearance pondasi
             if(lowerTrailDist(fx,fy)<0.075f)continue; // bebas artefak di lereng/jembatan
             float sz=treeH*(0.42f+0.55f
-                *(float)LiveLogic.hash01(seed+23,k));
-            float hw2=sz*0.30f;
+                *(float)LiveLogic.hash01(seed+23,k))
+                *(1f-0.15f*win);
+            float hw2=sz*(0.30f+0.22f*win);
             boolean light=LiveLogic.hash01(seed+24,k)<0.30;
             p.setColor(alpha(light?lt:dk,light?16:54));
+            // v4.0.25 detail pinus: undakan scallop
+            // melengkung (quad), bukan segitiga lurus
+            float lean2=((float)LiveLogic.hash01(seed+25,k)-0.5f)
+                *hw2*0.7f;
             lowerPath413.reset();
             lowerPath413.moveTo(w*(fx-hw2),h*fy);
-            lowerPath413.lineTo(w*(fx-hw2*0.55f),h*(fy-sz*0.42f));
-            lowerPath413.lineTo(w*(fx-hw2*0.78f),h*(fy-sz*0.52f));
-            lowerPath413.lineTo(w*fx,h*(fy-sz));
-            lowerPath413.lineTo(w*(fx+hw2*0.78f),h*(fy-sz*0.52f));
-            lowerPath413.lineTo(w*(fx+hw2*0.55f),h*(fy-sz*0.42f));
-            lowerPath413.lineTo(w*(fx+hw2),h*fy);
+            lowerPath413.quadTo(w*(fx-hw2*0.95f),
+                h*(fy-sz*0.30f),w*(fx-hw2*0.58f),
+                h*(fy-sz*0.40f));
+            lowerPath413.quadTo(w*(fx-hw2*0.72f),
+                h*(fy-sz*0.62f),w*(fx-hw2*0.34f),
+                h*(fy-sz*0.72f));
+            lowerPath413.quadTo(w*(fx+lean2-hw2*0.16f),
+                h*(fy-sz*0.92f),w*(fx+lean2),h*(fy-sz));
+            lowerPath413.quadTo(w*(fx+lean2+hw2*0.16f),
+                h*(fy-sz*0.92f),w*(fx+hw2*0.34f),
+                h*(fy-sz*0.72f));
+            lowerPath413.quadTo(w*(fx+hw2*0.72f),
+                h*(fy-sz*0.62f),w*(fx+hw2*0.58f),
+                h*(fy-sz*0.40f));
+            lowerPath413.quadTo(w*(fx+hw2*0.95f),
+                h*(fy-sz*0.30f),w*(fx+hw2),h*fy);
             lowerPath413.close();
             c.drawPath(lowerPath413,p);
         }
@@ -6056,8 +6229,8 @@ if(starA>0.02f){
                 if(lowerTrailDist(fx,fy)<0.105f)continue; // bebas bercak/artefak vektor lama di jembatan
                 float r=(0.009f+0.014f
                     *(float)LiveLogic.hash01(seed+33,k))*0.58f;
-                int day=win>0.35f?(k%3==0?0xFF3E5A72
-                        :k%3==1?0xFF2E465C:0xFF546E84)
+                int day=win>0.35f?(k%3==0?0xFF2E5E52
+                        :k%3==1?0xFF244A42:0xFF3E6E5E) // v4.0.25 bukan pita abu
                     :aut>0.04f?autPal[k%4]
                     :spr>0.04f?(k%3==0?0xFFF2B8C6:0xFF7FA86A)
                     :0xFF5E9A52;
@@ -6119,10 +6292,10 @@ if(starA>0.02f){
         // (blok persegi y0,75-0,97 DIBUANG: menutup jendela/
         // kaca interaktif gedung dasar + apartemen)
         int gTop=lowerShade413(lerpColor(lerpColor(0xFF2A5A3E,
-            0xFF6E4A30,aut*0.5f),0xFF2E465C,win*0.85f),
+            0xFF6E4A30,aut*0.5f),0xFF2E5A4C,win*0.85f),
             0xFF0A1A20,t,elev,season);
         int gBot=lowerShade413(lerpColor(lerpColor(0xFF16382A,
-            0xFF4A3222,aut*0.5f),0xFF1E3244,win*0.85f),
+            0xFF4A3222,aut*0.5f),0xFF1E4238,win*0.85f),
             0xFF06121A,t,elev,season);
         p.setStyle(Paint.Style.FILL); p.setDither(true);
         gradCols3[0]=alpha(gTop,255);
@@ -6138,33 +6311,33 @@ if(starA>0.02f){
         // win), malam gelap biru-hijau tua (bukan hijau siang)
         vegLayer421(c,w,h,t,elev,season,0.762f,0.858f,
             lerpColor(lerpColor(lerpColor(0xFF5E8F74,0xFF8FB8A8,spr*0.4f),
-                0xFFC9B45E,aut*0.45f),0xFF7E96A8,win*0.85f),
+                0xFFC9B45E,aut*0.45f),0xFF6E9A8A,win*0.85f),
             lerpColor(lerpColor(0xFF3A6650,0xFFA8904E,aut*0.45f),
-                0xFF5A7488,win*0.85f),
+                0xFF4A7A6E,win*0.85f),
             0xFF16283C,0xFF101E2E,42101,0.034f,0.045f,
             aut,spr,snowF*0.8f,win);
         vegMist421(c,w,h,0.806f,16f+52f*fog);
         vegLayer421(c,w,h,t,elev,season,0.800f,0.908f,
             lerpColor(lerpColor(lerpColor(0xFF2E8A7A,0xFF5E9A72,spr*0.4f),
-                0xFFD9A84E,aut*0.48f),0xFF344E64,win*0.86f),
+                0xFFD9A84E,aut*0.48f),0xFF2E5E52,win*0.86f),
             lerpColor(lerpColor(0xFF22685A,0xFFB07E3E,aut*0.48f),
-                0xFF2A4054,win*0.86f),
+                0xFF244A42,win*0.86f),
             0xFF10242E,0xFF0C1C24,42202,0.043f,0.050f,
             aut,spr,snowF*0.9f,win);
         vegMist421(c,w,h,0.850f,12f+42f*fog);
         vegLayer421(c,w,h,t,elev,season,0.844f,0.962f,
             lerpColor(lerpColor(lerpColor(0xFF2E7D46,0xFF4E8F4E,spr*0.4f),
-                0xFFE0AA4E,aut*0.50f),0xFF2E4A5E,win*0.87f),
+                0xFFE0AA4E,aut*0.50f),0xFF275244,win*0.87f),
             lerpColor(lerpColor(0xFF1E6038,0xFF6E3A28,aut*0.50f),
-                0xFF22384A,win*0.87f),
+                0xFF1E4038,win*0.87f),
             0xFF0C201C,0xFF081814,42303,0.053f,0.045f,
             aut,spr,snowF,win);
         vegMist421(c,w,h,0.898f,8f+30f*fog);
         vegLayer421(c,w,h,t,elev,season,0.892f,1.002f,
             lerpColor(lerpColor(lerpColor(0xFF1B5E36,0xFF3E7A44,spr*0.35f),
-                0xFFC98A3E,aut*0.52f),0xFF2A4256,win*0.88f),
+                0xFFC98A3E,aut*0.52f),0xFF224A3E,win*0.88f),
             lerpColor(lerpColor(0xFF11402A,0xFF54301F,aut*0.52f),
-                0xFF1E3244,win*0.88f),
+                0xFF1A382F,win*0.88f),
             0xFF081A14,0xFF05120E,42404,0.064f,0.030f,
             aut,spr,snowF,win);
         // vegetasi rimbun bawah Namsan (titik Wahyu x0,38
@@ -6206,9 +6379,9 @@ if(starA>0.02f){
             int seed=(int)rows[r][2];
             int dTop=lerpColor(lerpColor(lerpColor(dayTop[r],
                 0xFF6FA85A,spr*0.35f),0xFFC98A3E,aut*0.42f),
-                0xFF3E5A72,win*0.85f);
+                0xFF2E5E52,win*0.85f);
             int dBot=lerpColor(lerpColor(dayBot[r],
-                0xFF6E3A28,aut*0.42f),0xFF22384A,win*0.85f);
+                0xFF6E3A28,aut*0.42f),0xFF1E4038,win*0.85f);
             int colTop=lowerShade413(dTop,nightTop[r],t,elev,season);
             int colBot=lowerShade413(dBot,nightBot[r],t,elev,season);
             // siluet baris: deretan pinus/tajuk rapat x0,58-1,02,
@@ -6336,8 +6509,8 @@ if(starA>0.02f){
                 if(lowerTrailDist(fx,fy)<0.040f)continue;
                 float rr=0.010f+0.013f
                     *(float)LiveLogic.hash01(seed+33,k);
-                int day=win>0.35f?(k%3==0?0xFF3E5A72
-                        :k%3==1?0xFF2E465C:0xFF546E84)
+                int day=win>0.35f?(k%3==0?0xFF2E5E52
+                        :k%3==1?0xFF244A42:0xFF3E6E5E) // v4.0.25 bukan pita abu
                     :aut>0.04f?autPal[k%4]
                     :spr>0.04f?(k%3==0?0xFFF2B8C6:0xFF7FA86A)
                     :0xFF5E9A52;
@@ -7331,6 +7504,7 @@ if(starA>0.02f){
             drawWinterSnow364(c,w,h,dayF);
             drawHeatingSmoke363(c,w,h,nowMs,dayF);
         }
+        drawWindsock425(c,w,h,nowMs); // puncak gunung di atas apartemen no.3
         drawKoreaAnimals364(c,w,h,nowMs,dayF,night,season);
         drawHeatShimmer406(c,w,h,nowMs,season);
         // v4.0.13 garis pantai/batu/riak tepi ada di overlay
@@ -7643,6 +7817,71 @@ if(starA>0.02f){
                     tw*(0.8f+0.6f*(float)h2),th*0.9f,0xFFF4FAFF,a);
             }
         }
+    }
+    /** v4.0.25 windsock oranye-putih di PUNCAK GUNUNG
+     *  DEPAN DI ATAS APARTEMEN NOMOR 3 (ralat Wahyu,
+     *  bukan atap apartemen nomor 2): blok ketiga
+     *  x0,325-0,425, puncak lapisan depan MTN_FRONT421
+     *  x0,340 y0,642; tiang x0,345 pangkal y0,646
+     *  tertanam sedikit di punggungan. Kerucut berkibar
+     *  ARAH ANGIN ASLI (windEast: ke timur kanan, ke
+     *  barat kiri; utara/selatan foreshorten), panjang+
+     *  tegak mengikuti kecepatan+gust asli/simulasi
+     *  angin, tenang terkulai turun, badai lurus penuh
+     *  bergetar. Gelombang menjalar di badan windsock. */
+    private void drawWindsock425(Canvas c,int w,int h,long nowMs){
+        float x=w*0.345f, y=h*0.646f; // puncak gunung di atas apartemen no.3
+        float ph=h*0.052f;
+        int pole=0xFF3A4046;
+        // socket + pelat pangkal tertanam di punggungan gunung
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(alpha(0xFF2A2E34,255));
+        tmpRect.set(x-w*0.011f,y-h*0.0035f,x+w*0.011f,y+h*0.0025f);
+        c.drawOval(tmpRect,p);
+        superLine(c,x-w*0.009f,y+h*0.001f,x,y-ph*0.30f,pole,200,
+            Math.max(1f,w*0.0022f));
+        superLine(c,x+w*0.009f,y+h*0.001f,x,y-ph*0.30f,pole,200,
+            Math.max(1f,w*0.0022f));
+        superLine(c,x,y,x,y-ph,pole,255,
+            Math.max(2f,w*0.0042f));
+        float kmh=windKmh()+(float)Math.max(0,
+            (simWindKmh425>=0?windKmh()*0.45
+            :Weather.windGust(ctx)-windKmh()))*0.35f;
+        float wf=clamp01(kmh/42f); // 0 tenang..1 badai
+        float east=windEast();
+        float dir=east>=0?1f:-1f;
+        float fore=0.35f+0.65f*Math.abs(east);
+        float len=w*(0.026f+0.056f*wf)*fore;
+        float droop=(1f-wf)*(1f-wf)*h*0.027f;
+        float mx=x, my=y-ph;
+        int seg=5;
+        float px=mx, py=my;
+        for(int k=0;k<seg;k++){
+            float f0=k/(float)seg, f1=(k+1)/(float)seg;
+            float wave0=(float)Math.sin(nowMs/420.0
+                -f0*5.2)*(1.2f+4.2f*wf)*f0;
+            float wave1=(float)Math.sin(nowMs/420.0
+                -f1*5.2)*(1.2f+4.2f*wf)*f1;
+            float nx2=mx+dir*len*f1;
+            float ny2=my+droop*f1*f1+wave1;
+            float r0=h*(0.0080f-0.0052f*f0);
+            float r1=h*(0.0080f-0.0052f*f1);
+            float py0=my+droop*f0*f0+wave0;
+            poly383(c,new float[]{px,py0-r0,nx2,ny2-r1,
+                nx2,ny2+r1,px,py0+r0},
+                k%2==0?0xFFF2762E:0xFFF6F2EA,255);
+            px=nx2; py=ny2;
+        }
+        // mulut windsock: cincin + finial emas di ujung tiang
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(Math.max(1.2f,w*0.0026f));
+        p.setColor(alpha(pole,255));
+        tmpRect.set(mx-w*0.0036f,my-h*0.0080f,
+            mx+w*0.0036f,my+h*0.0080f);
+        c.drawOval(tmpRect,p);
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(alpha(0xFFF2B740,255));
+        c.drawCircle(x,y-ph-h*0.0028f,w*0.0034f,p);
     }
     /** v4.0.16 cerobong asap 5 blok apartemen Seoul: bangunan
      *  fisik di tengah atap tiap blok, digambar sepanjang tahun
@@ -8638,13 +8877,13 @@ if(starA>0.02f){
             }
             // faset netral berlapis di cache (cahaya arah
             // ditambah per frame): tiap sisi dibelah spur
-            mp.setMaskFilter(new BlurMaskFilter(w*.0014f,
+            mp.setMaskFilter(new BlurMaskFilter(w*.0042f, // v4.0.25 faset tidak piramida lurus
                 BlurMaskFilter.Blur.NORMAL));
             int lightN=lerpColor(MTN_PAL421[li][0],0xFFF6F0D6,.42f);
             for(int pi=0;pi<np;pi++){
-                mp.setColor(alpha(lightN,(int)(70*depth)));
+                mp.setColor(alpha(lightN,(int)(46*depth)));
                 c.drawPath(mtnFacetL421[li][pi],mp);
-                mp.setColor(alpha(0xFF06222E,(int)(84*depth)));
+                mp.setColor(alpha(0xFF06222E,(int)(54*depth)));
                 c.drawPath(mtnFacetR421[li][pi],mp);
             }
             mp.setMaskFilter(null);
@@ -10094,12 +10333,15 @@ if(starA>0.02f){
             // (pop warna 1 frame saat senja); sekarang lerp.
             int wash=lerpColor(0xFF0E4A5A,0xFF0A1E3C,nf);
             grainWashShader=new LinearGradient(0,0,0,h,
-                new int[]{alpha(wash,(int)(10+16*nf)),alpha(wash,0),
-                          alpha(0xFF02101E,(int)(22+34*nf))},
+                // v4.0.25 wash bawah + vignette malam
+                // diringankan: dua overlay gelap ini
+                // menumpuk di atas tint malam/mendung
+                new int[]{alpha(wash,(int)(7+10*nf)),alpha(wash,0),
+                          alpha(0xFF02101E,(int)(10+16*nf))},
                 new float[]{0f,0.45f,1f},Shader.TileMode.CLAMP);
             grainVigShader=new RadialGradient(w*0.5f,h*0.46f,h*0.72f,
                 new int[]{alpha(0xFF010A14,0),alpha(0xFF010A14,0),
-                          alpha(0xFF010A14,(int)(26+40*nf))},
+                          alpha(0xFF010A14,(int)(14+22*nf))},
                 new float[]{0f,0.62f,1f},Shader.TileMode.CLAMP);
         }
         p.setShader(grainWashShader);
@@ -10378,6 +10620,9 @@ if(starA>0.02f){
             case "Hari Anak":
                 if(!LiveLogic.kiteSuppressedByLanterns(name))
                     drawKites383(c,w,h,nowMs);
+                // v4.0.25 balon sore naik pelan mengikuti angin
+                drawChildrensDayBalloons425(c,w,h,nowMs,
+                    sceneHour,weatherCode);
                 break;
             case "Buddha": case "Yeondeunghoe":
                 drawBranchLanterns421(c,w,h,nowMs,nightF,name,1f);
@@ -10490,11 +10735,17 @@ if(starA>0.02f){
                              int col){
         int i=droneSeed421++;
         double hash=Math.abs(Math.sin(i*127.1)*43758.5453)%1.0;
+        // v4.0.25 muncul bertahap lebar + kelip per titik
+        // frekuensi/fase sendiri, tidak bareng seperti
+        // pertunjukan drone asli
         float emerge=(float)Math.max(0,Math.min(1,
-            (droneFade421*1.35-hash*0.35)/0.35));
+            (droneFade421*1.75-hash*0.75)/0.45));
         if(emerge<=0.01f)return;
-        float tw=0.72f+0.28f*(float)Math.sin(
-            System.currentTimeMillis()/420.0+i*1.37);
+        double hash2=Math.abs(Math.sin(i*311.7)*28001.8)%1.0;
+        double twPh=System.currentTimeMillis()
+            /(280.0+hash2*620.0)+i*2.399963;
+        float tw=0.58f+0.42f*(float)Math.sin(twPh);
+        if(Math.sin(twPh*0.37+i)>0.965)tw*=0.25f; // kedip sesekali
         float a=emerge*tw;
         p.setColor(alpha(col,(int)(64*a)));
         c.drawCircle(x,y,w*0.0062f,p);
@@ -10613,7 +10864,12 @@ if(starA>0.02f){
             sim,nowMs);
         double grand=LiveLogic.newYearGrandProgress(month,day,
             sceneHour,sim,nowMs);
-        if(happy>0.01){
+        if(grand>=0){
+            grandU421=Math.min(0.97,grand*0.97);
+            drawFireworks383(c,w,h,nowMs,1.0);
+            grandU421=-1;
+        }
+        if(happy>0.01){ // tulisan di atas hanabi
             int year=(sceneCalCache!=null
                 ?sceneCalCache.get(Calendar.YEAR)
                 :Weather.sceneCalendar("KR").get(Calendar.YEAR))
@@ -10626,11 +10882,6 @@ if(starA>0.02f){
             droneFlower421(c,w,h,w*0.70f,h*0.20f,w*0.028f);
             droneFlower421(c,w,h,w*0.65f,h*0.32f,w*0.021f);
             droneFlower421(c,w,h,w*0.74f,h*0.31f,w*0.017f);
-        }
-        if(grand>=0){
-            grandU421=Math.min(0.97,grand*0.97);
-            drawFireworks383(c,w,h,nowMs,1.0);
-            grandU421=-1;
         }
     }
     /** Pertunjukan drone malam Gwangbokjeol 20.00-22.00,
@@ -12386,6 +12637,86 @@ if(starA>0.02f){
             }
         }
     }
+    /** v4.0.25 balon Hari Anak sore: dilepas dari area
+     *  pelataran/dermaga, naik PELAN (siklus 80-115 detik
+     *  per balon, fase beda), hanyut mengikuti ARAH +
+     *  KECEPATAN angin asli/simulasi (windEast/windFactor,
+     *  gust ikut mengayun), mengecil halus saat menjauh,
+     *  tali melengkung tertinggal di bawah. Sore saja
+     *  (gerbang LiveLogic 15.00-19.00 memudar halus,
+     *  hujan/badai ditahan). Anti-tabrakan: jalur naik
+     *  di kiri-tengah, menjauhi kepala Namsan kanan dan
+     *  dahan kiri atas; layangan tetap motif siangnya. */
+    private void drawChildrensDayBalloons425(Canvas c,int w,int h,
+            long nowMs,double sceneHour,int weatherCode){
+        float gate=(float)LiveLogic.childrensDayBalloonFade(
+            sceneHour,weatherCode);
+        if(gate<0.02f)return;
+        float wf=windFactor(), we=windEast();
+        float gust=gustNoise(nowMs,4.25);
+        int[] cols={0xFFF26D6D,0xFFF2B740,0xFF3FB8AF,0xFFF28BB4,
+                    0xFF5B8DEF,0xFF9B7EDE,0xFFFF8A5C,0xFF6FCF97,
+                    0xFFF26D6D};
+        // titik lepas x, fase awal, siklus detik, skala
+        float[][] bal={{0.16f,0.08f,92f,1.00f},{0.24f,0.34f,104f,0.86f},
+            {0.32f,0.58f,86f,1.08f},{0.40f,0.18f,112f,0.78f},
+            {0.47f,0.72f,96f,0.94f},{0.20f,0.82f,108f,0.72f},
+            {0.53f,0.44f,90f,0.82f},{0.36f,0.90f,100f,0.68f},
+            {0.58f,0.04f,116f,0.62f}};
+        for(int i=0;i<bal.length;i++){
+            double cyc=bal[i][2]*1000.0;
+            double prog=((nowMs/cyc)+bal[i][1])%1.0;
+            // naik pelan: easing lembut, cepat sedikit di awal
+            float rise=(float)(1-Math.pow(1-prog,1.35));
+            float fade=(float)Math.min(1,Math.min(prog/0.10,
+                (1-prog)/0.14));
+            int a=(int)(238*gate*fade*fade);
+            if(a<=4)continue;
+            float s=(w/540f)*bal[i][3]*(1f-0.26f*rise);
+            float sway=(float)Math.sin(nowMs/2100.0+i*1.83)
+                *(3.5f+7f*wf)*s
+                +gust*(2f+6f*wf)*s*(0.4f+rise);
+            float x=w*bal[i][0]
+                +we*(0.035f+0.16f*wf)*rise*w+sway;
+            float y=h*(0.80f-0.60f*rise)
+                +(float)Math.sin(nowMs/2600.0+i*2.4)*3f*s;
+            // jangan masuk kepala Namsan / keluar layar
+            x=Math.max(w*0.045f,Math.min(w*0.76f,x));
+            float rx=18.5f*s, ry=22.5f*s;
+            float tilt=we*(4f+9f*wf)
+                +(float)Math.sin(nowMs/2300.0+i*1.7)*2.5f;
+            // tali melengkung tertinggal, ujung tertiup angin
+            float px=x, py=y+ry+4f*s;
+            for(int j=1;j<=7;j++){
+                float t=j/7f;
+                float nx=x+(float)Math.sin(t*4.2+nowMs/900.0+i*2.0)
+                    *(4f+5f*wf)*s*t
+                    -we*(6f+16f*wf)*s*t*t;
+                float ny=y+ry+4f*s+t*44f*s;
+                line383(c,px,py,nx,ny,0xFF4A4238,
+                    (int)(a*0.72f),Math.max(1f,1.5f*s));
+                px=nx; py=ny;
+            }
+            c.save(); c.translate(x,y); c.rotate(tilt);
+            // badan balon: bayangan offset di belakang,
+            // oval membulat utuh, sorot kecil kiri atas
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(alpha(0xFF1C242E,(int)(a*0.20f)));
+            tmpRect.set(-rx+2.5f*s,-ry+3.5f*s,rx+2.5f*s,ry+3.5f*s);
+            c.drawOval(tmpRect,p);
+            p.setColor(alpha(cols[i],a));
+            tmpRect.set(-rx,-ry,rx,ry);
+            c.drawOval(tmpRect,p);
+            p.setColor(alpha(0xFFFFFFFF,(int)(a*0.42f)));
+            tmpRect.set(-rx*0.54f,-ry*0.68f,-rx*0.14f,-ry*0.30f);
+            c.drawOval(tmpRect,p);
+            // simpul kecil di bawah balon
+            poly383(c,new float[]{-4.5f*s,ry-1f*s,4.5f*s,ry-1f*s,
+                0,ry+5.5f*s},cols[i],a);
+            c.restore();
+        }
+        p.setStyle(Paint.Style.FILL); p.setAlpha(255);
+    }
     private void drawHangul383(Canvas c,int w,int h,long nowMs,float nightF){
         String[] glyphs={"가","나","다","라","한"};
         float[][] pos={{0.16f,0.20f,150},{0.30f,0.30f,120},
@@ -12503,58 +12834,212 @@ if(starA>0.02f){
         }
         poly383(c,pts,0xFFFFDE82,255);
     }
-    /** Sinterklas kereta rusa kecil (bentang ~22% lebar,
-     *  v3.8.5 diperkecil: jangan gede-gede),
-     *  sesekali malam Natal: siklus 12 menit, melintas ~75 dtk,
-     *  selebihnya tidak ada. Simulasi panel siklus 90 dtk supaya
-     *  terlihat. Kaki rusa berderap fase beda, kereta naik-turun,
-     *  bekas jejak kilau di belakang memudar lalu hilang. */
+    /** v4.0.25 Sinterklas VEKTOR HIDUP (koreksi Wahyu:
+     *  sprite CC0 lama jelek, rusa diam tidak interaktif,
+     *  tidak ada jejak salju di belakang, gambar belakang
+     *  terpotong di tepi sprite). Sekarang digambar kode:
+     *  3 rusa berderap kaki fase beda + kepala mengangguk,
+     *  kereta naik-turun, Sinterklas melambai, tali kekang
+     *  melengkung, lonceng berkelip, dan JEJAK SALJU
+     *  kepulan putih + percik di belakang kereta yang
+     *  tertiup angin lalu memudar. Bentang ~34% lebar,
+     *  utuh tidak terpotong (margin dari tepi sprite).
+     *  Siklus sama: sesekali malam Natal, simulasi 90 dtk. */
     private void drawSanta383(Canvas c,int w,int h,long nowMs,boolean sim){
         double prog=LiveLogic.santaProgress(nowMs/1000.0,sim);
         if(prog<0)return;
         float s=w/540f;
-        float cx=(float)(-0.18+1.36*prog)*w;
-        float cy=h*(0.30f-0.07f*(float)Math.sin(Math.PI*prog))
-            +(float)Math.sin(nowMs/620.0)*3*s;
-        float sc=0.40f*s; // v3.8.5 bentang ~120/540 = 22% lebar
-        // bekas jejak kilau: makin jauh di belakang makin tipis,
-        // bergeser tertiup angin, lalu hilang (bukan garis solid)
-        java.util.Random r=new java.util.Random(14);
-        for(int i=0;i<70;i++){
+        float cx=(float)(-0.22+1.44*prog)*w;
+        float cy=h*(0.30f-0.07f*(float)Math.sin(Math.PI*prog));
+        float bob=(float)Math.sin(nowMs/560.0)*3.2f*s;
+        float tilt=(float)Math.sin(nowMs/900.0)*1.4f;
+        // jejak salju di belakang kereta: kepulan putih
+        // membesar + turun + tertiup angin, memudar hilang
+        java.util.Random r=new java.util.Random(25);
+        for(int i=0;i<46;i++){
             float back=r.nextFloat();
-            float tx=cx-60*sc-back*300*sc
-                +windEast()*windFactor()*back*36*s;
-            float ty=cy+18*sc+(r.nextFloat()*2-1)*(6+22*back)*sc
-                +back*back*14*sc;
+            float tx=cx-86*s-back*230*s
+                +windEast()*windFactor()*back*44*s;
+            float ty=cy+bob+16*s+(r.nextFloat()*2-1)
+                *(5+20*back)*s+back*back*22*s
+                +(float)Math.sin(nowMs/700.0+i)*2*s;
             float fade=(1-back)*(1-back);
-            int a=(int)(190*fade);
+            int a=(int)(165*fade);
             if(a<=3)continue;
-            float rr=(1.1f+2.2f*r.nextFloat())*sc*(1-back*0.5f);
-            glow383(c,tx,ty,rr*3,0xFFFFE9B0,a/3);
-            p.setColor(alpha(0xFFFFF3D0,a));
-            c.drawCircle(tx,ty,rr,p);
-            if(i%5==0){ // percik bintang kecil
-                line383(c,tx-rr*2.2f,ty,tx+rr*2.2f,ty,0xFFFFE9B0,a,1.2f*s);
-                line383(c,tx,ty-rr*2.2f,tx,ty+rr*2.2f,0xFFFFE9B0,a,1.2f*s);
+            float rr=(2.2f+5.5f*r.nextFloat())*s*(0.6f+back);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(alpha(0xFFF4F9FC,a));
+            tmpRect.set(tx-rr,ty-rr*0.62f,tx+rr,ty+rr*0.62f);
+            c.drawOval(tmpRect,p);
+            if(i%4==0){ // percik salju bintang kecil
+                line383(c,tx-rr,ty-rr*0.5f,tx+rr,ty-rr*0.5f,
+                    0xFFFFFFFF,(int)(a*0.9f),1.1f*s);
+                line383(c,tx,ty-rr*1.1f,tx,ty+rr*0.1f,
+                    0xFFFFFFFF,(int)(a*0.9f),1.1f*s);
             }
         }
-        // Sinterklas sprite CC0 "Happy Santa in Sleigh Pulled
-        // by Three Reindeer" (FreeSVG #140065, lihat
-        // assets/sprites/LICENSES.txt): vector flat bagus,
-        // menggantikan gambar tangan lama yang aneh.
-        Bitmap santa=sprite("santa-sleigh-cc0");
-        if(santa!=null&&!santa.isRecycled()){
-            float sw=w*0.36f;
-            float sh=sw*santa.getHeight()/santa.getWidth();
-            float bob=(float)Math.sin(nowMs/620.0)*h*0.004f;
-            c.save();
-            c.translate(cx,cy+bob);
-            c.rotate((float)Math.sin(nowMs/900.0)*1.6f);
-            p.setAlpha(255); p.setShader(null);
-            tmpRect.set(-sw/2,-sh/2,sw/2,sh/2);
-            c.drawBitmap(santa,null,tmpRect,p);
-            c.restore();
+        // kilau emas tipis mengikuti jejak
+        for(int i=0;i<26;i++){
+            float back=r.nextFloat();
+            float tx=cx-80*s-back*190*s
+                +windEast()*windFactor()*back*36*s;
+            float ty=cy+bob+10*s+(r.nextFloat()*2-1)*13*s
+                +back*back*14*s;
+            int a=(int)(150*(1-back)*(1-back));
+            if(a>3)glow383(c,tx,ty,5*s,0xFFFFE9B0,a/3);
         }
+        c.save(); c.translate(cx,cy+bob); c.rotate(tilt);
+        // tali kekang kereta -> rusa terdekat (melengkung)
+        p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND);
+        p.setStrokeWidth(Math.max(1f,1.6f*s));
+        p.setColor(alpha(0xFF8A5A34,235));
+        lowerPath413.reset();
+        lowerPath413.moveTo(-34*s,-6*s);
+        lowerPath413.quadTo(6*s,2*s,44*s,-10*s);
+        c.drawPath(lowerPath413,p);
+        p.setStyle(Paint.Style.FILL);
+        // 3 rusa berderap: kaki fase beda, badan bob beda
+        for(int d=0;d<3;d++){
+            float dx=(62+d*52)*s;
+            float dy=(float)Math.sin(nowMs/560.0+d*1.15)*2.6f*s
+                -d*1.5f*s;
+            float ph=(float)(nowMs/300.0+d*1.9);
+            int body=d==2?0xFF9A6A42:0xFF8A5C38;
+            int dark=0xFF6E4526;
+            // kaki belakang + depan berderap (2 lapis)
+            for(int leg=0;leg<4;leg++){
+                float lx=dx+(leg<2?-13:13)*s;
+                float lp=ph+(leg%2)*2.4f+(leg<2?0.9f:0f);
+                float swing=(float)Math.sin(lp)*11*s;
+                float lift=Math.max(0f,(float)Math.cos(lp))*6*s;
+                float kx=lx+swing*0.55f, ky=dy+13*s-lift;
+                float fx2=lx+swing, fy2=dy+24*s-lift*1.5f;
+                line383(c,lx,dy+4*s,kx,ky,leg%2==0?dark:body,
+                    255,3.4f*s);
+                line383(c,kx,ky,fx2,fy2,leg%2==0?dark:body,
+                    255,2.7f*s);
+            }
+            // ekor kecil berkibar
+            float tw=(float)Math.sin(nowMs/380.0+d*2.0)*3*s;
+            poly383(c,new float[]{dx-20*s,dy-4*s,dx-29*s,
+                dy+1*s+tw,dx-20*s,dy+5*s},dark,255);
+            // badan membulat + perut terang
+            tmpRect.set(dx-21*s,dy-11*s,dx+21*s,dy+10*s);
+            p.setColor(alpha(body,255)); c.drawOval(tmpRect,p);
+            tmpRect.set(dx-14*s,dy-2*s,dx+16*s,dy+9*s);
+            p.setColor(alpha(0xFFC49A6C,255)); c.drawOval(tmpRect,p);
+            // leher + kepala mengangguk ikut derap
+            float nod=(float)Math.sin(ph+0.6f)*2.2f*s;
+            poly383(c,new float[]{dx+12*s,dy-8*s,dx+27*s,
+                dy-20*s+nod,dx+33*s,dy-15*s+nod,dx+20*s,dy+2*s},
+                body,255);
+            tmpRect.set(dx+24*s,dy-24*s+nod,dx+42*s,dy-12*s+nod);
+            p.setColor(alpha(body,255)); c.drawOval(tmpRect,p);
+            // moncong + hidung (depan merah menyala)
+            tmpRect.set(dx+36*s,dy-20*s+nod,dx+46*s,dy-13*s+nod);
+            p.setColor(alpha(0xFFC49A6C,255)); c.drawOval(tmpRect,p);
+            if(d==2)glow383(c,dx+46*s,dy-16*s+nod,9*s,
+                0xFFFF5A4E,90);
+            p.setColor(alpha(d==2?0xFFE83A30:0xFF4A2E1A,255));
+            c.drawCircle(dx+46*s,dy-16*s+nod,2.6f*s,p);
+            // mata + telinga
+            p.setColor(alpha(0xFF241610,255));
+            c.drawCircle(dx+34*s,dy-19*s+nod,1.7f*s,p);
+            poly383(c,new float[]{dx+25*s,dy-22*s+nod,dx+21*s,
+                dy-28*s+nod,dx+29*s,dy-25*s+nod},dark,255);
+            // tanduk bercabang
+            for(int a2=0;a2<2;a2++){
+                float ax=dx+(27+a2*5)*s, ay=dy-23*s+nod;
+                float lean=(a2==0?-7:3)*s;
+                line383(c,ax,ay,ax+lean,ay-15*s,dark,255,2.2f*s);
+                line383(c,ax+lean*0.5f,ay-7*s,ax+lean-6*s,
+                    ay-12*s,dark,255,1.8f*s);
+                line383(c,ax+lean*0.8f,ay-11*s,ax+lean+5*s,
+                    ay-17*s,dark,255,1.8f*s);
+            }
+            // kalung lonceng berkelip
+            float bell=0.6f+0.4f*(float)Math.sin(
+                nowMs/340.0+d*2.2);
+            glow383(c,dx+22*s,dy-6*s+nod*0.5f,7*s,0xFFFFD678,
+                (int)(70*bell));
+            p.setColor(alpha(0xFFFFD678,255));
+            c.drawCircle(dx+22*s,dy-6*s+nod*0.5f,2.8f*s,p);
+            // tali antar rusa
+            if(d<2)line383(c,dx+20*s,dy-4*s,dx+34*s,
+                dy-5*s,0xFF8A5A34,220,1.5f*s);
+        }
+        // kereta: badan merah melengkung + runner emas
+        lowerPath413.reset();
+        lowerPath413.moveTo(-88*s,2*s);
+        lowerPath413.quadTo(-92*s,-16*s,-78*s,-18*s);
+        lowerPath413.lineTo(-30*s,-14*s);
+        lowerPath413.quadTo(-22*s,-4*s,-30*s,8*s);
+        lowerPath413.quadTo(-58*s,16*s,-88*s,2*s);
+        lowerPath413.close();
+        p.setColor(alpha(0xFFC62C3E,255));
+        c.drawPath(lowerPath413,p);
+        lowerPath413.reset();
+        lowerPath413.moveTo(-88*s,-2*s);
+        lowerPath413.quadTo(-58*s,8*s,-30*s,2*s);
+        lowerPath413.lineTo(-30*s,8*s);
+        lowerPath413.quadTo(-58*s,16*s,-88*s,2*s);
+        lowerPath413.close();
+        p.setColor(alpha(0xFF9E1F30,255));
+        c.drawPath(lowerPath413,p);
+        // bibir kereta emas + runner melengkung utuh
+        line383(c,-86*s,-17*s,-32*s,-13*s,0xFFF2B740,255,3*s);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(Math.max(1f,2.6f*s));
+        p.setColor(alpha(0xFFF2B740,255));
+        lowerPath413.reset();
+        lowerPath413.moveTo(-96*s,20*s);
+        lowerPath413.quadTo(-60*s,26*s,-24*s,20*s);
+        lowerPath413.quadTo(-14*s,18*s,-12*s,10*s);
+        c.drawPath(lowerPath413,p);
+        p.setStyle(Paint.Style.FILL);
+        line383(c,-76*s,10*s,-76*s,21*s,0xFFF2B740,255,2.4f*s);
+        line383(c,-40*s,12*s,-40*s,22*s,0xFFF2B740,255,2.4f*s);
+        // karung kado di belakang Sinterklas
+        tmpRect.set(-90*s,-34*s,-62*s,-12*s);
+        p.setColor(alpha(0xFF2E7D5B,255)); c.drawOval(tmpRect,p);
+        p.setColor(alpha(0xFFFFD678,255));
+        c.drawRect(-84*s,-40*s,-70*s,-28*s,p);
+        line383(c,-77*s,-40*s,-77*s,-28*s,0xFFC62C3E,255,2.2f*s);
+        p.setColor(alpha(0xFF8CDCFF,255));
+        c.drawRect(-68*s,-38*s,-57*s,-28*s,p);
+        // Sinterklas: badan, janggut, wajah, topi, lambaian
+        tmpRect.set(-66*s,-30*s,-36*s,-4*s);
+        p.setColor(alpha(0xFFD63A3A,255)); c.drawOval(tmpRect,p);
+        p.setColor(alpha(0xFFFFFFFF,255));
+        c.drawRect(-53*s,-30*s,-48*s,-6*s,p); // kancing putih
+        p.setColor(alpha(0xFF2B2B2B,255));
+        c.drawRect(-64*s,-14*s,-38*s,-9*s,p); // sabuk
+        p.setColor(alpha(0xFFF2B740,255));
+        c.drawRect(-54*s,-14*s,-47*s,-9*s,p); // gesper
+        float wave=(float)Math.sin(nowMs/420.0)*7*s;
+        line383(c,-40*s,-24*s,-26*s,-34*s+wave,0xFFD63A3A,
+            255,6*s); // lengan melambai
+        p.setColor(alpha(0xFFF2C49B,255));
+        c.drawCircle(-25*s,-35*s+wave,4.2f*s,p); // tangan
+        line383(c,-62*s,-22*s,-44*s,-12*s,0xFFD63A3A,255,6*s);
+        // janggut putih membulat + wajah
+        tmpRect.set(-64*s,-46*s,-38*s,-20*s);
+        p.setColor(alpha(0xFFFFFFFF,255)); c.drawOval(tmpRect,p);
+        tmpRect.set(-60*s,-50*s,-42*s,-34*s);
+        p.setColor(alpha(0xFFF2C49B,255)); c.drawOval(tmpRect,p);
+        p.setColor(alpha(0xFF241610,255));
+        c.drawCircle(-48*s,-43*s,1.6f*s,p); // mata
+        p.setColor(alpha(0xFFF29A8A,220));
+        c.drawCircle(-44*s,-39*s,2.6f*s,p); // pipi
+        // topi merah melengkung + pompom bergoyang
+        float pom=(float)Math.sin(nowMs/520.0)*2.5f*s;
+        poly383(c,new float[]{-62*s,-48*s,-40*s,-48*s,
+            -34*s,-60*s+pom,-48*s,-58*s,-60*s,-54*s},
+            0xFFD63A3A,255);
+        p.setColor(alpha(0xFFFFFFFF,255));
+        c.drawRect(-63*s,-50*s,-39*s,-45*s,p);
+        c.drawCircle(-33*s,-60*s+pom,4.5f*s,p);
+        c.restore();
     }
     /** Kembang api malam tahun baru: roket naik dari tepi danau,
      *  ledakan partikel jatuh gravitasi + ekor memudar, asap helai
@@ -12650,7 +13135,7 @@ if(starA>0.02f){
             // meledak), bukan siklus bebas
             double u0=grandU421>=0?grandU421
                 :((nowMs)%(long)cyc0)/cyc0;
-            float cx0=w*0.42f+windEast()*wf0*w*0.012f, cy0=h*0.185f;
+            float cx0=(grandU421>=0?w*0.79f:w*0.42f)+windEast()*wf0*w*0.012f, cy0=grandU421>=0?h*0.40f:h*0.185f; // v4.0.25 di luar tulisan drone
             if(u0<0.14){ // roket besar naik ke peony merah
                 float t=(float)(u0/0.14);
                 float ry=h*0.958f+(cy0-h*0.958f)*t;
@@ -12688,7 +13173,7 @@ if(starA>0.02f){
                 }
                 // willow emas besar di bawah peony merah
                 double ga=Math.max(0,Math.min(1,age*1.25-0.12));
-                if(ga>0)hanabiShell386(c,w,w*0.44f,h*0.44f,
+                if(ga>0)hanabiShell386(c,w,grandU421>=0?w*0.74f:w*0.44f,grandU421>=0?h*0.56f:h*0.44f,
                     w*0.225f,ga,new int[]{0xFFFFC97A,0xFFFFE3A3,
                     0xFFFFC97A,0xFFF5B85C},120,555,wf0,0.8,0.5);
                 // ledakan warna-warni kanan + kolom peluncuran
@@ -13594,8 +14079,11 @@ if(starA>0.02f){
             int col=PLANET_COLORS[i];
             float rr=w*(i==0?0.0062f:i==2?0.0056f:0.0042f);
             float altFade=clamp01((float)(aa[0]-2.0)/9f);
-            float cloudDim=effCloud()>75?0.15f
-                :effCloud()>=0?1f-0.65f*(effCloud()/100f):1f;
+            float cp425=smoothCloudPct();
+            float cloudDim=cp425>=0
+                ?(1f-0.65f*(cp425/100f))
+                    *(1f-0.80f*LiveLogic.ramp01(cp425,65f,90f))
+                :1f;
             p.setColor(alpha(col,(int)(245*nightF*tw*altFade
                 *cloudDim*frameCelestial)));
             c.drawCircle(x,y,rr,p);

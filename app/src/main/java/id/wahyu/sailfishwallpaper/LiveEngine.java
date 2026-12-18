@@ -238,6 +238,10 @@ public final class LiveEngine {
             p.getFloat("flight2Heading",270f)));
         e.putFloat("flight2Altitude",(float)LiveLogic.clamp(
             p.getFloat("flight2Altitude",11000f),0,20000,11000));
+        e.putFloat("flight3Heading",(float)LiveLogic.sanitizeWindDir(
+            p.getFloat("flight3Heading",80f)));
+        e.putFloat("flight3Altitude",(float)LiveLogic.clamp(
+            p.getFloat("flight3Altitude",12200f),0,20000,12200));
         float w80=p.getFloat("wind80",-1f), w120=p.getFloat("wind120",-1f);
         e.putFloat("wind80",w80<0?-1f:(float)LiveLogic.sanitizeWind(w80));
         e.putFloat("wind120",w120<0?-1f:(float)LiveLogic.sanitizeWind(w120));
@@ -452,7 +456,7 @@ public final class LiveEngine {
          .append(" tradisional interaktif (bendera angin teras")
          .append(" Namsan, kembang api sblm jam 12, Sinterklas")
          .append(" malam Natal)");
-        b.append("\n\u2022 Roket v3.8.2: kecil rapi, asap samar;")
+        b.append("\n\u2022 Starlink train data asli TLE CelesTrak;")
          .append(" capung/layang-layang dibetulkan")
          .append(" (sekali per 2 jam, heli bergantian)");
         b.append("\n\u2022 Panel v3.8.1: pilih/slider tanpa lag")
