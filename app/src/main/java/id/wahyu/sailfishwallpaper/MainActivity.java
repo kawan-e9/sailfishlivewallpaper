@@ -350,7 +350,7 @@ public final class MainActivity extends Activity {
         col.setBackgroundColor(0xFF03101F);
         // v3.9.7 ruang bawah untuk bar navigasi melayang
         col.setPadding(dp(22),dp(28),dp(22),dp(96));
-        TextView title=text("Sailfish Live Wallpaper v4.0.23",28,true); col.addView(title);
+        TextView title=text("Sailfish Live Wallpaper v4.0.24",28,true); col.addView(title);
         TextView sub=text("Korea \u00b7 Jepang \u00b7 Mercusuar \u2014 cuaca, langit, "
             +"pesawat, musim, dan hari besar live.",14,false);
         sub.setTextColor(0xFF9FC6DE);

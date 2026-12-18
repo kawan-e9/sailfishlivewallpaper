@@ -17,9 +17,10 @@ di aplikasi bisa memutar satu hari, satu tahun musim, sampai ramalan cuaca
 
 | Hal | Nilai |
 |---|---|
-| Versi | **v4.0.23** (APK berdampingan dibuat atas perintah Wahyu 2026-12-18) |
-| versionCode | **154** |
-| versionName | **4.0.23** |
+| Versi | **v4.0.24** (APK berdampingan dibuat atas perintah Wahyu 2026-12-18) |
+| versionCode | **155** |
+| versionName | **4.0.24** |
+| APK v4.0.24 | `Sailfish-Live-Wallpaper-v4.0.24.apk` 81.916.310 byte, SHA256 `bb0e58f440b39af38a27294c7b47ae737f3ea4ce0112b72e45cdf3ef47c81698`, package berdampingan `id.wahyu.sailfishwallpaper.test` 155/4.0.24, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK v4.0.23 | `Sailfish-Live-Wallpaper-v4.0.23.apk` 81.932.694 byte, SHA256 `8e0c1c20d6d29c36804d8e51f825048ecdac0f39cca5c213665e40a11bc5b748`, package berdampingan `id.wahyu.sailfishwallpaper.test` 154/4.0.23, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK v4.0.22 | `Sailfish-Live-Wallpaper-v4.0.22.apk` 81.899.926 byte, SHA256 `b5243d7a32bfae645e1092c50dedc9f4de08f4c715fed9281f0c5c259ed2b202`, package berdampingan `id.wahyu.sailfishwallpaper.test` 153/4.0.22, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | Package | `id.wahyu.sailfishwallpaper` (final); build berdampingan internal tetap `id.wahyu.sailfishwallpaper.test` supaya menimpa instalasi sebelumnya dan v4.0.11 tidak disentuh — nama file APK `Sailfish-Live-Wallpaper-v4.0.22.apk` dan label aplikasi TANPA kata Tes/Test |
@@ -36,6 +37,43 @@ dibuka di HP Wahyu (lihat v4.0.22). Final package asli tetap
 ditahan sampai Wahyu eksplisit meminta final.
 
 ## Perubahan per versi (ditambah / diperbaiki / dibuang)
+
+### v4.0.24 (155) — APK berdampingan dibuat atas perintah Wahyu
+
+- Diperbaiki (screenshot HP Wahyu): semak belukar bawah tidak
+  jelas — pita abu bergerigi + garis salju putus-putus terbaca
+  batu/artefak. Vektor semak lama dihapus total, diganti
+  vegetasi tepi danau bersih `shorelineVeg424`: tanggul tanah
+  gelap bertepi lobus halus, dua baris semak tajuk membulat
+  tumpang-tindih (dingin biru-hijau tua, bukan abu pucat),
+  tudung salju lembut hanya di puncak tajuk, rumpun
+  alang-alang di garis air bergoyang angin + kepala biji,
+  bayangan semak menyatu di tepi air, danau + riak di bawah.
+- Diperbaiki lagi (koreksi Wahyu "vegetasi kaya pocong"):
+  elips semak lama lebih tinggi dari lebar + tudung salju
+  pucat di tengah terbaca sosok putih tegak. Semak diganti
+  gundukan lebar menyatu — lima lobus mendatar tumpang-tindih
+  jadi pagar semak kontinu, dasar tenggelam di tanggul,
+  tekstur daun kecil hijau gelap/terang, salju hanya bercak
+  tipis tak beraturan di bibir atas lobus.
+- Dibuang (audit vektor lama tak terpakai, atas perintah
+  Wahyu termasuk vektor lawas belakang menara kecil): 15
+  fungsi mati dihapus total dari `SceneRenderer` —
+  `lattice409` (lattice lawas menara kecil), `forestBand413`,
+  `pine413`, `deciduous413`, `drawDetailKorea365`,
+  `drawLandmark`, `drawMoonLight`, `drawPlaneShape`,
+  `drawCanopyLeaves`, `drawTouchPulse406`, `touchPulse406`,
+  `foregroundBmp`, `palm`, `poly`, `rect`. Audit ulang sesudah
+  penghapusan: tidak ada fungsi privat mati tersisa, konstanta/
+  field mati tidak ditemukan.
+- Verifikasi: tes 699 pemeriksaan 0 gagal, compile semua Java
+  platform-35 OK, aset 46/46 cocok manifest dan di dalam APK.
+  Preview hemat data tepi danau full + crop + pagi/malam.
+  APK berdampingan 81.916.310 byte SHA256
+  `bb0e58f440b39af38a27294c7b47ae737f3ea4ce0112b72e45cdf3ef47c81698`
+  dibuat atas perintah Wahyu, ZIP berisi APK + README +
+  preview + SHA256SUMS, GitHub branch backup-v4.0.11
+  diperbarui (aset biner/keystore/APK tidak ikut).
 
 ### v4.0.23 (154) — APK berdampingan dibuat atas perintah Wahyu
 - Gradasi langit + wash musim kontinu (audit langkah/
