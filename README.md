@@ -14,13 +14,487 @@ di aplikasi bisa memutar satu hari, satu tahun musim, sampai ramalan cuaca
 > tetap `id.wahyu.sailfishwallpaper` supaya update menimpa instalasi
 > sebelumnya dan data tidak hilang.
 
+## v4.0.44 — Langit anti kotak-kotak (APK dibuat atas perintah Wahyu)
+
+Screenshot HP Wahyu v4.0.43: warna langit masih kelihatan
+gradasi kotak-kotak/strata persegi panjang (siang cerah,
+berawan, malam). Akarnya bukan gradasi utama saja:
+sprite wisp awan lama berisi 5 baris segmen horizontal
+sejajar, diregangkan selebar ~0,5 layar sehingga barisnya
+terbaca pita persegi panjang bertumpuk; ditambah 5 pita
+awan generik sejajar di Korea, lembar genus
+cirrostratus/altostratus/stratus selebar 0,52-0,56 layar
+beralpha cukup pekat, helai cirrus berbaris gelombang,
+overlay zenith alpha 92, dan deband alpha 0..3 terlalu
+lemah memecah banding 8-bit. Perbaikan: sprite wisp
+dibangun ulang blob radial organik lunak tanpa baris/
+segmen lurus + mask feather DST_IN dua sumbu
+(LiveLogic.wispEdgeFade444) memaksa alpha nol di semua
+tepi sprite; pita generik Korea dilewati total (Korea
+cukup awan klasifikasi genus satu sistem); lembar genus
+alpha dipotong ~separuh, panjang bervariasi lebih pendek,
+jitter y; cirrus alpha 46->24; altocumulus/cirrocumulus
+lebih tipis + jitter posisi anti grid titik; zenith
+92->58; gradasi langit 65->129 stop kubik; deband
+alpha 0..6 dan penuh sampai bawah (tepi 0,80h lama bisa
+terbaca garis). Gunung v4.0.43, pesawat di belakang
+Namsan, bendera opak, ranting puncak, meteor, Jepang/
+Mercusuar, package/signing tidak dibongkar. Versi naik
+175/4.0.44 supaya nanti menimpa v4.0.43.
+Preview: `preview-v4.0.44-langit-anti-kotak.jpg`
+(siang cerah/berawan/malam, lama vs baru).
+Verifikasi: tes 885 pemeriksaan 0 gagal (jalan otomatis
+di awal build), aset tidak berubah (183/183 cocok
+manifest, juga di dalam APK, 324.518.599 byte).
+APK/ZIP v4.0.44 dibuat 2026-12-19 atas perintah +
+persetujuan build eksplisit Wahyu, sekalian push
+GitHub branch backup-v4.0.11 (8 file teks; aset
+biner/keystore/APK tidak ikut). APK
+Living-Geographic-Ambience-v4.0.44.apk 325.326.434
+byte, SHA256
+f3c8e8983edd79c385752d0fcb78b896e28147fe191366873d84dc8b91fe475e,
+package berdampingan .test 175/4.0.44, label tanpa
+Tes/Test, sertifikat sama 6a0b7b6d…553f menimpa
+v4.0.43, v4.0.11 berdampingan tidak disentuh.
+
+## v4.0.43 — Gunung Korea wipe + rebuild vektor 3 lapis (APK dibuat atas perintah Wahyu)
+
+Prompt Wahyu FULL_MOUNTAIN_WIPE_AND_VECTOR_REBUILD_WITH_GUARDS.
+Layer gunung lama dicabut total (draw call, path, stroke rim
+dalam, cache bitmap 421; grep sisa identifier gunung lama nol)
+dan dibangun ulang pass mandiri di belakang Namsan Tower,
+menara lattice, 5 apartemen, dan depth-band pesawat/contrail:
+M0 back range lima puncak asimetris (tertinggi x0,475,
+keseimbangan siluet lama), M1 mid range berlembah/celah,
+M2 front foothill di atas garis atap apartemen + bukit
+Namsan. Tekstur saja tanpa outline luar
+(outerStrokeEnabled=false): bidang tertutup lit/mid/
+shadow-crevice Path.cubicTo/quadTo, Paint
+ANTI_ALIAS|FILTER_BITMAP|DITHER, batas faset dari pertemuan
+fill. Warna 4 musim berlerp smoothstep kontinu dari
+seasonProgress (mountainColor443: semi sage-biru keabuan,
+panas zamrud, gugur terakota-russet-slate ungu, dingin
+dongker-indigo-slate + bidang salju/es bersudut halus sisi
+cahaya, rim perak-biru bulan malam), haze puncak dibatasi
+crestHaze443 <= 0,22. Cache offscreen berkey lengkap
+[sceneId,width,height,seasonBucket,timeBucket,eventBucket,
+weatherBucket,densityBucket,resolutionScale]
+(mountainCacheKey443), tanpa saveLayer, save/restore
+berpasangan. Guard pendukung: langit anti-banding, ranting
+puncak 3 musim satu pivot, bendera opak tanpa bayangan
+menara, semua pesawat+contrail di belakang Namsan, meteor
+sparkle Bezier dt<=0,05 (sudah v4.0.41, dipertahankan),
+scrim HUD bawah lokal 0,86h alpha maks 100, battery saver
+mengurangi sparkle meteor saja (meteorSparkleCount443).
+Package/signing/Jepang/Mercusuar/kalender/hari besar/
+windsock/jalur granit/5 apartemen+cerobong/ranting magpie/
+HUD tidak dibongkar. Versi naik 174/4.0.43 supaya nanti
+menimpa v4.0.42.
+Preview: `preview-v4.0.43-gunung-4musim.jpg`,
+`preview-v4.0.43-detail-bendera-pesawat.jpg`,
+`preview-v4.0.43-meteor-sequence.jpg` + GIF,
+`preview-v4.0.43-scrub-musim.jpg`,
+`preview-v4.0.43-hud-bawah.jpg`,
+`preview-v4.0.43-rapid-switch.jpg`.
+Verifikasi: tes 884 pemeriksaan 0 gagal, compile semua
+Java platform-35 COMPILE_OK, aset 183/183 cocok manifest
+(324.518.599 byte, tidak berubah).
+APK/ZIP v4.0.43 dibuat 2026-12-19 atas perintah +
+persetujuan build eksplisit Wahyu (termasuk aset vektor
+v4.0.42 yang sebelumnya tahap preview); commit/push
+GitHub tidak dibuat.
+
+## v4.0.42 — Aset vektor diperbesar + diperkaya (masuk APK v4.0.43)
+
+Wahyu: "Aset udah diperbesar dan perkaya? Ingat vector
+ya bukan rendering model" -> "Oke gas". Total aset
+262.550.567 -> 324.518.599 byte (183 file, +49 plate
+vektor 2160x4800 WebP lossless, +62,0 MB). Semua plate
+baru digambar perintah vektor di
+`generate-detail442.py`, BUKAN gambar hasil model, dan
+semua benar-benar dirender SceneRenderer mengikuti
+bulan/cuaca/waktu/angin asli: 36 plate aksen bulan
+foreground (3 scene x 12, sebelumnya bulan hanya mid;
+fg ikut sway angin berlawanan mid), 8 rim senja/malam
+Korea+Jepang mid/fg (sebelumnya KR/JP hanya dawn;
+rim terkuat saja per frame), 1 badai Mercusuar lapisan
+tengah (sebelumnya hanya fg), 4 genus awan plate
+altocumulus/stratocumulus/stratus/cumulonimbus untuk
+Jepang/Mercusuar (satu genus terkuat per frame dari
+tutupan/badai/kabut asli via cloudGenusPlate442; Korea
+tetap awan genus vektor kode, tidak dobel). Plus detail
+VEKTOR kode drawVectorRich442 tiap frame: ~260 helai
+rumput foreground berayun angin asli, 110 kilau air
+berkelip, 70 titik bunga aksen bulan fenologi/
+flamboyan, posisi hash deterministik tanpa alokasi,
+alpha rendah + clip landmark/pier/torii supaya
+menyatu bukan tempelan, skala mengikuti layar (tajam
+di resolusi berapa pun). Sisa ruang menuju 1 GB
+sengaja tidak diisi padding/upscale kosong; decode
+plate di HP tetap maks 640px (audit anti-OOM v4.0.37)
+jadi file besar tidak berarti memori frame besar.
+Versi naik 173/4.0.42 supaya nanti menimpa v4.0.41.
+Preview: `preview-v4.0.42-aset-vektor.jpg` (Korea
+Apr+senja, Jepang Apr+malam, Mercusuar Jan+badai),
+`preview-v4.0.42-awan-genus.jpg`,
+`preview-v4.0.42-inventaris.jpg`.
+Verifikasi: tes 878 pemeriksaan 0 gagal, compile
+semua Java platform-35 COMPILE_OK, aset 183/183 cocok
+manifest (324.518.599 byte), 137 plate detail437
+semua 2160x4800 RGBA.
+APK v4.0.42 tersendiri tidak dibuat; isinya masuk
+APK/ZIP v4.0.43 atas perintah Wahyu.
+
+## v4.0.41 — Patch presisi Korea 6 bug (APK dibuat atas perintah Wahyu)
+
+Wahyu mengirim screenshot v4.0.40 + prompt patch
+presisi Scene Korea saja, tanpa bongkar yang sudah oke:
+package/signing, Jepang/Mercusuar, hari besar, windsock,
+jalur granit, 5 apartemen dipertahankan. Perbaikan:
+(1) Langit: gradasi kubik 33->65 stop, kuantisasi
+warna langkah-2 dibuang, deband noise mikro alpha
+0..6 paritas papan catur -> 0..3 tanda hash, profil
+overlay zenith/mendung/kabut 17->33 stop, lembar awan
+genus cirrostratus/altostratus/stratus selebar
+1,15-1,25w (kotak/pita panjang) dipecah helai pendek
+tumpang-tindih, inti pita generik + helai super-sky
+dilewati di Korea (dobel di atas awan genus), helai
+kabut Korea dipecah pendek. Paint tetap
+ANTI_ALIAS|FILTER_BITMAP|DITHER. (2) Ranting puncak:
+branchPeak441 dari fase fenologi; puncak semi klaster
+sakura berkelompok (utama+pendamping beda ukuran/tone)
+memenuhi hampir seluruh percabangan, puncak panas
+kanopi daun hijau berkelompok 3 sekipas berlapis tone,
+puncak gugur daun merah bata/oranye/kuning
+keemasan/russet lebat; klaster belakang 10->16 dan
+depan 8->15 per dahan saat puncak, rentang u melebar
+ke pangkal+ujung, semua tetap satu pivot goyang dan
+area hinggap magpie kosong. (3) Bendera: redup malam
+dulu alpha paint 0,66 sehingga menara lattice belakang
+tembus kain (terbaca bayangan menara di bendera);
+sekarang flagShade441 menggelapkan warna RGB, kain
+mesh/bundel opak alpha 255, socket+kibaran angin sama.
+(4) Pesawat: koreksi Wahyu, SEMUA pesawat Korea di
+BELAKANG Namsan — pesawat utama/kedua/ketiga +
+contrail + callsign, heli sesekali, dan formasi jet
+Gwangbokjeol (bendera tarik + jejak asap) digambar
+satu pintu drawKoreaAircraftBehindNamsan441 di
+lapisan langit sebelum bitmap lanskap/gunung/
+apartemen/menara kecil/Namsan Tower, jadi tertutup
+siluet menara saat melintas; awan/presipitasi/
+ranting foreground juga tetap di depan pesawat.
+Urutan pesawat Jepang/Mercusuar tidak diubah.
+(5) Meteor sparkle/Your Name: lintasan Bezier kubik,
+ekor ribbon menirus mengikuti lintasan yang dilewati
++ inti Path.cubicTo sub-kurva, partikel sparkle mikro
+lahir di lintasan lalu hanyut/berkelip/memudar,
+ease-in-out meteorEase441/meteorFade441, jam meteor
+deltaTime ter-clamp <=0,05 dtk (clampDtMs441) anti
+lompat/pop-in; warna ekor magenta-biru-cyan-putih +
+pecahan merah dipertahankan. (6) Gunung: tangga nilai
+antar lapisan diperlebar (jauh 6FAE9C->5E9C8A, tengah
+0E5A38->0F6240, depan 073D26->05301E), rim DALAM
+punggungan terklip mask siluet (bukan outline di luar
+siluet, larangan border line tetap), faset cache+per
+frame ditegaskan, wash cahaya gunung dikurangi;
+bentuk/posisi lima puncak tidak diubah.
+Versi naik 172/4.0.41 supaya nanti menimpa v4.0.40.
+Preview crop: `preview-v4.0.41-langit-gunung.jpg`,
+`preview-v4.0.41-ranting-puncak.jpg`,
+`preview-v4.0.41-bendera-pesawat.jpg` (bagian
+pesawatnya digantikan koreksi berikut),
+`preview-v4.0.41-pesawat-belakang-namsan.jpg`
+(urutan masuk/tertutup/muncul lagi + jet
+Gwangbokjeol), `preview-v4.0.41-meteor-sparkle.jpg`
+(+GIF sequence).
+Verifikasi: tes 876/0 (jalan otomatis di awal
+build, termasuk koreksi z-order pesawat di belakang
+Namsan), aset 134/134 cocok (262.550.567 byte,
+tidak berubah — aset vektor/detail yang sudah ada,
+bukan rendering model). APK v4.0.41 dibuat atas
+perintah + persetujuan build eksplisit Wahyu:
+263.341.635 byte, SHA256
+db75790bca8e871de541d470a777cc66eba1267b2348048f9247eabde237b547,
+package berdampingan .test 172/4.0.41, label tanpa
+Tes/Test, sertifikat sama 6a0b7b6d…553f menimpa
+v4.0.40, v4.0.11 berdampingan tidak disentuh.
+Commit/push GitHub tidak dibuat.
+
+## v4.0.40 — Ranting dalam, awan klasifikasi Korea, musim/JAL Mercusuar, anti-tempelan (APK dibuat atas perintah Wahyu)
+
+Wahyu: ranting kiri atas diperdalam vektornya (gambar
+ranting gundul), awan klasifikasi dimasukkan interaktif
+di Korea, Mercusuar masih terdeteksi musim dua negara +
+ada JAL + scene dingin/semi/gugur, dan semua yang masih
+kaya tempelan/bertumpuk diperbaiki. Perbaikan: (1)
+ranting anak rekursif 3 tingkat makin tipis bercabang
+dua tidak simetris + kuncup ujung + lapisan belakang
+gelap berkedalaman + mata kayu/lentisel, area hinggap
+magpie tetap kosong, satu pivot goyang pelan yang sama.
+(2) Awan Korea satu sistem klasifikasi vektor interaktif:
+cirrus, cirrocumulus, cirrostratus, altocumulus,
+altostratus, stratocumulus, cumulus, stratus,
+cumulonimbus (landasan+tirai hujan), nimbus; bobot dari
+lapisan awan asli tinggi/menengah/rendah + cuaca +
+hujan/badai/kabut + kelembapan, hanyut angin asli per
+ketinggian, warna elevasi matahari. (3) Mercusuar selalu
+tropis Indonesia hujan Nov-Apr/kemarau Mei-Okt walau HP
+di Korea; chip musim dinormalkan per scene; daun
+semi/gugur beterbangan di Mercusuar dibuang; callsign
+simulasi Mercusuar GIA/LNI/CTV dan callsign live negara
+lain (JAL/KAL) tidak tampil di scene yang salah. (4)
+Anti-tempelan/bertumpuk: plate awan detail437 tidak
+digambar di Korea lagi, pita generik Korea jadi alas
+tipis saja, plate detail Korea/Jepang ditipiskan
+(mid 72->54, fg 84->64, bulan 40->30) + landmark
+di-clipOut. Versi naik 171/4.0.40.
+Preview: `preview-v4.0.40-ranting-awan-mercusuar.jpg`.
+Audit semua sebelum build: tes 871/0, aset 134/134
+(262.550.567 byte), manifest komponen lengkap,
+widget tanpa <View> polos, sisa model/Picture/super
+wallpaper nol; penjaga versi build diperbaiki
+170->171. APK v4.0.40 dibuat atas perintah +
+persetujuan build eksplisit Wahyu; commit/push
+GitHub tidak dibuat. Bukti crash/dim/flicker di HP
+menunggu instalasi Wahyu.
+
+## v4.0.39 — Bug Mercusuar screenshot + ranting/gunung/aset bulanan (tahap preview, APK belum dibuat)
+
+Wahyu mengirim screenshot Mercusuar v4.0.37 senja: scene
+terlihat wash tembus, bunga menimpa tebing/laut, badan
+mercusuar dan rumah tertutup tekstur, laut pita ungu
+datar. Akarnya plate detail437 bertumpuk (dry+dusk+fg)
+alpha 116-202 digambar di atas Mercusuar vektor tanpa
+clip. Perbaikan: alpha plate dipotong sekitar sepertiga
+(Korea/Jepang mid 168->72, fg 188->84; Mercusuar mid
+178->58, fg 192->76, rim 116->38, glow 146->64), plate
+Mercusuar hanya di daratan/foreground y>=0,60 layar dan
+badan mercusuar+rumah di-clipOut supaya landmark tegas,
+laut senja tidak lagi ungu datar (0xFF8A7E9E ->
+0xFF5E7E9E). Ranting pojok kiri atas dipelankan lagi
+(amplitudo maks 1,5 -> 0,75 derajat, periode 13,5-9,5
+-> 17-12 detik; magpie tetap satu pivot). Tekstur/
+siluet gunung Korea diperkuat (faset 34/38 -> 54/60,
+vegetasi 700/950/1250 -> 1100/1500/1900 tajuk, alpha
+naik, tanpa border line). Aset dimaksimalkan yang
+benar kepakai: 36 plate aksen bulanan fenologi
+Korea/Jepang + flamboyan Mercusuar 2160x4800 lossless
+(alpha rendah 40-42, decode tetap maks 640px anti-OOM),
+total aset 134 entri 262.550.567 byte; sisa menuju
+1 GB sengaja tidak diisi padding/upscale kosong karena
+tidak menambah visual dan hanya memperbesar unduhan/
+risiko crash. Versi naik 170/4.0.39. Compile semua
+Java platform-35 lolos; tes 867 pemeriksaan 0 gagal
+(termasuk perbaikan error compile tes gradasi v4.0.38).
+Preview: `preview-v4.0.39-mercusuar-bug.jpg`.
+APK/ZIP/commit/push belum dibuat, menunggu penilaian
+Wahyu.
+
+## v4.0.38 — Gradasi langit halus (tahap preview, APK belum dibuat)
+
+Wahyu mengirim video v4.0.37: gradasi langit terlihat
+bertingkat/pita horizontal, paling jelas langit kelabu
+mendung/berkabut dan teal cerah Korea. Akarnya
+bertumpuk: (1) gradasi utama cuma 5 stop interpolasi
+garis lurus — kemiringan warna patah di tiap stop dan
+warna datar (CLAMP) di bawah stop terakhir 0,82 layar;
+(2) overlay zenith/kabut/mendung/wash masing-masing
+3-5 stop berprofil patah bertepi horizontal; (3)
+Paint.DITHER_FLAG tidak berpengaruh di hardware
+canvas, jadi banding 8-bit tidak terpecah; (4) plate
+awan detail437 + 5 pita wisp terlalu pekat terbaca
+strata di atas gradasi. Perbaikan: gradasi langit
+disampel 33 stop kubik monoton Fritsch-Carlson
+(turunan kontinu, tanpa overshoot, warna diteruskan
+sesudah stop terakhir bukan datar), langit Mercusuar
+25 stop kubik yang sama, profil alpha overlay
+smoothstep 17 stop (zenith/mendung/kabut lonceng/
+wash), lapisan deband noise statis +-1 LSB di atas
+langit, alpha plate awan dan pita wisp diturunkan
+sekitar sepertiga, peak pita kabut 86 -> 56. Versi
+naik 169/4.0.38 supaya nanti menimpa v4.0.37. Compile
+semua Java platform-35 lolos; tes gradasi kubik +
+profil alpha ditambah (belum dijalankan, tahap
+preview). Preview perbandingan lama/baru:
+`preview-v4.0.38-gradasi-langit.jpg`. APK/ZIP/commit/
+push belum dibuat, menunggu penilaian Wahyu.
+
+## v4.0.37 — Audit crash v4.0.36 + aset maksimal (APK dibuat atas perintah Wahyu)
+
+Wahyu memasang v4.0.36 dan melaporkan aplikasi tidak
+bisa dibuka (crash). Audit statis: ini BUKAN crash
+v4.0.32 terulang — manifest biner APK v4.0.36 identik
+v4.0.33 selain versi, dex valid (checksum/signature
+cocok), `MainActivity` dan semua komponen ada di dex,
+isi APK hanya beda dex + manifest + tanda tangan +
+aset `merc433/` yang memang dibuang, dan MainActivity
+hanya beda teks versi dari v4.0.33 yang bisa dibuka.
+Semua jalur gambar (pratinjau panel, wallpaper, tick)
+sudah tertangkap try/catch, jadi crash saat dibuka
+kemungkinan besar jalur native yang tidak tertangkap
+Java atau jalur buka aplikasi tanpa pengaman.
+Tersangka utama: cache `Picture` statis Mercusuar
+(`beginRecording`/`drawPicture` ke canvas hardware)
+yang belum pernah terbukti jalan di HP Wahyu — v4.0.32
+crash manifest sebelum scene vektor prompt-detail
+sempat tampil, v4.0.33 memakai aset gambar model.
+Perbaikan v4.0.37 tahap preview: (1) cache Picture
+Mercusuar dibuang total, bagian statis (tebing, rumput,
+mercusuar, cottage) digambar langsung tiap frame
+seperti scene lain; (2) `fill432` tidak lagi return
+sebelum menyetel Paint (Paint basi ikut menggambar
+path berikutnya); (3) `updateInfo()` yang dipanggil
+langsung dari onCreate + callback refresh kini
+berpengaman try/catch, begitu juga
+`LiveScheduler.schedule` di onCreate/onResume.
+Versi naik 168/4.0.37 supaya nanti menimpa v4.0.36
+yang crash. Catatan jujur: penyebab pasti belum
+terbukti tanpa logcat/screenshot crash dari HP Wahyu;
+APK v4.0.37 dibuat atas perintah + persetujuan build
+eksplisit Wahyu (tes 865/0); bukti HP menunggu
+instalasi Wahyu. Preview:
+`preview-v4.0.37-audit-crash.jpg`.
+
+Aset dimaksimalkan atas izin Wahyu (boleh sampai
+200 MB): ditambah **52 plate detail transparan
+2160x4800 WebP lossless** di `assets/detail437/`
+(87.723.140 byte), sehingga total aset menjadi
+**168.936.535 byte / 98 entri manifest**. Plate-nya
+bukan padding, bukan upscale kosong, dan bukan gambar
+model pengganti scene: Korea/Jepang punya detail
+mid+foreground empat musim plus hujan/salju/kabut/
+fajar dan glow malam; Mercusuar punya kering/basah/
+badai plus fajar/senja/malam dan glow; langit punya
+kumulus/cirrus/badai/fajar/senja/malam. Semua benar
+dirender `SceneRenderer.drawSceneDetail437`/
+`drawCloudDetail437` dengan alpha mengikuti musim,
+cuaca, waktu, dan angin asli, tint cahaya yang sama
+dengan lanskap, sway kecil berlawanan mid/foreground,
+dan zona bersih di jalur Korea, torii Jepang, serta
+mercusuar/cottage. Elemen interaktif vektor/data asli
+(sorot, bendera, windsock, perahu, asap, lampu,
+magpie, pesawat, hari libur) tetap hidup. Cache plate
+dibatasi 8 bitmap hasil sampling layar dan dilepas
+saat trim/bucket berubah, jadi file besar tidak
+berarti bitmap 2160x4800 mentah tertahan di memori.
+Sisa ruang ke 200 MB sengaja tidak dihabiskan dengan
+padding karena tidak menambah visual dan hanya
+menambah risiko decode/memori. Generator:
+`generate-detail437.py`; preview:
+`preview-v4.0.37-aset-maksimal.jpg`.
+
+Audit aset+crash lanjutan (preview): aset 98/98 cocok
+manifest (168.936.535 byte), tetapi 64 plate 2160x4800
+berbahaya di memori: cache detail lama 8 bitmap selebar
+layar (79 MiB di 1080px) dan plate per frame bisa
+11-17 (>cache: recycle tengah frame + decode ulang =
+thrash/OOM/native crash), prewarm staging sampai 72 MiB,
+ditambah cache lain dan dua renderer satu proses.
+Diperbaiki: detail decode maks 640px (3,5 MiB/plate,
+cache 12), hanya plate cuaca/rim waktu terkuat per
+frame, evict tanpa recycle (aman display list GPU),
+prewarm scene aktif saja cap 24-40 MiB, sprite cap
+24 MiB, landscape/lamp cache 1. Crash v4.0.36 sendiri
+terjadi sebelum detail437 ada, jadi bukan disebabkan
+aset baru ini; bukti HP tetap menunggu APK atas
+perintah Wahyu. Preview: `preview-v4.0.37-audit-aset-crash.jpg`.
+Commit/push GitHub tetap belum dibuat.
+
+## v4.0.36 — Meteor komet, cirrus halus, lampion Tahun Baru dibuang
+
+Wahyu minta meteor seperti gambar kometnya, cirrus
+diperhalus, dan bertanya kenapa Tahun Baru ada lampion.
+v4.0.36 (APK dibuat atas perintah Wahyu, menimpa v4.0.33 terpasang; v4.0.34 Mercusuar kembali vektor + v4.0.35 cirrus/ranting/gunung ikut di dalamnya): (1) Meteor
+didesain ulang jadi komet besar meluncur diagonal curam:
+kepala terang berpijar feather, ekor panjang menirus
+berlapis magenta-biru-cyan-putih, percik di sepanjang
+ekor, pecahan kecil berkepala merah memisah di tengah
+lintasan (`LiveLogic.meteorDurationMs436`/
+`meteorCometScale436`/`meteorFragment436`). Tetap
+interaktif asli: hanya malam cukup cerah, paling
+besar+sering saat puncak hujan meteor asli (Perseid
+12 Agu, Geminid 14 Des, dst), malam biasa sesekali
+dan lebih kecil. (2) Cirrus diperhalus lagi: faktor
+maks 0,4 -> 0,22, memudar lebih awal, digambar 5 lapis
+sapuan feather makin lebar+transparan, bukan garis.
+(3) Lampion Tahun Baru dibuang total: dahan sakura dan
+jalur LowerPier tidak lagi berlampion di Malam/Tahun
+Baru (termasuk jendela H-1/H+1), cukup drone countdown
++ hanabi; lampu jalur tetap menyala, lampion Seollal/
+Buddha/Chuseok/Daeboreum/Dongji tidak berubah.
+Preview: `preview-v4.0.36-meteor-cirrus-tahunbaru.jpg`
++ `preview-v4.0.36-meteor.gif`.
+
+## v4.0.35 — Garis cirrus, ranting, siluet gunung Korea
+
+Dari video HP Wahyu (v4.0.33 terpasang): garis-garis di
+atas Namsan, ranting pojok kiri atas goyang kencang,
+siluet gunung kurang tegas. v4.0.35 tahap preview (APK
+belum dibuat): (1) Garis itu helai cirrus putih lapisan
+awan tinggi yang tetap terang saat berawan/hujan/salju —
+sekarang memudar hilang mengikuti tutupan awan +
+presipitasi (`LiveLogic.cirrusStreak435`, maks 0,4),
+lebih tipis, warna menyatu langit; cerah tinggal helai
+sangat tipis. (2) Ayunan ranting dipotong separuh
+(amplitudo 0,52+1,85 -> 0,24+1,02 derajat, batas 2,6 ->
+1,5) dan diperlambat (periode 11-6,5 -> 13,5-9,5 detik);
+anchor magpie tetap satu pivot yang sama. (3) Siluet
+gunung dipertegas tanpa border line: tangga nilai antar
+lapisan diperlebar (palet lebih dalam/jenuh), punggungan
+tidak dicuci putih, faset lebih tegas, pita punggungan
+bersih lebih lebar, kabut gunung ditipiskan supaya tidak
+menenggelamkan siluet. Lima puncak kubah membulat dan
+apartemen di depan gunung tidak berubah.
+
+## v4.0.34 — Mercusuar kembali vektor (model dibuang)
+
+Wahyu memasang v4.0.33 aset gambar model dan menolaknya:
+"jelek kembalikan ke sebelum ini", kurang interaktif,
+matahari nabrak gunung, awan tidak hilang. v4.0.34 tahap
+preview (APK belum dibuat): lapisan gambar model
+`assets/merc433/` + `drawMercusuar433` + tint-nya dibuang
+total, scene Mercusuar kembali vektor prompt-detail
+v4.0.32 yang interaktif penuh (sorot menyapu, bendera/
+windsock angin asli, perahu, buih, asap, motif 21 hari
+libur, Nyepi padam). Dua cacat yang ia sebut diperbaiki
+di vektornya: (1) awan mengikuti tutupan awan asli
+(`LiveLogic.mercCloud434`) — cerah kode 0/1 awan hilang,
+berawan sebagian sebagian, mendung penuh — dan bank
+awan benar-benar hanyut searah angin keluar layar lalu
+masuk lagi dari sisi lain (dulu selalu 4-6 bank penuh,
+drift cuma osilasi). (2) Matahari tidak nabrak gunung:
+cakram memudar sebelum siluet bukit jauh
+(`LiveLogic.mercSunDisc434`), pijar lembutnya digambar
+menyatu di atas bukit, pantulan pita di laut tetap.
+Perbaikan crash v4.0.32 di bawah tetap dipertahankan.
+
+Koreksi 2026-12-19: (1) kanan bawah rumah-pulau kini menyatu ke tepi
+kanan layar — strip rumput/tebing `island.png` diperpanjang cermin
+tekstur di bawah rumah (hasil model terpotong+fade sebelum tepi) dan
+lapisan digeser kanan (tepi kanan 1,02w). (2) Crash v4.0.32
+diperbaiki: APK v4.0.32 mental saat dibuka karena manifest salinan
+build mengganti package jadi `.test` sedangkan nama komponen relatif
+`.MainActivity` ikut jadi `id.wahyu.sailfishwallpaper.test.MainActivity`
+yang tidak ada di dex (ClassNotFound). Semua 14 nama komponen di
+`AndroidManifest.xml` kini ditulis lengkap `id.wahyu.sailfishwallpaper.*`
+dan `build-apk.sh` menggagalkan build bila launchable activity bukan
+kelas asli atau ada nama komponen relatif.
+
 ## Versi terakhir
 
 | Hal | Nilai |
 |---|---|
-| Versi | **v4.0.31** (APK terbangun atas perintah Wahyu) |
-| versionCode | **162** |
-| versionName | **4.0.31** |
+| Versi | **v4.0.44** (APK dibuat atas perintah Wahyu) |
+| APK v4.0.44 | `Living-Geographic-Ambience-v4.0.44.apk` 325.326.434 byte, SHA256 `f3c8e8983edd79c385752d0fcb78b896e28147fe191366873d84dc8b91fe475e`, package berdampingan `id.wahyu.sailfishwallpaper.test` 175/4.0.44, label "Living Geographic Ambience" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi v4.0.43, v4.0.11 lama berdampingan tidak disentuh; aset 183/183 (324.518.599 byte), tes 885/0 |
+| APK v4.0.43 | `Living-Geographic-Ambience-v4.0.43.apk` 325.326.434 byte, SHA256 `ef844a854a94cc7798e71d66f5a7b3174b06a2e8a1ec4ef9e608483c4068977c`, package berdampingan `id.wahyu.sailfishwallpaper.test` 174/4.0.43, label "Living Geographic Ambience" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi v4.0.41, v4.0.11 lama berdampingan tidak disentuh; aset 183/183 (324.518.599 byte), tes 884/0 |
+| APK v4.0.41 | `Living-Geographic-Ambience-v4.0.41.apk` 263.341.635 byte, SHA256 `db75790bca8e871de541d470a777cc66eba1267b2348048f9247eabde237b547`, package berdampingan `id.wahyu.sailfishwallpaper.test` 172/4.0.41, label "Living Geographic Ambience" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi v4.0.40, v4.0.11 lama berdampingan tidak disentuh; aset 134/134 (262.550.567 byte), tes 876/0 |
+| APK v4.0.40 | `Living-Geographic-Ambience-v4.0.40.apk` 263.333.443 byte, SHA256 `372246edef1e19101ffa158ebad91b67f5ce5be95da0542ad5bdf7620e67bad1`, package berdampingan `id.wahyu.sailfishwallpaper.test` 171/4.0.40, label "Living Geographic Ambience" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi v4.0.37, v4.0.11 lama berdampingan tidak disentuh; aset 134/134 (262.550.567 byte), tes 871/0 |
+| APK v4.0.37 | `Living-Geographic-Ambience-v4.0.37.apk` 169.699.898 byte, SHA256 `63775e35ddbc78fd64facef2ba8bcc73d47d51b09fccb9bd3c6aa93df37426c1`, package berdampingan `id.wahyu.sailfishwallpaper.test` 168/4.0.37, label "Living Geographic Ambience" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi v4.0.36/v4.0.33, v4.0.11 lama berdampingan tidak disentuh; aset 98/98 (168.936.535 byte), tes 865/0 |
+| APK v4.0.36 | `Living-Geographic-Ambience-v4.0.36.apk` 81.963.368 byte, SHA256 `04ab97d81f0b7a4792517c44f3e42a2237ab6a519441146d205e2e07c11a6b7d`, package berdampingan `id.wahyu.sailfishwallpaper.test` 167/4.0.36 — **crash saat dibuka di HP Wahyu**, jangan dipakai; perbaikan di v4.0.37 |
+| APK v4.0.33 | `Living-Geographic-Ambience-v4.0.33.apk` 83.319.418 byte, SHA256 `7d776b3f70cea029736034e6237014d9614c9800ceb82a6b689db1ea518235a1`, package berdampingan `id.wahyu.sailfishwallpaper.test` 164/4.0.33, label "Living Geographic Ambience" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi v4.0.32, v4.0.11 lama berdampingan tidak disentuh; launchable activity `id.wahyu.sailfishwallpaper.MainActivity` (crash v4.0.32 diperbaiki) |
+| APK v4.0.32 | `Living-Geographic-Ambience-v4.0.32.apk` 81.959.272 byte, SHA256 `4f25d0c3fd62b8a37bbc34ee1430d1a18db750f7881469c9c0c4d45caee1fc5e`, package berdampingan `id.wahyu.sailfishwallpaper.test` 163/4.0.32, label "Living Geographic Ambience" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi v4.0.31, v4.0.11 lama berdampingan tidak disentuh |
+| versionCode | **175** |
+| versionName | **4.0.44** |
 | APK v4.0.31 | `Living-Geographic-Ambience-v4.0.31.apk` 81.942.888 byte, SHA256 `be1f487b24ccf5e60ed7d1e1c3d8acc7518350c504c218721e066946a94fde69`, package berdampingan `id.wahyu.sailfishwallpaper.test` 162/4.0.31, label "Living Geographic Ambience" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK v4.0.30 | `Living-Geographic-Ambience-v4.0.30.apk` 81.926.504 byte. SHA256 `67f297f62175dbd0c70b9d8e7cc7a8537d1be71d70d93bc803c4e31f32ee76fb`. package berdampingan `id.wahyu.sailfishwallpaper.test` 161/4.0.30. label "Living Geographic Ambience" tanpa kata Tes/Test. sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya. v4.0.11 lama berdampingan tidak disentuh |
 | APK v4.0.29 | `Living-Geographic-Ambience-v4.0.29.apk` 81.922.408 byte, SHA256 `21b58efd4b9abf4469de8d45d6ae27ff75c402733b905f896731e956993ed661`, package berdampingan `id.wahyu.sailfishwallpaper.test` 160/4.0.29, label "Living Geographic Ambience" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
@@ -31,9 +505,9 @@ di aplikasi bisa memutar satu hari, satu tahun musim, sampai ramalan cuaca
 | APK v4.0.24 | `Sailfish-Live-Wallpaper-v4.0.24.apk` 81.916.310 byte, SHA256 `bb0e58f440b39af38a27294c7b47ae737f3ea4ce0112b72e45cdf3ef47c81698`, package berdampingan `id.wahyu.sailfishwallpaper.test` 155/4.0.24, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK v4.0.23 | `Sailfish-Live-Wallpaper-v4.0.23.apk` 81.932.694 byte, SHA256 `8e0c1c20d6d29c36804d8e51f825048ecdac0f39cca5c213665e40a11bc5b748`, package berdampingan `id.wahyu.sailfishwallpaper.test` 154/4.0.23, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK v4.0.22 | `Sailfish-Live-Wallpaper-v4.0.22.apk` 81.899.926 byte, SHA256 `b5243d7a32bfae645e1092c50dedc9f4de08f4c715fed9281f0c5c259ed2b202`, package berdampingan `id.wahyu.sailfishwallpaper.test` 153/4.0.22, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
-| Package | `id.wahyu.sailfishwallpaper` (final); build berdampingan internal tetap `id.wahyu.sailfishwallpaper.test` supaya menimpa instalasi sebelumnya dan v4.0.11 tidak disentuh — nama file APK berikutnya `Living-Geographic-Ambience-v4.0.31.apk` dan label aplikasi TANPA kata Tes/Test |
+| Package | `id.wahyu.sailfishwallpaper` (final); build berdampingan internal tetap `id.wahyu.sailfishwallpaper.test` supaya menimpa instalasi sebelumnya dan v4.0.11 tidak disentuh — nama file APK berikutnya `Living-Geographic-Ambience-v4.0.33.apk` dan label aplikasi TANPA kata Tes/Test |
 | Platform | Android, Java murni + Canvas, minSdk 26, targetSdk 34 |
-| Uji otomatis | **845 pemeriksaan, 0 gagal**; aset 46/46 cocok manifest |
+| Uji otomatis | **885 pemeriksaan, 0 gagal** pada build v4.0.44; aset **183/183 cocok manifest** (324.518.599 byte) |
 | ZIP/APK v4.0.21 | APK tes `id.wahyu.sailfishwallpaper.test` 152/4.0.21-test, menimpa APK tes sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK tes v4.0.21 | 81.875.350 byte. SHA256 `872d87341e8b40baf690212886cb2e019c160d683b9896b09dfc6bb7cb3c0f17`, sertifikat tes sama `6a0b7b6d…553f` |
 | ZIP v4.0.11 | 80.455.049 byte. SHA256 `6529c660daa5be7527f5de86b4498b7b257e9366b5937b1472b656b814ba56c8` |
@@ -45,6 +519,481 @@ dibuka di HP Wahyu (lihat v4.0.22). Final package asli tetap
 ditahan sampai Wahyu eksplisit meminta final.
 
 ## Perubahan per versi (ditambah / diperbaiki / dibuang)
+
+### v4.0.32 (163) — Mercusuar halus, rumah kampung Upin Ipin, chip Indonesia
+
+- Koreksi Wahyu: desain Mercusuar v4.0.31 dinilai
+  jelek/kaku sesudah dicoba di HP. Scene Mercusuar
+  DESAIN ULANG HALUS TIDAK KAKU: semua bentuk utama
+  kurva Bezier membulat, gradasi lembut, bayang kontak
+  lunak, satu tanjung garis pantai melengkung, bukit
+  jauh membulat, laut toska gradasi, perahu jukung
+  layar bob+heel angin, pokok kelapa melambai, pohon
+  waru tajuk gumpalan, setapak batu melengkung,
+  mercusuar badan meruncing pita melengkung + kubah
+  membulat + sorot dua berkas lembut berputar.
+  Bitmap lama dan desain kaku v4.0.31 tidak digambar
+  lagi di scene Mercusuar (aset tetap manifest 46/46);
+  fungsi lama drawSuperLighthouse361/
+  drawDetailLighthouse365/drawHolidayLighthouse421
+  dibuang dari kode.
+- RUMAH mengikuti referensi gambar Wahyu (rumah
+  Opah Upin Ipin), digambar vektor menyatu tanah/
+  cahaya scene, BUKAN tempel gambar: dinding papan
+  HORIZONTAL hijau, atap seng pelana besar abu-abu
+  gelombang vertikal + bubungan + penunjuk angin
+  berputar ikut angin, serambi depan atap segitiga
+  rangka + awning bergelombang, tingkap kuning-hijau
+  dua daun + lubang angin, baluster bubut, tangga
+  beton dinding pipi, semak bunga menumpang fondasi,
+  pasu, jalan tanah tangga menyambung setapak
+  mercusuar, bayang rumah ikut arah matahari, ayam
+  kampung mematuk. Mercusuar interaktif: sorot dua
+  berkas berputar + pantulan berkilau di laut saat
+  menyapu, camar mengelilingi lentera mengepak
+  (menjauh hujan lebat), bendera ikut angin asli,
+  jendela tangga menyala malam. LAMPU TEPLOK di meja teras
+  + PETROMAKS gantung tiang teras tetap, menyala
+  senja/malam ikut angin (kedip teruji), siang padam
+  bendanya terlihat, NYEPI semua lampu buatan padam
+  termasuk teplok/petromaks/jendela dan sorot
+  mercusuar redup sangat lembut.
+- CHIP HARI BESAR INDONESIA di panel (sebelumnya
+  belum ada): baris "Hari besar Indonesia
+  (Mercusuar)" 21 chip + Asli di kelompok hari besar
+  yang sama dengan Korea/Jepang. Memilih chip
+  menyesuaikan scene Mercusuar, musim hujan/kemarau
+  tropis, bulan, jam khas, angin, cuaca+suhu hangat,
+  fase bulan khas otomatis (preset LiveLogic
+  ID:...); chip Asli memulihkan snapshot sebelumnya;
+  ganti negara membersihkan chip Indonesia. Motif
+  hidup di tiang setapak halaman rumah ke mercusuar:
+  lampion Ramadan/takbiran/Idul Fitri/Idul Adha/
+  Tahun Baru Islam/Maulid/Isra Miraj, lampion merah
+  Imlek, lampion lembut + lentera teratai di laut
+  Waisak, lampion merah muda Kartini, barisan Merah
+  Putih Kemerdekaan/Pancasila/Buruh/Sumpah Pemuda,
+  setengah tiang Hari Pahlawan (termasuk tiang utama
+  mercusuar), cemara lampu hangat Natal, kembang api
+  malam terbatas takbiran/Imlek/17 Agustus/tahun
+  baru, Wafat/Kenaikan tenang tanpa ornamen. Kalender
+  Indonesia kini juga resolver resmi scene Mercusuar
+  (panel/widget/badge menyebut hari yang sama),
+  peringatan maritim di bawahnya, anti bocor KR/JP.
+- Koreksi Wahyu berikutnya "masih kurang halus
+  semuanya": SEMUA bidang Mercusuar+rumah
+  dihaluskan lagi — palet desaturasi + kabut
+  atmosfer, tepi gumpalan (tajuk/semak/karang/
+  halaman) difeather tiga lapis alpha, semua
+  kotak/oval/bukit/layar perahu/dinding bergradasi
+  terang-atas teduh-bawah (bukan isian datar),
+  laut+tanah gradasi empat stop, garis papan/
+  gelombang seng/pagar/pasir/buih dilembutkan,
+  kabut horizon + wash atmosfer menyatukan scene.
+- Koreksi Wahyu berikutnya: Mercusuar DIHAPUS dan
+  DESAIN ULANG dari 9 gambar inspirasi lukisan senja
+  yang ia kirim (ditelaah satu-satu): langit hangat
+  jenuh ungu-oranye saat matahari rendah + pijar
+  konsentris lembut mengelilingi matahari, awan
+  pusaran oranye hanyut ikut angin, camar besar
+  siluet mengepak, bukit ungu + pinus siluet, laut
+  biru dalam berpita gelombang + jalur pantulan
+  cahaya matahari/bulan memanjang, perahu lambung
+  merah + pantulan di air, dermaga kayu kecil
+  menjorok ke laut, mercusuar merah-putih di atas
+  karang cokelat membulat bersorot atas + buih ombak
+  di kaki, bunga pink besar foreground, dahan siluet
+  membingkai pojok kiri atas. Palet tidak lagi
+  didesaturasi pucat (hambar). Rumah Upin Ipin,
+  teplok+petromaks, motif 21 hari libur, chip
+  Indonesia, Nyepi lampu padam semua tetap.
+- Koreksi Wahyu berikutnya: desain burung MAGPIE
+  LAMA dikembalikan — sprite hinggap magpie.png +
+  12 frame kepakan terbang magpie-fly-0..11 (crossfade
+  fase kontinu) seperti sebelum v4.0.28; magpie
+  vektor v4.0.28 dibuang dari kode. Anchor hinggap,
+  goyang ranting, flick ekor ikut angin, hop, dan
+  tupai minggir tetap sama. Preview:
+  `preview-v4.0.32-magpie-lama.jpg`.
+- Gerakan magpie lama disempurnakan (sprite tidak
+  diganti): hinggap napas + menoleh/flick/mematuk bulu
+  sesekali, hop berpindah titik di dahan dengan
+  ancang-ancang jongkok, putar badan di udara, dan
+  squash saat mendarat; lepas landas jongkok condong
+  lalu lintasan Bezier pitch mengikuti arah gerak;
+  tempo kepakan kuat saat launch/flare dan meluncur
+  di tengah; pulang menukik, flare hidung naik, putar
+  badan, lalu settle pantulan teredam. Angin asli
+  menggeser lintasan dan menaikkan tempo kepakan.
+  Preview: `preview-v4.0.32-magpie-gerak.jpg` +
+  `preview-v4.0.32-magpie-gerak.gif`.
+- Koreksi Wahyu berikutnya: bentuk GUNUNG KOREA
+  diperhalus (aslinya masih agak kaku) — lima puncak
+  lapisan jauh kini kubah membulat dua titik datar
+  berbahu landai (bukan kerucut runcing), pelana
+  lembah dangkal (bukan V dalam), tangen kurva
+  punggungan diturunkan, faset cahaya/bayangan
+  melengkung mengikuti lereng dengan alpha + blur
+  jauh lebih lembut, bidang batuan puncak lebih
+  tipis. Lima puncak 일월오봉도 tetap terbaca,
+  tertinggi tetap bergeser x0,475, tanpa border,
+  apartemen tetap di depan gunung. Preview:
+  `preview-v4.0.32-gunung-halus.jpg`.
+- Tes 860 pemeriksaan, 0 gagal (+4: 21 preset chip
+  Indonesia, preset khas, tier anti bocor, highlight
+  chip); compile semua Java platform-35 OK.
+- Koreksi Wahyu berikutnya: landscape Mercusuar masih
+  aneh, minta seperti scene Korea. Komposisi DESAIN
+  ULANG mengikuti bahasa scene Korea: gunung pulau jauh
+  tiga lapisan perspektif udara, laut luas, tanjung
+  miring bervegetasi berbaris kedalaman, rumah lebih
+  kecil menyatu lereng, mercusuar ramping fokus kanan,
+  setapak S batu berlampu amber menyusuri lereng,
+  pelepah membingkai pojok kiri atas seperti dahan
+  sakura Korea, palet harmonis desaturasi, awan
+  kumulus lembut. Dibuang: cincin pijar konsentris,
+  sapuan oranye penuh, awan oranye kartun, bunga pink
+  foreground kartun, pagar halaman, dermaga tempelan.
+  Motif hari libur mengikuti tiang setapak S baru.
+- Koreksi Wahyu berikutnya: gunung, langit, mercusuar
+  sudah ok, tinggal PULAU, RUMAH, VEGETASI, KAPAL
+  diperbaiki (yang ok tidak disentuh). Pulau jauh
+  asimetris kubah lebar landai tiga lapisan, tanjung
+  dekat kiri+kanan celah laut tengah, kaki teduh garis
+  air, tajuk hutan scallop mengikuti lereng (bintik
+  melayang dibuang), pantulan pulau coretan putus.
+  Rumah 3/4 menyatu: lereng atap sisi teduh + lis tepi
+  + bayang tepi atap, serambi lebih kecil/tinggi
+  supaya pintu+tingkap terbaca, daun jendela terbuka
+  kuning-hijau, kaca siang teal berpantulan (malam
+  hangat), muka dek papan + tiang dek ke halaman,
+  halaman tanah dilembutkan (tidak seperti piring).
+  Vegetasi: pohon batang menirus bercabang masuk tajuk
+  lobus tidak simetris bawah gelap sorot atas + rumpun
+  daun (bintik putih dibuang), kelapa batang segmen
+  menirus + anak daun dua sisi pelepah + bayang kontak,
+  semak tengah berbaris kedalaman, foreground gundukan
+  gelap seperti genangan DIBUANG diganti rumpun rumput
+  berkelompok + bunga. Kapal jukung pindah celah laut
+  tengah (tidak menempel di atas atap rumah): lambung
+  panjang melengkung, cadik menempel, layar tanja krem
+  bertepi merah + tali, nelayan siluet, jejak V +
+  pantulan putus, lampu malam, bob+heel angin asli.
+- Rumah DIBUANG dan DESAIN ULANG lagi atas penilaian
+  Wahyu (rumah masih jelek): pondok sederhana seperti
+  gambar Wahyu — dinding krem, atap lereng muka cokelat
+  hangat bubungan mendatar (rasa rumah Upin Ipin),
+  serambi kecil di muka dua tiang, jendela hangat
+  berpalang daun hijau, pintu gelap, fondasi batu,
+  tangga muka tengah, teplok+petromaks tetap menyala
+  senja/malam ikut angin (padam Nyepi). Rumah panggung
+  limas + halaman piring + ayam dibuang: atapnya
+  mendominasi dan badannya tenggelam. Vegetasi lama
+  (pohon lobus bakso) dibuang total diganti ketapang
+  payung bertingkat, flamboyan berbunga oranye-merah
+  musim kemarau (penanda musim tropis, ikut wet asli),
+  pisang daun dayung + jantung ungu, pandan pantai
+  roset + buah merah. Tajuk kelapa pojok kiri atas
+  DIPERBANYAK: 3 mahkota, 21 pelepah berlapis + anak
+  daun rapat + tandan buah, ikut angin.
+- Koreksi Wahyu berikutnya (2026-12-19): rumah +
+  vegetasi lama DIHAPUS TOTAL dari kode (fungsi
+  house432/palm432/ketapang432/flamboyan432/
+  banana432/pandan432, setapak S + lampu jalur,
+  rumpun foreground lama, kelapa pojok kiri atas —
+  grep sisa nol), BUKAN diedit/ditempel lagi.
+  Penggantinya persis gambar Wahyu: PONDOK PUTIH
+  atap pelana HITAM curam + cerobong, dua jendela
+  oranye berpalang, pintu gelap, menempel di kaki
+  mercusuar; vegetasinya PADANG ASTER putih berinti
+  kuning + titik bunga kuning + rumput olive
+  bergoyang angin (makin besar ke foreground),
+  tanjung olive ke tebing gelap, buih ombak
+  membulat di kaki tanjung. Teplok di bangku kecil
+  kiri pintu + petromaks gantung cucuran atap kanan
+  pintu tetap hidup ikut angin/gust (kedip teruji),
+  menyala senja/malam, padam Nyepi. Gunung, langit,
+  matahari, laut, kapal, mercusuar yang sudah ok
+  tidak disentuh. Motif hari libur kini di tiang
+  padang kiri pondok; cemara Natal pindah padang
+  kiri. Preview hari libur lama masih komposisi
+  sebelumnya, belum dirender ulang.
+- Koreksi Wahyu berikutnya: pondok terlalu mepet
+  mercusuar — pondok digeser utuh 13,5% lebar layar
+  ke kiri (celah atap ke karang kaki mercusuar
+  ~9,5% lebar layar), dua jendela oranye kini
+  mengapit pintu di dalam dinding (sebelumnya satu
+  jendela keluar dinding tertutup karang), garis
+  sirap atap mengikuti lereng atap, teplok kiri
+  pintu + petromaks kanan pintu ikut bergeser,
+  exclusion padang aster dan tiang motif hari libur
+  diselaraskan supaya tidak menabrak pondok.
+- Koreksi Wahyu berikutnya: pulau/daratan aneh tidak
+  berlapis tidak bertekstur, minta dibikin PLEK
+  JIPLEK gambarnya. Komposisi Mercusuar diganti total
+  mengikuti gambar itu: langit teal gelap + titik
+  oranye, laut datar horizon (pulau gunung jauh +
+  perahu jukung besar DIBUANG), kapal kecil jauh di
+  horizon kiri/kanan, camar putih besar mengepak,
+  mercusuar dua warna oranye atas-putih bawah
+  tengah-kanan (pita merah-putih + karang cokelat
+  DIBUANG), pondok putih atap hitam menempel kanan
+  kaki mercusuar, tanjung olive bertebing gelap
+  berlapis strata + coretan tekstur, bunga titik
+  oranye/aster putih di padang, buih ombak putih
+  membulat berlapis di kaki tebing, aster besar
+  foreground bawah. Tetap hidup: sorot berputar,
+  teplok+petromaks angin, bendera Merah Putih padang
+  kiri (setengah tiang Pahlawan), motif 21 hari libur
+  Indonesia di tiang padang kiri, Nyepi lampu padam,
+  pantulan matahari/bulan, cuaca/angin asli.
+- Wahyu bilang "Nah begitu", lalu minta gunung yang
+  sudah dibuat sebelumnya ditambahkan di belakangnya:
+  gunung pulau tiga lapis perspektif udara (puncak
+  kubah membulat, pelana dangkal, tekstur hutan
+  scallop, kabut antar-lapis, tanpa border) kini
+  berdiri di horizon di belakang komposisi plek,
+  kakinya tertutup laut, pantulan putus-putus di
+  bawah horizon, memudar saat kabut/hujan. Komposisi
+  plek lain tidak disentuh.
+- Koreksi Wahyu berikutnya: pulau kurang bertekstur
+  berlapis + tambahkan windsock. Pulau/tanjung kini
+  empat strata tebing berbatas gelombang warna beda
+  (terpotong siluet) + garis sorot bibir strata, faset
+  batu terang/gelap, retakan tegak, coretan sorot/
+  teduh + bintik, lumut di batas strata, pita basah
+  gelap di kaki tebing; permukaan padang tiga teras
+  kontur + petak kering + batu kecil + rumput rapat
+  dua nada + bibir tanah cokelat di tepi tebing.
+  Windsock oranye-putih baru di padang kiri x0,245
+  antara tiang motif dan tiang bendera: kerucut
+  berkibar arah angin asli, panjang/tegak mengikuti
+  kecepatan+gust asli/simulasi, tenang terkulai,
+  badai lurus bergetar; tiang motif hari libur kiri
+  digeser menjauh supaya tidak menabrak windsock.
+- Koreksi Wahyu berikutnya (bertanda 1-2 + gunung +
+  rumah): (1) buih ombak lama DIBUANG (pita putih
+  padat + jambul oval + percik oranye + batu gelap)
+  didesain ulang jadi renda buih tembus cahaya
+  datang-pergi di kaki tebing: sapuan air tipis,
+  tepi scallop putus-putus, jari buih menjulur,
+  gugus gelembung, kabut percik tertiup angin;
+  hidup mengikuti angin+cuaca (tenang tipis pelan,
+  badai lebar cepat). (2) Pulau dimundurkan sedikit
+  (0,955x + diangkat, aster foreground tetap di
+  depan) supaya laut foreground di bawah kaki
+  tebing kelihatan. Gunung belakang kiri digedein
+  asimetris: puncak utama besar x0,13, lereng kiri
+  curam, bahu kanan landai, puncak kanan rendah.
+  Rumah pondok diperhalus (atap/gable melengkung,
+  sudut membulat, papan dinding samar, fondasi
+  batu, bayang kontak lunak) dan dibuat interaktif:
+  asap cerobong hanyut angin asli (padam hujan
+  deras), tetes hujan dari cucuran, tirai jendela
+  bergoyang angin, kilau kaca siang bergerak,
+  tanaman gantung berayun, tumpahan cahaya lampu
+  berkedip di tanah; teplok+petromaks tetap.
+- Koreksi Wahyu berikutnya (foto referensi
+  `154255_86_hw2a.jpg`, "kaya gini nih maksudku"):
+  (1) Buih ombak didesain ulang lagi mengikuti foto:
+  jambul putih TEBAL bergoresan kasar membulat naik
+  di kaki tebing (gundukan tak rata berjeda, dasar
+  menyatu air, bayang biru-abu + coretan cat kering
+  + tepi bintik lepas), percik/bintik oranye-kuning
+  tersebar di buih dan air sekitarnya, batu gelap
+  kecil menyembul di tengah buih; renda tipis tembus
+  sebelumnya dibuang, pita putih padat lama tetap
+  tidak kembali. Hidup datang-pergi ikut angin+
+  cuaca asli: tenang jambul rendah/tipis, kencang/
+  badai lebih tinggi, lebar, percik tertiup angin.
+  (2) Tekstur rumah seperti foto: dinding putih
+  berbintik grain kasar cat kering, goresan pendek
+  dinding, tepi cucuran sedikit kasar, atap hitam
+  streak kuas vertikal samar, grain sangat tipis
+  juga di badan mercusuar putih/oranye; bentuk rumah
+  tetap halus dan interaktif penuh (asap, tetes
+  hujan cucuran, tirai, kilau kaca, tanaman gantung,
+  teplok+petromaks, padam Nyepi). (3) Lampu badai
+  baru: lentera klasik rangka kawat + tabung kaca +
+  api kecil + gagang melengkung, tergantung di
+  cucuran kanan pondok (teplok kiri pintu dan
+  petromaks kanan pintu tetap, ketiganya terbaca
+  beda); berayun mengikuti angin asli, api berkedip
+  ikut angin, tumpahan cahaya hangat di dinding/
+  tanah, menyala senja/malam, padam siang dan padam
+  total saat Nyepi.
+- Koreksi bertanda Wahyu berikutnya: (1) tekstur
+  grain badan mercusuar dikembalikan ke versi
+  sebelumnya (badan oranye/putih halus bergradasi,
+  tanpa bintik cat kering); (2) rumah juga kembali
+  ke versi sebelumnya yang halus (dinding putih
+  polos + papan samar, atap hitam garis sirap,
+  tanpa grain/goresan/streak foto), tetap interaktif
+  penuh. Buih foto, gunung kiri asimetris, pulau
+  mundur, windsock, dan lampu badai dipertahankan.
+- Koreksi bertanda Wahyu berikutnya: (1) rumah
+  DIMUNDURKAN sampai titik tanda kanan (pusat
+  x0,755->0,855, diperkecil 0,90x + diangkat
+  sedikit rasa lebih jauh) dan TIDAK nempel
+  mercusuar lagi — celah atap ke badan mercusuar
+  ~0,076 lebar layar (sebelumnya tumpang tindih);
+  isi interaktif rumah ikut utuh (asap cerobong
+  angin, tetes hujan cucuran, tirai, teplok +
+  petromaks + lampu badai, padam Nyepi), bunga
+  padang bebas di kaki mercusuar + pondok baru.
+  (2) Tiang bendera Merah Putih DITINGGIKAN
+  (tinggi 0,106h->0,213h, puncak y0,622->0,515,
+  bendera skala 1,4 + finial emas) dan interaktif
+  sesuai angin asli: tiang melentur halus searah
+  angin+gust (bendera menempel puncak), arah
+  kibaran ikut windEast, bentangan + tempo
+  gelombang + amplitudo mengikuti kecepatan
+  angin+gust (tenang terkulai turun, badai lurus
+  berkibar cepat), setengah tiang Hari Pahlawan
+  lebih turun. Berlaku juga bendera motif hari
+  libur (flag432 yang sama).
+- Koreksi Wahyu berikutnya ("mercusuarnya masih
+  pakai desain baru, warna rumah banyak bocor keluar
+  garis"): (1) tekstur mercusuar benar-benar kembali
+  ke versi sebelumnya — badan oranye/putih DATAR
+  POLOS, gradasi + pita sorot/teduh samping desain
+  baru dibuang total; (2) warna rumah tidak bocor
+  lagi — garis sirap dipotong (clip) mengikuti
+  siluet atap, garis papan + batu fondasi dipotong
+  di dalam dinding/fondasi, gable tidak menyembul
+  keluar dinding, pijar/tirai/kilau jendela dipotong
+  di bingkai jendela, pijar teplok/petromaks/lampu
+  badai diperkecil supaya tetap di dinding/tanah.
+- Koreksi Wahyu berikutnya ("desainnya gak simetris",
+  "nih ada tekstur shadenya"): (1) TEKSTUR SHADE
+  mercusuar dikembalikan — badan silinder terang di
+  tengah, teduh simetris di dua tepi kiri-kanan,
+  dipotong siluet badan (bukan datar polos, bukan
+  grain foto); jendela oval dua-duanya di sumbu
+  tengah mercusuar. (2) Rumah dibuat SIMETRIS sumbu
+  tengah x0,755: atap titik kiri dicerminkan persis
+  ke kanan + shade atap terang tengah teduh tepi,
+  gable tengah, cerobong di sumbu bubungan, dua
+  jendela sama jarak dari pintu tengah, tirai
+  dicerminkan, batu fondasi simetris, teplok kiri
+  dan petromaks kanan sama jarak, tanaman gantung
+  kiri dan lampu badai kanan sama jarak, shade
+  dinding terang tengah teduh dua tepi di dalam
+  garis. Rumah tetap interaktif penuh + tidak
+  nempel mercusuar.
+- Koreksi Wahyu berikutnya ("ini tinggal dipoles
+  dikit, cuma versi ini awalnya aku gak suka bawah
+  dan gunungnya", "masih banyak kaya tempelan,
+  dibuat menyatu ngeblend halus"): desain mercusuar
+  + rumah yang sudah cocok DIPERTAHANKAN, hanya
+  dipoles — shade badan mercusuar/dinding/atap
+  rumah gradasi horizontal mulus (pita vertikal
+  dibuang), jahitan oranye/putih berbayang tipis,
+  bayang cucuran atap ke dinding, bayang kontak +
+  rumpun rumput/bunga menumpang kaki mercusuar,
+  pondok, tiang bendera, windsock. Gunung ngeblend:
+  punggungan feather, puncak berkabut langit, kaki
+  memudar larut ke horizon, kabut lembah antar-
+  lapis, garis horizon keras dibuang, kapal
+  berpantulan+jejak. Bawah ngeblend: ujung kiri
+  tanjung tirus masuk laut, strata tebing + teras
+  padang gradasi antar-band, bibir tanah larut +
+  rumput menjuntai melewati tepi padang, dasar
+  jambul buih larut ke air + jari buih + dasar
+  gundukan tak segaris, aster foreground siluet
+  rumput bergelombang bergradasi (pita rect keras
+  dibuang).
+- Preview: `preview-v4.0.32-mercusuar-plek.jpg`
+  (pagi/siang/sore/malam) +
+  `preview-v4.0.32-mercusuar-plek-crop.jpg` (malam),
+  komposit representatif bukan screenshot HP.
+- **Mercusuar KONSEP SENJA (Wahyu 2026-12-19: ubah
+  semua konsep, hapus desain lama, seperti gambar
+  senjanya)**: mercusuar putih ramping kubah+trim
+  biru, galeri railing, lentera kuning, jendela
+  berpedimen, pintu penjaga, di karang cokelat
+  berfaset + rumput, dermaga kayu papan perspektif
+  + tiang + tangga turun + pagar, perahu layar
+  merah bob+heel angin (berlindung badai), awan
+  oranye-mauve berlapis membingkai hanyut angin,
+  langit siang biru/senja oranye/malam indigo,
+  matahari/bulan posisi asli menyatu langit +
+  pantulan di laut, buih percik foreground +
+  karang bawah, camar kecil. **Dibuang total dari
+  kode**: pondok putih atap hitam, padang aster,
+  aster foreground, gunung belakang, mercusuar
+  oranye-putih (grep sisa fungsi lama nol).
+  Tetap interaktif: sorot berputar (Nyepi redup),
+  tiang bendera tinggi melentur + Merah Putih
+  angin asli (setengah tiang Hari Pahlawan),
+  windsock dermaga kanan, teplok+petromaks+lampu
+  badai tergantung pagar dermaga dekat pintu
+  (api kedip+miring angin, senja/malam, padam
+  Nyepi), motif 21 hari libur Indonesia kini di
+  tiang dermaga, cemara Natal di rumput kanan,
+  lentera Waisak di laut, chip Indonesia panel.
+- Prompt detail Wahyu 2026-12-19 (154360, ganti
+  render kasar 154354): scene Mercusuar dirombak
+  8 layer — langit lerp pagi/siang/sore/malam,
+  matahari/bulan/bintang posisi asli paritas Korea,
+  bukit jauh haze + 2 mercusuar kecil, laut +
+  foam ribbon halus (confetti dibuang) + perahu
+  layar putih-biru bob/heel angin, tebing slate
+  berfaset + rumput 3 tone + daisy organik,
+  mercusuar putih bawah/merah-terakota atas +
+  galeri hitam + kubah lancip hitam + sorot dua
+  berkas volumetric berputar malam, cottage putih
+  atap abu gelap + asap cerobong ikut angin +
+  jendela hangat + teplok/petromaks/lampu badai,
+  bendera + windsock merah-putih kiri mercusuar,
+  foreground daisy sway angin + kunang-kunang +
+  camar. Paint anti-alias/filter/dither, kurva
+  Bezier, cache Picture statis per bucket
+  (w,h,cahaya,basah,lampu), Choreographer existing,
+  event Indonesia satu resolver maks 1 motif,
+  Nyepi lampu padam. Konsep senja kubah biru/
+  dermaga/perahu merah dibuang. Preview:
+  `preview-v4.0.32-mercusuar-prompt.jpg` (4 waktu)
+  + `-prompt-crop.jpg` (malam) +
+  `-prompt-event.jpg` (event + 2 time-scrub).
+- Preview konsep senja (arsip desain dibuang):
+  `preview-v4.0.32-mercusuar-senja.jpg`
+  (pagi/siang/sore/malam) +
+  `preview-v4.0.32-mercusuar-senja-crop.jpg`
+  (sore penuh), komposit representatif bukan
+  screenshot HP. Preview plek sebelumnya kini
+  arsip desain yang sudah dibuang.
+- Preview lama: `preview-v4.0.32-mercusuar-korea.jpg`
+  (pagi/siang/sore/malam) +
+  `preview-v4.0.32-mercusuar-korea-crop.jpg` +
+  `preview-v4.0.32-hari-libur-indonesia.jpg` (21 hari
+  libur) + `preview-v4.0.32-rumah-panel-chip.jpg`
+  (crop rumah malam + panel chip), komposit
+  representatif bukan screenshot HP.
+- Koreksi total prompt Wahyu berikutnya (cacat
+  154366): awan sore+malam ditipiskan/dikurangi
+  (bank bawah dibuang saat tipis, alpha+tebal
+  turun) supaya langit/bintang tidak tertutup;
+  oval bulan penuh duplikat di Mercusuar DIBUANG
+  (fase bulan global saja, glow sepusat disc, tanpa
+  bercak orphan di samping sabit); pantulan laut
+  jadi pita horizontal lebar menyebar (bukan kolom
+  vertikal putus-putus), riak dilembutkan; sorot
+  malam dua berkas volumetric digambar sesudah
+  cache statis, lebih terang + tilt menyapu
+  kiri-kanan; foam ribbon ditipiskan ber-celah
+  (bukan slab putih); daisy foreground 64->34 dan
+  titik bunga rumput 90->48 (bukan confetti);
+  cache Picture key kini memuat bucket waktu,
+  cuaca, dan event. Preview 4 waktu + malam +
+  event/time-scrub kini TANPA label. Matahari/
+  bulan tetap gradasi menyatu langit (keputusan
+  terkunci), parallax tidak dikembalikan, AGSL
+  tidak dipakai (fallback Canvas murni).
+- APK/ZIP/commit/push v4.0.32 BELUM dibuat, menunggu
+  penilaian Wahyu dan perintah eksplisit buat APK.
+  Belum dikerjakan: countdown drone Tahun Baru
+  Bahasa Indonesia, drone 17 Agustus.
 
 ### v4.0.31 (162) — Mercusuar desain ulang menyatu, super wallpaper dibuang
 

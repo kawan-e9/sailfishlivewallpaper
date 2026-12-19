@@ -377,7 +377,7 @@ public final class MainActivity extends Activity {
             +"besar yang hidup apa adanya.",14,false);
         sub.setTextColor(0xFFB9D9EA);
         sub.setPadding(0,dp(8),0,dp(12)); col.addView(sub);
-        TextView verPill=text("v4.0.31  \u00b7  Korea \u00b7 Jepang \u00b7 Mercusuar",12,true);
+        TextView verPill=text("v4.0.44  \u00b7  Korea \u00b7 Jepang \u00b7 Mercusuar",12,true);
         verPill.setTextColor(0xFFFFC978); verPill.setGravity(Gravity.CENTER);
         verPill.setPadding(dp(12),dp(6),dp(12),dp(6));
         verPill.setBackground(glassBg(new int[]{0x334A2E0A,0x220A2438},16));
@@ -555,7 +555,7 @@ public final class MainActivity extends Activity {
             invalidatePreview(); scheduleUpdateInfo(0);
         });
         simCard.addView(yearPlayButton);
-        simCard.addView(section("\u2462 Hari besar Korea & Jepang"));
+        simCard.addView(section("\u2462 Hari besar Korea, Jepang & Indonesia"));
         // v4.0.25 memilih hari libur menyesuaikan scene,
         // musim, bulan daun, jam khas, angin, dan cuaca
         // otomatis; chip Asli memulihkan keadaan sebelumnya
@@ -599,6 +599,25 @@ public final class MainActivity extends Activity {
             {"Shichi-Go-San","JP:Shichi-Go-San"},
             {"Kinro Kansha","JP:Kinro Kansha"},
             {"Natal Jepang","JP:Natal"}},"holidayJP"));
+        simCard.addView(text("Hari besar Indonesia (Mercusuar)",14,true));
+        simCard.addView(chipRow(new String[][]{
+            {"Asli",""},{"Malam Tahun Baru","ID:MALAM_TAHUN_BARU"},
+            {"Tahun Baru","ID:TAHUN_BARU"},{"Imlek","ID:IMLEK"},
+            {"Isra Miraj","ID:ISRA_MIRAJ"},{"Nyepi","ID:NYEPI"},
+            {"Wafat Yesus","ID:WAFAT_YESUS"},
+            {"Ramadan","ID:RAMADAN"},{"Takbiran","ID:TAKBIRAN"},
+            {"Idul Fitri","ID:IDUL_FITRI"},
+            {"Kartini","ID:KARTINI"},{"Buruh","ID:BURUH"},
+            {"Waisak","ID:WAISAK"},
+            {"Kenaikan Yesus","ID:KENAIKAN_YESUS"},
+            {"Pancasila","ID:PANCASILA"},
+            {"Idul Adha","ID:IDUL_ADHA"},
+            {"Tahun Baru Islam","ID:TAHUN_BARU_ISLAM"},
+            {"Kemerdekaan","ID:KEMERDEKAAN"},
+            {"Maulid","ID:MAULID"},
+            {"Sumpah Pemuda","ID:SUMPAH_PEMUDA"},
+            {"Pahlawan","ID:PAHLAWAN"},{"Natal","ID:NATAL"}},
+            "holidayID"));
         simCard.addView(text("Override event per scene (uji)",14,true));
         simCard.addView(chipRow(new String[][]{
             {"Auto",""},{"Off (hari biasa)","OFF"},
@@ -937,7 +956,8 @@ public final class MainActivity extends Activity {
             handler.removeCallbacks(scrollIdle);
             handler.postDelayed(scrollIdle,180);
         });
-        LiveScheduler.schedule(this);
+        try{ LiveScheduler.schedule(this); }
+        catch(Throwable ignored){}
         Weather.refreshAsync(this,()->runOnUiThread(()->{if(!activityAlive())return;updateInfo();invalidatePreview();}));
         // v4.0.8 prefetch ramalan: tombol putar ramalan siap
         // seketika, tidak menunggu ambil data saat diketuk
@@ -994,7 +1014,9 @@ public final class MainActivity extends Activity {
             },350);
         }catch(Throwable ignored){}
     }
-    @Override protected void onResume(){super.onResume();LiveScheduler.schedule(this);
+    @Override protected void onResume(){super.onResume();
+        try{ LiveScheduler.schedule(this); }
+        catch(Throwable ignored){}
         choreographer().removeFrameCallback(tickFrame);
         lastInfoMs=0; lastPreviewDrawMs=0; lastRefreshCheckMs=0;
         lastPreviewCheckNs=0;
@@ -1032,7 +1054,16 @@ public final class MainActivity extends Activity {
         }catch(Throwable ignored){}
         handler.removeCallbacks(scrollIdle);
         handler.removeCallbacksAndMessages(null); super.onDestroy();}
+    /** v4.0.37 audit crash v4.0.36: updateInfo dipanggil
+     *  langsung dari onCreate + callback refresh di luar
+     *  try/catch tick pratinjau — exception panel apa pun
+     *  di sana membuat aplikasi mental saat dibuka.
+     *  Sekarang semua pemanggil aman; panel gagal sekali
+     *  diperbarui lagi detik berikutnya oleh tick. */
     private void updateInfo(){
+        try{ updateInfoBody437(); }catch(Throwable ignored){}
+    }
+    private void updateInfoBody437(){
         // v3.7.6: panduan (IPC baterai) 10 dtk sekali, panel live
         // 5 dtk sekali, geo per menit/koordinat berubah; ringkasan
         // tiap detik tapi setText hanya bila teksnya berubah.
@@ -1375,6 +1406,7 @@ public final class MainActivity extends Activity {
             { simMilkyWay=false; savedBeforeMilkyWay=null; }
         switch(group){
             case "country": case "holiday": case "holidayJP":
+            case "holidayID":
             case "hour": case "moonkind": case "eclipse":
             case "milkyway":
                 stopPlays425(true,true,true); break;
@@ -1387,7 +1419,10 @@ public final class MainActivity extends Activity {
                 simCountry=value.isEmpty()?null:value;
                 if(simHoliday!=null&&((simHoliday.startsWith("JP:")
                         &&!"JP".equals(simCountry))
+                        ||(simHoliday.startsWith("ID:")
+                        &&!"OTHER".equals(simCountry))
                         ||(!simHoliday.startsWith("JP:")
+                        &&!simHoliday.startsWith("ID:")
                         &&!"KR".equals(simCountry))))
                     simHoliday=null;
                 // v3.6.1 preview pilih scene menyesuaikan kalender,
@@ -1575,13 +1610,23 @@ public final class MainActivity extends Activity {
                 break; }
             case "season":
                 stopYearPlay(true); // v4.0.1 pilihan manual menang
-                simSeason=value.isEmpty()?null:value;
+                // v4.0.40 musim mengikuti negara scene: di
+                // Mercusuar chip semi/gugur/dingin jadi
+                // kemarau/hujan, tidak dua negara sekaligus
+                simSeason=value.isEmpty()?null
+                    :LiveLogic.normalizeSeasonForScene440(
+                        simCountry!=null?simCountry:"KR",value);
+                if(simSeason!=null&&!simSeason.equals(value))
+                    toast("Mercusuar tropis: musim "
+                        +(simSeason.equals("rainy")?"hujan":"kemarau"));
                 // chip musim menyelaraskan slider bulan (tanggal wakil)
                 simMonth=simSeason==null?0
                     :simSeason.equals("spring")?4
                     :simSeason.equals("summer")?7
                     :simSeason.equals("autumn")?10
-                    :simSeason.equals("winter")?1:0;
+                    :simSeason.equals("winter")?1
+                    :simSeason.equals("rainy")?1
+                    :simSeason.equals("dry")?7:0;
                 if(monthSlider!=null)monthSlider.setProgress(simMonth);
                 if(monthLabel!=null)monthLabel.setText(simMonth==0
                     ?"Bulan daun: asli (kalender scene)"
@@ -1611,7 +1656,8 @@ public final class MainActivity extends Activity {
                     :"Override event: "+label);
                 break;
             case "holiday":
-            case "holidayJP": {
+            case "holidayJP":
+            case "holidayID": {
                 // v4.0.25 satu preset hari libur: scene, musim,
                 // bulan daun, jam khas, angin, cuaca+suhu, dan
                 // fase bulan khas menyesuaikan otomatis supaya
@@ -1662,7 +1708,9 @@ public final class MainActivity extends Activity {
                         +(hp==null?"":hp.season.equals("spring")
                             ?"semi":hp.season.equals("summer")
                             ?"panas":hp.season.equals("autumn")
-                            ?"gugur":"dingin")
+                            ?"gugur":hp.season.equals("rainy")
+                            ?"musim hujan":hp.season.equals("dry")
+                            ?"kemarau":"dingin")
                         +" \u00b7 jam "+String.format(Locale.ROOT,
                             "%02d:%02d",(int)previewHour,
                             (int)Math.round((previewHour%1)*60))
@@ -1690,7 +1738,8 @@ public final class MainActivity extends Activity {
         // berdetik-detik beda rasa dengan Reset)
         if(value.isEmpty()&&preview!=null
                 &&(group.equals("country")||group.equals("weather")
-                ||group.equals("holiday")||group.equals("holidayJP")))
+                ||group.equals("holiday")||group.equals("holidayJP")
+                ||group.equals("holidayID")))
             preview.renderer.snapWeatherSmoother();
         refreshSimChips(); invalidatePreview(); scheduleUpdateInfo(120);
     }
@@ -1785,7 +1834,10 @@ public final class MainActivity extends Activity {
                 :simMonth>0?" \u00b7 bulan "+simMonth:"");
             sb.append(simHoliday==null?"":" \u00b7 "
                 +(simHoliday.startsWith("JP:")
-                    ?simHoliday.substring(3):simHoliday));
+                    ?simHoliday.substring(3)
+                    :simHoliday.startsWith("ID:")
+                    ?LiveLogic.indonesiaHolidayName431(
+                        simHoliday.substring(3)):simHoliday));
             sb.append(simEventOverride==null?""
                 :" \u00b7 event "+simEventOverride);
             sb.append(simEclipse?" \u00b7 gerhana bulan"

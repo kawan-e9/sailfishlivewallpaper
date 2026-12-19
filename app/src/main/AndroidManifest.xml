@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="id.wahyu.sailfishwallpaper">
+ <!-- v4.0.33: nama komponen WAJIB lengkap id.wahyu.sailfishwallpaper.*
+      Paket berdampingan .test hanya mengganti package= di salinan build;
+      nama relatif ".MainActivity" ikut jadi .test.MainActivity yang tidak
+      ada di dex -> crash v4.0.32 aplikasi mental saat dibuka. -->
  <uses-permission android:name="android.permission.INTERNET"/>
  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
@@ -9,17 +13,17 @@
  <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
  <uses-feature android:name="android.software.live_wallpaper" android:required="true"/>
  <application android:label="Living Geographic Ambience" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:theme="@style/Theme.Wallpaper" android:allowBackup="false">
-  <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="portrait" android:configChanges="orientation|screenSize|keyboardHidden|fontScale|locale|uiMode|density|screenLayout|smallestScreenSize" android:resizeableActivity="true">
+  <activity android:name="id.wahyu.sailfishwallpaper.MainActivity" android:exported="true" android:screenOrientation="portrait" android:configChanges="orientation|screenSize|keyboardHidden|fontScale|locale|uiMode|density|screenLayout|smallestScreenSize" android:resizeableActivity="true">
    <intent-filter>
     <action android:name="android.intent.action.MAIN"/>
     <category android:name="android.intent.category.LAUNCHER"/>
    </intent-filter>
   </activity>
-  <service android:name=".SailfishWallpaperService" android:exported="true" android:label="Living Geographic Ambience" android:permission="android.permission.BIND_WALLPAPER">
+  <service android:name="id.wahyu.sailfishwallpaper.SailfishWallpaperService" android:exported="true" android:label="Living Geographic Ambience" android:permission="android.permission.BIND_WALLPAPER">
    <intent-filter><action android:name="android.service.wallpaper.WallpaperService"/></intent-filter>
    <meta-data android:name="android.service.wallpaper" android:resource="@xml/wallpaper"/>
   </service>
-  <receiver android:name=".LiveTickReceiver" android:exported="false">
+  <receiver android:name="id.wahyu.sailfishwallpaper.LiveTickReceiver" android:exported="false">
    <intent-filter>
     <action android:name="id.wahyu.sailfishwallpaper.LIVE_TICK"/>
     <action android:name="android.intent.action.BOOT_COMPLETED"/>
@@ -29,9 +33,9 @@
     <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
    </intent-filter>
   </receiver>
-  <service android:name=".LiveJobService" android:exported="true"
+  <service android:name="id.wahyu.sailfishwallpaper.LiveJobService" android:exported="true"
       android:permission="android.permission.BIND_JOB_SERVICE"/>
-  <receiver android:name=".SailfishWidgetProvider" android:exported="true"
+  <receiver android:name="id.wahyu.sailfishwallpaper.SailfishWidgetProvider" android:exported="true"
       android:label="Living Geographic Ambience">
    <intent-filter>
    <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
@@ -43,7 +47,7 @@
   </intent-filter>
    <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_sailfish"/>
   </receiver>
-  <receiver android:name=".SailfishWidgetProvider$WidgetJamMini" android:exported="true"
+  <receiver android:name="id.wahyu.sailfishwallpaper.SailfishWidgetProvider$WidgetJamMini" android:exported="true"
       android:label="Jam Mini 1×1">
    <intent-filter>
    <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
@@ -55,7 +59,7 @@
   </intent-filter>
    <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_jam_mini"/>
   </receiver>
-  <receiver android:name=".SailfishWidgetProvider$WidgetSuhuMini" android:exported="true"
+  <receiver android:name="id.wahyu.sailfishwallpaper.SailfishWidgetProvider$WidgetSuhuMini" android:exported="true"
       android:label="Suhu Mini 1×1">
    <intent-filter>
    <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
@@ -67,7 +71,7 @@
   </intent-filter>
    <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_suhu_mini"/>
   </receiver>
-  <receiver android:name=".SailfishWidgetProvider$WidgetJamCuaca" android:exported="true"
+  <receiver android:name="id.wahyu.sailfishwallpaper.SailfishWidgetProvider$WidgetJamCuaca" android:exported="true"
       android:label="Jam + Cuaca 2×1">
    <intent-filter>
    <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
@@ -79,7 +83,7 @@
   </intent-filter>
    <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_jam_cuaca"/>
   </receiver>
-  <receiver android:name=".SailfishWidgetProvider$WidgetAngin" android:exported="true"
+  <receiver android:name="id.wahyu.sailfishwallpaper.SailfishWidgetProvider$WidgetAngin" android:exported="true"
       android:label="Angin 2×1">
    <intent-filter>
    <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
@@ -91,7 +95,7 @@
   </intent-filter>
    <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_angin"/>
   </receiver>
-  <receiver android:name=".SailfishWidgetProvider$WidgetCuacaDetail" android:exported="true"
+  <receiver android:name="id.wahyu.sailfishwallpaper.SailfishWidgetProvider$WidgetCuacaDetail" android:exported="true"
       android:label="Cuaca Detail 2×2">
    <intent-filter>
    <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
@@ -103,7 +107,7 @@
   </intent-filter>
    <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_cuaca_detail"/>
   </receiver>
-  <receiver android:name=".SailfishWidgetProvider$WidgetMatahariBulan" android:exported="true"
+  <receiver android:name="id.wahyu.sailfishwallpaper.SailfishWidgetProvider$WidgetMatahariBulan" android:exported="true"
       android:label="Matahari + Bulan 2×2">
    <intent-filter>
    <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
@@ -115,7 +119,7 @@
   </intent-filter>
    <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_matahari_bulan"/>
   </receiver>
-  <receiver android:name=".SailfishWidgetProvider$WidgetBarTipis" android:exported="true"
+  <receiver android:name="id.wahyu.sailfishwallpaper.SailfishWidgetProvider$WidgetBarTipis" android:exported="true"
       android:label="Bar Tipis 4×1">
    <intent-filter>
    <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
@@ -127,7 +131,7 @@
   </intent-filter>
    <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_bar_tipis"/>
   </receiver>
-  <receiver android:name=".SailfishWidgetProvider$WidgetHariBesar" android:exported="true"
+  <receiver android:name="id.wahyu.sailfishwallpaper.SailfishWidgetProvider$WidgetHariBesar" android:exported="true"
       android:label="Hari Besar 4×2">
    <intent-filter>
    <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
@@ -139,7 +143,7 @@
   </intent-filter>
    <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_hari_besar"/>
   </receiver>
-  <receiver android:name=".SailfishWidgetProvider$WidgetDashboard" android:exported="true"
+  <receiver android:name="id.wahyu.sailfishwallpaper.SailfishWidgetProvider$WidgetDashboard" android:exported="true"
       android:label="Dashboard 4×3">
    <intent-filter>
    <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
