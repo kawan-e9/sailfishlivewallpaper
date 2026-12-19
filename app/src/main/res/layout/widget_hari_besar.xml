@@ -105,7 +105,9 @@
             android:gravity="center_vertical">
             <TextView
                 android:id="@+id/widget_chip_gps"
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:gravity="center"
                 android:layout_height="wrap_content"
                 android:layout_marginRight="6dp"
                 android:paddingLeft="10dp" android:paddingRight="10dp"
@@ -118,7 +120,9 @@
                 android:maxLines="1"/>
             <TextView
                 android:id="@+id/widget_chip_kr"
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:gravity="center"
                 android:layout_height="wrap_content"
                 android:layout_marginRight="6dp"
                 android:paddingLeft="10dp" android:paddingRight="10dp"
@@ -130,21 +134,10 @@
                 android:textStyle="bold"
                 android:maxLines="1"/>
             <TextView
-                android:id="@+id/widget_chip_jp"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginRight="6dp"
-                android:paddingLeft="10dp" android:paddingRight="10dp"
-                android:paddingTop="4dp" android:paddingBottom="4dp"
-                android:background="@drawable/widget_chip"
-                android:text="Jepang"
-                android:textColor="#D6EAF5"
-                android:textSize="12sp"
-                android:textStyle="bold"
-                android:maxLines="1"/>
-            <TextView
                 android:id="@+id/widget_chip_other"
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:gravity="center"
                 android:layout_height="wrap_content"
                 android:layout_marginRight="6dp"
                 android:paddingLeft="10dp" android:paddingRight="10dp"
@@ -155,8 +148,6 @@
                 android:textSize="12sp"
                 android:textStyle="bold"
                 android:maxLines="1"/>
-            <TextView android:layout_width="0dp" android:layout_height="1dp"
-                android:layout_weight="1"/>
         <TextView
             android:id="@+id/widget_page"
             android:layout_width="wrap_content"

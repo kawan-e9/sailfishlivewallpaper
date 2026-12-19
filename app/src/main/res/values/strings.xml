@@ -1,5 +1,5 @@
 <resources>
- <string name="wallpaper_desc">Living Geographic Ambience: denyut geografis Seoul, kawasan Fuji, dan pesisir Mercusuar yang hidup mengikuti cahaya, cuaca, musim, astronomi, dan hari besar asli.</string>
+ <string name="wallpaper_desc">Living Geographic Ambience: denyut geografis Seoul dan pesisir Mercusuar yang hidup mengikuti cahaya, cuaca, musim, astronomi, dan hari besar asli.</string>
  <color name="ic_bg">#071E33</color>
  <string name="widget_desc">Jam, cuaca live, musim, dan hari besar Living Geographic Ambience</string>
  <string name="widget_desc_jam_mini">Jam dan tanggal ringkas 1x1</string>

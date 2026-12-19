@@ -22,27 +22,28 @@ public final class LiveLogic {
         return "winter";
     }
 
-    /** v3.6.1 kalender PER SCENE: Korea/Jepang selalu 4 musim belahan
-     *  utara menurut bulan kalender negaranya (sakura semi Mar-Mei,
+    /** v3.6.1 kalender PER SCENE: Korea selalu 4 musim belahan
+     *  utara menurut bulan kalendernya (bunga ceri semi Mar-Mei,
      *  panas Jun-Agu, gugur Sep-Nov, dingin Des-Feb; Desember tidak
      *  mekar), walau HP sedang di tropis/belahan selatan atau lanskap
      *  dikunci. v4.0.40 Mercusuar SELALU tropis Indonesia
      *  (hujan Nov-Apr, kemarau Mei-Okt) walau HP Wahyu sedang
      *  di Korea: dulu lintang HP 36,97 membuat Mercusuar
-     *  terdeteksi semi/gugur/dingin dua negara sekaligus. */
+     *  terdeteksi semi/gugur/dingin dua negara sekaligus.
+     *  Kunci lama/asing selain KR diperlakukan Mercusuar. */
     public static String sceneSeasonKey(String key,double lat,int month){
-        if("KR".equals(key)||"JP".equals(key))
+        if("KR".equals(key))
             return seasonKey(37.5,month);
         return seasonKey(0.0,month);
     }
     /** v4.0.40 chip musim dinormalkan per scene: Mercusuar
      *  tidak pernah semi/panas/gugur/dingin (chip empat
-     *  musim dipetakan hujan/kemarau), Korea/Jepang tidak
+     *  musim dipetakan hujan/kemarau), Korea tidak
      *  pernah hujan/kemarau tropis. */
     public static String normalizeSeasonForScene440(
             String key,String season){
         if(season==null)return null;
-        boolean four="KR".equals(key)||"JP".equals(key);
+        boolean four="KR".equals(key);
         if(four){
             if(season.equals("rainy"))return "summer";
             if(season.equals("dry"))return "summer";
@@ -54,19 +55,19 @@ public final class LiveLogic {
         return season;
     }
     /** v4.0.40 callsign simulasi per negara lanskap:
-     *  Mercusuar maskapai Indonesia, bukan JAL/KAL. */
+     *  Korea maskapai Korea, selain itu Mercusuar maskapai
+     *  Indonesia. */
     public static String simCallsign440(String key,int slot){
-        if("JP".equals(key))
-            return slot==1?"ANA105":slot==2?"JNA303":"JAL516";
         if("KR".equals(key))
             return slot==1?"AAR202":slot==2?"JJA303":"KAL901";
         return slot==1?"LNI610":slot==2?"CTV720":"GIA401";
     }
     /** v4.0.40 callsign live hanya tampil bila maskapainya
      *  milik negara lanskap (data pesawat mengikuti scene,
-     *  bukan GPS HP: JAL di atas Korea tidak muncul di
-     *  Mercusuar Indonesia). Kosong/non-maskapai (militer,
-     *  registrasi) tetap boleh tanpa label negara salah. */
+     *  bukan GPS HP: maskapai asing di atas Korea tidak
+     *  muncul di Mercusuar Indonesia). Kosong/non-maskapai
+     *  (militer, registrasi) tetap boleh tanpa label negara
+     *  salah. */
     public static boolean callsignAllowed440(String key,
             String callsign){
         if(callsign==null)return true;
@@ -77,11 +78,8 @@ public final class LiveLogic {
             &&Character.isLetter(pre.charAt(1))
             &&Character.isLetter(pre.charAt(2));
         if(!letters)return true;
-        String list="JP".equals(key)?" JAL ANA JNA SKY ADO SFJ APJ "
-            :"KR".equals(key)?" KAL AAR JJA TWB ABL ESR JNA "
+        String list="KR".equals(key)?" KAL AAR JJA TWB ABL ESR "
             :" GIA LNI BTK CTV SJY IDX TGN NAM PAS ";
-        // JNA hanya Jepang; daftar Korea tanpa JNA
-        if("KR".equals(key))list=" KAL AAR JJA TWB ABL ESR ";
         return list.contains(" "+pre+" ");
     }
     // v4.0.40 klasifikasi bentuk awan (gambar Wahyu):
@@ -118,11 +116,11 @@ public final class LiveLogic {
         if(Float.isNaN(v))return 0f;
         return Math.max(0f,Math.min(1f,v));
     }
-    /** Zona waktu kalender scene: KR Asia/Seoul, JP Asia/Tokyo,
-     *  Mercusuar zona perangkat (null = pakai default perangkat). */
+    /** Zona waktu kalender scene: KR Asia/Seoul, Mercusuar
+     *  (termasuk kunci lama/asing) zona perangkat
+     *  (null = pakai default perangkat). */
     public static String sceneTimeZoneId(String key){
         if("KR".equals(key))return "Asia/Seoul";
-        if("JP".equals(key))return "Asia/Tokyo";
         return null;
     }
 
@@ -130,7 +128,7 @@ public final class LiveLogic {
     /** Satu konteks untuk SEMUA yang bergantung tempat/waktu:
      *  negara, koordinat, zona, saat efemeris, jam scene,
      *  tanggal fenologi, terbit/tenggelam. Renderer tidak lagi
-     *  mencampur lokasi perangkat dengan scene Korea/Jepang. */
+     *  mencampur lokasi perangkat dengan scene Korea. */
     public static final class SceneContext {
         public final String country, timeZoneId;
         public final double lat, lon, tzOffsetHours;
@@ -156,12 +154,10 @@ public final class LiveLogic {
     }
     public static double sceneLat(String key,double deviceLat){
         if("KR".equals(key))return 37.5665;
-        if("JP".equals(key))return 35.6762;
         return sanitizeLat(deviceLat);
     }
     public static double sceneLon(String key,double deviceLon){
         if("KR".equals(key))return 126.9780;
-        if("JP".equals(key))return 139.6503;
         return sanitizeLon(deviceLon);
     }
     /** Terbit/tenggelam jam scene dari tanggal pecahan; rumus
@@ -196,16 +192,16 @@ public final class LiveLogic {
      *  pecahan (kontinu, tanpa lompat batas bulan) > slider
      *  bulan > chip musim > tanggal scene asli. Jam override
      *  pratinjau adalah jam scene; tanpa override jam scene
-     *  asli (Seoul/Tokyo/perangkat) yang dipakai. */
+     *  asli (Seoul/perangkat) yang dipakai. */
     public static SceneContext sceneContext(String key,
             double deviceLat,double deviceLon,double deviceTzOffset,
             long nowMs,double sceneRealHour,int sceneRealDoy,
             double overrideHour,double simDoy,int simMonth,
             String simSeason){
-        String country=("KR".equals(key)||"JP".equals(key))?key:"OTHER";
+        String country="KR".equals(key)?"KR":"OTHER";
         double lat=sceneLat(country,deviceLat);
         double lon=sceneLon(country,deviceLon);
-        double tzOff=("KR".equals(country)||"JP".equals(country))
+        double tzOff="KR".equals(country)
             ?9.0:(Double.isFinite(deviceTzOffset)
                 ?Math.max(-12,Math.min(14,deviceTzOffset)):0);
         if(!Double.isFinite(sceneRealHour))sceneRealHour=12;
@@ -370,13 +366,13 @@ public final class LiveLogic {
     }
 
     /** Keadaan simulasi panel yang bisa disnapshot sebelum
-     *  konteks paksa (Kasagumo/Hwangsa/Embun, bulan istimewa/
+     *  konteks paksa (Hwangsa/Embun, bulan istimewa/
      *  gerhana, hari libur) dan dipulihkan utuh saat "Asli". */
     public static final class SimState {
         public String country, weatherValue="", season, holiday, moonKind;
         public String eventOverride; // v4.0.21 Auto/Off/Major/Minor
         public int weather=-999, cloud=-999, month=0, plane=0;
-        public boolean kasagumo, afterRain, hwangsa, eclipse;
+        public boolean afterRain, hwangsa, eclipse;
         public boolean milkyWay; // v4.0.25 simulasi Bima Sakti
         public double temp, moon=-1, previewHour=-1, yearDoy=-1;
         public double wind=-1; // v4.0.25 simulasi angin
@@ -389,7 +385,7 @@ public final class LiveLogic {
             season=o.season; holiday=o.holiday; moonKind=o.moonKind;
             eventOverride=o.eventOverride;
             weather=o.weather; cloud=o.cloud; month=o.month;
-            plane=o.plane; kasagumo=o.kasagumo;
+            plane=o.plane;
             afterRain=o.afterRain; hwangsa=o.hwangsa;
             eclipse=o.eclipse; milkyWay=o.milkyWay;
             temp=o.temp; moon=o.moon;
@@ -402,7 +398,7 @@ public final class LiveLogic {
                 &&eq(moonKind,o.moonKind)&&eq(eventOverride,o.eventOverride)
                 &&weather==o.weather
                 &&cloud==o.cloud&&month==o.month&&plane==o.plane
-                &&kasagumo==o.kasagumo&&afterRain==o.afterRain
+                &&afterRain==o.afterRain
                 &&hwangsa==o.hwangsa&&eclipse==o.eclipse
                 &&milkyWay==o.milkyWay
                 &&temp==o.temp&&moon==o.moon
@@ -418,7 +414,7 @@ public final class LiveLogic {
      *  musiman, dan fase bulan khas. Memilih chip hari libur
      *  di pengaturan menyesuaikan semuanya otomatis supaya
      *  motif interaktifnya langsung terlihat (bendera berkibar
-     *  sepoi, lampion/balon/drone tenang-sepoi, hanabi malam
+     *  sepoi, lampion/balon/drone tenang-sepoi, kembang api malam
      *  cerah); "Asli" memulihkan snapshot sebelum hari libur.
      *  Angin memakai nilai chip angin (2/14/30) dan awan nilai
      *  chip cuaca (cerah 5, berawan 45, salju 88) supaya
@@ -439,7 +435,7 @@ public final class LiveLogic {
     public static HolidayPreset holidayPreset(String hol){
         if(hol==null)return null;
         switch(hol){
-            // Korea: malam cerah tenang untuk drone/hanabi
+            // Korea: malam cerah tenang untuk drone/kembang api
             case "Malam Tahun Baru":
                 return new HolidayPreset("KR","winter",12,23.92,2,0,5,-3,-1);
             case "Tahun Baru":
@@ -484,40 +480,6 @@ public final class LiveLogic {
                 return new HolidayPreset("KR","winter",12,21,2,0,5,-4,-1);
             case "Natal": // salju ringan, jejak rusa terlihat
                 return new HolidayPreset("KR","winter",12,21,2,71,88,-2,-1);
-            // Jepang
-            case "JP:Omisoka":
-                return new HolidayPreset("JP","winter",12,23.92,2,0,5,-1,-1);
-            case "JP:Shogatsu": case "JP:Seijin no Hi":
-                return new HolidayPreset("JP","winter",1,10,14,2,45,4,-1);
-            case "JP:Setsubun": case "JP:Kenkoku Kinen":
-            case "JP:Tenno Tanjobi":
-                return new HolidayPreset("JP","winter",2,10,14,2,45,6,-1);
-            case "JP:Hinamatsuri": case "JP:Shunbun no Hi":
-            case "JP:Hanami":
-                return new HolidayPreset("JP","spring",3,12,14,0,5,13,-1);
-            case "JP:Showa no Hi": case "JP:Kenpo Kinenbi":
-            case "JP:Midori no Hi": case "JP:Kodomo no Hi":
-                return new HolidayPreset("JP","spring",5,11,14,0,5,20,-1);
-            case "JP:Umi no Hi":
-                return new HolidayPreset("JP","summer",7,12,14,0,5,29,-1);
-            case "JP:Tanabata":
-                return new HolidayPreset("JP","summer",7,21,2,0,5,27,-1);
-            case "JP:Yama no Hi":
-                return new HolidayPreset("JP","summer",8,12,14,2,45,29,-1);
-            case "JP:Obon":
-                return new HolidayPreset("JP","summer",8,21,2,0,5,27,-1);
-            case "JP:Kokumin no Kyujitsu": case "JP:Keiro no Hi":
-            case "JP:Shubun no Hi":
-                return new HolidayPreset("JP","autumn",9,12,14,2,45,24,-1);
-            case "JP:Tsukimi":
-                return new HolidayPreset("JP","autumn",9,21,2,0,5,20,0.5);
-            case "JP:Supotsu no Hi":
-                return new HolidayPreset("JP","autumn",10,12,14,0,5,19,-1);
-            case "JP:Bunka no Hi": case "JP:Shichi-Go-San":
-            case "JP:Kinro Kansha":
-                return new HolidayPreset("JP","autumn",11,12,14,2,45,13,-1);
-            case "JP:Natal":
-                return new HolidayPreset("JP","winter",12,21,2,71,88,1,-1);
             // Indonesia (Mercusuar): tropis hujan/kemarau,
             // suhu hangat, jam khas motif langsung terlihat
             case "ID:MALAM_TAHUN_BARU":
@@ -573,9 +535,9 @@ public final class LiveLogic {
         return new HolidayPreset("KR","summer",8,22.0,2,0,5,26,0);
     }
     /** Cuaca khusus yang memaksa konteks lain. */
-    public static boolean weatherForcesContext(boolean kasagumo,
-            boolean afterRain,boolean hwangsa){
-        return kasagumo||afterRain||hwangsa;
+    public static boolean weatherForcesContext(boolean afterRain,
+            boolean hwangsa){
+        return afterRain||hwangsa;
     }
     /** Pilihan musim/bulan eksplisit sesudah salju: salju tidak
      *  dipertahankan di semi/panas/gugur (salju eksplisit yang
@@ -587,12 +549,11 @@ public final class LiveLogic {
         return snow&&("spring".equals(season)
             ||"summer".equals(season)||"autumn".equals(season));
     }
-    /** Kasagumo hanya Jepang, Hwangsa hanya Korea: pilihan
-     *  negara lain membersihkan cuaca khusus itu. */
+    /** Hwangsa hanya Korea: pilihan negara lain
+     *  membersihkan cuaca khusus itu. */
     public static boolean countryChoiceClearsWeather(String country,
-            boolean kasagumo,boolean hwangsa){
-        return (kasagumo&&!"JP".equals(country))
-            ||(hwangsa&&!"KR".equals(country));
+            boolean hwangsa){
+        return hwangsa&&!"KR".equals(country);
     }
     /** Highlight chip satu sumber kebenaran, termasuk jam. */
     public static boolean simChipSelected(String group,String value,
@@ -608,12 +569,12 @@ public final class LiveLogic {
                 if(value.isEmpty())return s.weather==-999;
                 String[] f=value.split(":");
                 if(f.length<2)return false;
-                boolean k=f.length>3&&f[3].equals("1");
-                boolean a=f.length>4&&f[4].equals("1");
-                boolean h=f.length>5&&f[5].equals("1");
+                // nilai chip: kode:awan:suhu[:embun[:hwangsa]]
+                boolean a=f.length>3&&f[3].equals("1");
+                boolean h=f.length>4&&f[4].equals("1");
                 return (int)parseDoubleSafe(f[0])==s.weather
                     &&(int)parseDoubleSafe(f[1])==s.cloud
-                    &&k==s.kasagumo&&a==s.afterRain
+                    &&a==s.afterRain
                     &&h==s.hwangsa; }
             case "wind": // v4.0.25 chip angin
                 return s.wind<0?value.isEmpty()
@@ -632,7 +593,7 @@ public final class LiveLogic {
             case "eventoverride":
                 return value.equals(s.eventOverride==null
                     ?"":s.eventOverride);
-            case "holiday": case "holidayJP": case "holidayID":
+            case "holiday": case "holidayID":
                 return value.equals(s.holiday==null?"":s.holiday);
             case "lock":
                 return value.equals(lockCountry==null?"":lockCountry);
@@ -653,15 +614,7 @@ public final class LiveLogic {
         try{ return Double.parseDouble(v); }
         catch(Throwable t){ return Double.NaN; }
     }
-    /** Hari Senin ke-n bulan tertentu (hari libur Jepang
-     *  Senin-bergerak: Seijin/Umi/Keiro/Supotsu). Sakamoto. */
-    public static boolean isNthMonday(int y,int mo,int d,
-            int month,int n){
-        if(mo!=month||mo<1||mo>12||d<1||d>31)return false;
-        return dayOfWeek(y,mo,d)==1&&(d-1)/7+1==n;
-    }
-
-    /** Hari dalam seminggu Sakamoto: 0=Minggu .. 6=Sabtu. */
+    /** Hari dalam seminggu: 0=Minggu .. 6=Sabtu. */
     public static int dayOfWeek(int y,int mo,int d){
         if(mo<1||mo>12||d<1||d>31)return -1;
         int[] t={0,3,2,5,0,3,5,1,4,6,2,4};
@@ -690,11 +643,11 @@ public final class LiveLogic {
         int mo=mp<10?mp+3:mp-9;
         return new int[]{mo<=2?y+1:y,mo,d};
     }
-    // ===== v4.0.23 kalender lunisolar astronomi KST/JST =====
+    // ===== v4.0.23 kalender lunisolar astronomi KST =====
     // Tabel lunar/ekuinoks 2026-2028 dibuang: tanggal dihitung
     // dari astronomi, jadi tradisional tidak hilang 2029+.
     // Aturan kalender Korea (KASI): bulan mulai pada hari KST
-    // (UTC+9; JST sama) yang memuat bulan baru (Meeus bab 49,
+    // (UTC+9) yang memuat bulan baru (Meeus bab 49,
     // galat beberapa menit; Delta-T ~1 menit diabaikan), bulan
     // ke-11 memuat Dongji (bujur matahari 270 derajat), tahun
     // 13 bulan -> bulan pertama tanpa junggi (istilah matahari
@@ -718,7 +671,7 @@ public final class LiveLogic {
         double lon=(l0+c-0.00569-0.00478*Math.sin(omega))%360.0;
         return lon<0?lon+360.0:lon;
     }
-    /** Hari (skala daysFromCivil) di KST/JST saat matahari
+    /** Hari (skala daysFromCivil) di KST saat matahari
      *  mencapai bujur target; approxMo/approxD tebakan awal
      *  dalam +-10 hari. Iterasi Newton laju ~0,9856 deg/hari. */
     public static long solarTermDay(int y,double lon,
@@ -844,63 +797,6 @@ public final class LiveLogic {
             int lm,int ld){
         return daysFromCivil(y,mo,d)==koreanLunarDateDay(y,lm,ld);
     }
-    /** Nama visual libur NASIONAL Jepang saja (tanpa tradisional,
-     *  Shogatsu hanya 1 Jan) untuk hitung pengganti/warga. */
-    public static String japanNationalName(int y,int mo,int d){
-        String md=mo+"-"+d;
-        if(md.equals("1-1"))return "Shogatsu";
-        if(isNthMonday(y,mo,d,1,2))return "Seijin no Hi";
-        if(md.equals("2-11"))return "Kenkoku Kinen";
-        if(md.equals("2-23"))return "Tenno Tanjobi";
-        if(daysFromCivil(y,mo,d)==solarTermDay(y,0,3,20))
-            return "Shunbun no Hi";
-        if(md.equals("4-29"))return "Showa no Hi";
-        if(md.equals("5-3"))return "Kenpo Kinenbi";
-        if(md.equals("5-4"))return "Midori no Hi";
-        if(md.equals("5-5"))return "Kodomo no Hi";
-        if(isNthMonday(y,mo,d,7,3))return "Umi no Hi";
-        if(md.equals("8-11"))return "Yama no Hi";
-        if(isNthMonday(y,mo,d,9,3))return "Keiro no Hi";
-        if(daysFromCivil(y,mo,d)==solarTermDay(y,180,9,23))
-            return "Shubun no Hi";
-        if(isNthMonday(y,mo,d,10,2))return "Supotsu no Hi";
-        if(md.equals("11-3"))return "Bunka no Hi";
-        if(md.equals("11-23"))return "Kinro Kansha";
-        return null;
-    }
-    /** v3.9.1 furikae kyujitsu + kokumin no kyujitsu: nama Nager
-     *  "Substitute/Citizen's Holiday" kehilangan asal liburnya,
-     *  jadi dihitung dari kalender: Minggu libur nasional ->
-     *  hari non-libur berikutnya memakai nama asal (rantai
-     *  3-5 Mei dilompati); hari kerja terjepit dua libur
-     *  nasional -> Kokumin no Kyujitsu. */
-    public static String japanSubstituteName(int y,int mo,int d){
-        if(japanNationalName(y,mo,d)!=null)return null;
-        long today=daysFromCivil(y,mo,d);
-        for(int back=1;back<=6;back++){
-            int[] dt=civilFromDays(today-back);
-            String origin=japanNationalName(dt[0],dt[1],dt[2]);
-            if(origin==null)continue;
-            if(dayOfWeek(dt[0],dt[1],dt[2])!=0)continue;
-            boolean chain=true;
-            for(int k=back-1;k>=1;k--){
-                int[] mid=civilFromDays(today-k);
-                if(japanNationalName(mid[0],mid[1],mid[2])==null){
-                    chain=false; break;
-                }
-            }
-            if(chain)return origin;
-        }
-        int dow=dayOfWeek(y,mo,d);
-        if(dow>=1&&dow<=5){
-            int[] prev=civilFromDays(today-1);
-            int[] next=civilFromDays(today+1);
-            if(japanNationalName(prev[0],prev[1],prev[2])!=null
-                    &&japanNationalName(next[0],next[1],next[2])!=null)
-                return "Kokumin no Kyujitsu";
-        }
-        return null;
-    }
     /** v3.9.1 satu aturan resolusi nama hari besar untuk
      *  renderer + panel: live dikenal didahulukan, live tak
      *  dikenal (substitute/citizen mentah) tidak menutupi
@@ -912,11 +808,9 @@ public final class LiveLogic {
         // itu + nama live dikenal dinilai bersama, yang
         // prioritasnya tertinggi menang, jadi tabrakan tanggal
         // (mis. Chuseok vs Gaecheonjeol 3 Okt 2028) tidak
-        // pernah menghasilkan dua tema. Jepang tetap aturan lama.
+        // pernah menghasilkan dua tema.
         if("KR".equals(key))
             return resolveKoreaHoliday(y,mo,d,liveVisual);
-        if(liveVisual!=null&&"JP".equals(key)
-                &&isJapanHolidayName(liveVisual))return liveVisual;
         String table=holidayTableName(key,y,mo,d);
         if(table!=null)return table;
         // v4.0.23 audit: nama live tak dikenal (substitute
@@ -925,7 +819,8 @@ public final class LiveLogic {
         return eventTier(key,liveVisual)>0?liveVisual:null;
     }
     /** Tabel hari besar cadangan per scene (live Nager.Date tetap
-     *  didahulukan). Mercusuar tidak punya hari besar KR/JP. */
+     *  didahulukan). Mercusuar tidak punya hari besar Korea;
+     *  kunci lama/asing selain OTHER/GLOBAL = null. */
     public static String holidayTableName(String key,int y,int mo,int d){
         String md=mo+"-"+d;
         if("KR".equals(key)){
@@ -934,58 +829,11 @@ public final class LiveLogic {
             // tertinggi (koreaHolidayPriority).
             return pickKoreaHoliday(koreaHolidayCandidates(y,mo,d));
         }
-        if("JP".equals(key)){
-            // v3.9.0 semua hari libur nasional + tradisional
-            // Jepang. Urutan nasional dulu, lalu tradisional,
-            // supaya tabrakan tanggal dimenangkan nasionalnya.
-            // Hari Senin-bergerak dihitung dari y/mo/d (Sakamoto),
-            // ekuinoks + Tsukimi (lunar 8/15) dihitung astronomi
-            // v4.0.23, tanpa tabel yang kedaluwarsa.
-            // Live Nager.Date tetap didahulukan renderer.
-            if(mo==1&&d>=1&&d<=3)return "Shogatsu";
-            if(isNthMonday(y,mo,d,1,2))return "Seijin no Hi";
-            if(md.equals("2-11"))return "Kenkoku Kinen";
-            if(md.equals("2-23"))return "Tenno Tanjobi";
-            if(daysFromCivil(y,mo,d)==solarTermDay(y,0,3,20))
-                return "Shunbun no Hi";
-            if(md.equals("4-29"))return "Showa no Hi";
-            if(md.equals("5-3"))return "Kenpo Kinenbi";
-            if(md.equals("5-4"))return "Midori no Hi";
-            if(md.equals("5-5"))return "Kodomo no Hi";
-            if(isNthMonday(y,mo,d,7,3))return "Umi no Hi";
-            if(md.equals("8-11"))return "Yama no Hi";
-            if(isNthMonday(y,mo,d,9,3))return "Keiro no Hi";
-            if(daysFromCivil(y,mo,d)==solarTermDay(y,180,9,23))
-                return "Shubun no Hi";
-            if(isNthMonday(y,mo,d,10,2))return "Supotsu no Hi";
-            if(md.equals("11-3"))return "Bunka no Hi";
-            if(md.equals("11-23"))return "Kinro Kansha";
-            // v3.9.1 pengganti/warga sesudah nasional, sebelum
-            // tradisional (6 Mei 2026 Golden Week, 22 Sep 2026
-            // Kokumin, 22 Mar 2027 Shunbun).
-            String sub=japanSubstituteName(y,mo,d);
-            if(sub!=null)return sub;
-            // Tradisional: Omisoka, Setsubun, Hinamatsuri,
-            // Hanami (jendela mekar akhir Mar-awal Apr),
-            // Tanabata, Obon, Tsukimi, Shichi-Go-San, Natal
-            // (illumination, bukan libur nasional Jepang).
-            if(md.equals("12-31"))return "Omisoka";
-            if(daysFromCivil(y,mo,d)==solarTermDay(y,315,2,4)-1)
-                return "Setsubun"; // sehari sebelum Risshun
-            if(md.equals("3-3"))return "Hinamatsuri";
-            if((mo==3&&d>=28)||(mo==4&&d<=6))return "Hanami";
-            if(md.equals("7-7"))return "Tanabata";
-            if(mo==8&&d>=13&&d<=16)return "Obon";
-            if(isKoreanLunarDate(y,mo,d,8,15))return "Tsukimi";
-            if(md.equals("11-15"))return "Shichi-Go-San";
-            if(md.equals("12-25"))return "Natal";
-            return null;
-        }
         if("OTHER".equals(key)){
             // v4.0.32 Mercusuar = pesisir Indonesia: hari
             // libur Indonesia (Masehi+Hijriyah hisab) menang,
             // peringatan maritim MINOR di bawahnya, tidak
-            // bocor hari KR/JP.
+            // bocor hari Korea.
             String idName=indonesiaHolidayName431(
                 indonesiaHoliday431(y,mo,d));
             if(idName!=null)return idName;
@@ -1025,42 +873,7 @@ public final class LiveLogic {
         return 3;
     }
 
-    /** Alpha kasagumo dari riwayat hujan (logika v3.4.3, dipindah
-     *  apa adanya agar teruji): penuh 0-120 mnt sesudah hujan reda,
-     *  memudar 121-180 mnt, pemicu sekunder lembap berawan, hilang
-     *  saat badai/hujan deras. */
-    public static float kasagumoAlpha(int minutesSinceRainEnd,boolean rainingNow,
-            int humidity,int cloudCover,int codeNow){
-        float alpha=0f;
-        if(!rainingNow&&minutesSinceRainEnd>=0){
-            if(minutesSinceRainEnd<=120)alpha=1f;
-            else if(minutesSinceRainEnd<=180)
-                alpha=1f-(minutesSinceRainEnd-120)/60f*0.65f;
-        }
-        if(!rainingNow&&humidity>=75&&cloudCover>=50&&cloudCover<=92)
-            alpha=Math.max(alpha,0.65f);
-        // v3.8.0 audit: salju juga menghilangkan kasagumo di jalur
-        // alpha lokal ini (jalur ramalan Fuji + renderer sudah
-        // begitu; panel/renderer harus konsisten).
-        if(codeNow>=95||codeNow==65||codeNow==67||codeNow==82
-                ||isSnowCode(codeNow))alpha=0f;
-        return alpha;
-    }
-    /** v3.8.0 alpha kasagumo EFEKTIF yang benar-benar digambar:
-     *  semi/gugur penuh, panas tipis 0,35, dingin tidak ada;
-     *  salju/badai/hujan deras hilang. Dipakai renderer DAN panel
-     *  supaya panel tidak bilang kasagumo tampil saat visualnya
-     *  sebenarnya disembunyikan musim/salju. */
-    public static float kasagumoEffectiveAlpha(float alpha,String season,
-            int weatherCode){
-        float a=(float)clamp(alpha,0,1,0);
-        float seasonF=("spring".equals(season)||"autumn".equals(season))?1f
-            :"summer".equals(season)?0.35f:0f;
-        if(isSnowCode(weatherCode)||weatherCode>=95||weatherCode==65
-                ||weatherCode==67||weatherCode==82)return 0f;
-        return a*seasonF;
-    }
-    /** v3.8.0 throttle sumber tambahan (kasagumo/AQI Seoul/JMA/
+    /** v3.8.0 throttle sumber tambahan (AQI Seoul/
      *  METAR/Kp/hari libur/geocoder/lokasi): jatuh tempo bila belum
      *  pernah, interval lewat, ATAU timestamp terakhir jauh di masa
      *  depan (jam HP mundur / zona berubah dulu mengunci throttle
@@ -1073,25 +886,22 @@ public final class LiveLogic {
         return nowMs-lastTryMs>=intervalMs;
     }
     /** v3.8.0 deteksi scene dari kode negara geocoder + koordinat.
-     *  Kode KR/JP didahulukan, kode lain = Mercusuar. Tanpa kode,
-     *  kotak wilayah diperketat dari kotak raksasa lama yang salah
-     *  mengira Fukuoka (Kyushu) sebagai Korea dan Vladivostok/
-     *  pesisir Tiongkok sebagai Jepang. Urutan: Kyushu/Shikoku/
-     *  Okinawa (JP) -> Korea -> Honshu/Hokkaido (JP) -> Mercusuar. */
+     *  Hanya kode KR / koordinat Korea (termasuk Jeju +
+     *  Ulleungdo) yang jadi scene Korea; kode lain (termasuk
+     *  kunci lama) dan koordinat lain = Mercusuar. Kotak
+     *  pesisir seberang Selat Korea dikeluarkan lebih dulu
+     *  supaya daratan seberang tidak terbaca Korea. */
     public static String detectedCountryKey(String code,double lat,
             double lon){
-        if("KR".equals(code)||"JP".equals(code))return code;
+        if("KR".equals(code))return "KR";
         if(code!=null&&!code.isEmpty())return "OTHER";
         if(Double.isNaN(lat)||Double.isInfinite(lat)
                 ||Double.isNaN(lon)||Double.isInfinite(lon))return "OTHER";
-        // Kyushu/Shikoku/Chugoku barat + Okinawa/Ryukyu
-        if(lat>=30.9&&lat<=34.8&&lon>=129.0&&lon<=134.8)return "JP";
-        if(lat>=24.0&&lat<=28.5&&lon>=122.9&&lon<=131.5)return "JP";
-        // Korea (termasuk Jeju + Ulleungdo), bukan Kyushu
+        if(lat>=30.9&&lat<=34.8&&lon>=129.0&&lon<=134.8)
+            return "OTHER";
+        // Korea (termasuk Jeju + Ulleungdo)
         if(lat>=33.0&&lat<=39.9&&lon>=124.6&&lon<=130.0)return "KR";
         if(lat>=37.3&&lat<=37.7&&lon>=130.7&&lon<=131.0)return "KR";
-        // Honshu/Hokkaido (Matsue s.d. Kushiro), bukan Vladivostok
-        if(lat>=34.0&&lat<=45.6&&lon>=132.5&&lon<=146.0)return "JP";
         return "OTHER";
     }
 
@@ -1277,52 +1087,26 @@ public final class LiveLogic {
         return d[i];
     }
     // ===== v3.5.7 sumber tambahan (murni, teruji) =====
-    /** Kelas cuaca JMA (kode 100-an cerah, 200 mendung, 300 hujan,
-     *  400 salju) untuk silang-periksa kasagumo Fuji. */
-    public static String jmaClass(int code){
-        if(code>=100&&code<200)return "cerah";
-        if(code>=200&&code<300)return "mendung";
-        if(code>=300&&code<400)return "hujan";
-        if(code>=400&&code<500)return "salju";
-        return "tidak tahu";
-    }
     /** Kaki (adsb.fi alt_baro) -> meter; <=0 = tidak diketahui. */
     public static float feetToMeters(double feet){
         if(Double.isNaN(feet)||Double.isInfinite(feet)||feet<=0)return -1f;
         return (float)(feet*0.3048);
     }
-    /** Nama hari libur Nager.Date -> nama visual PER SCENE: nama yang
-     *  sama tidak tertukar negara (Children's Day JP = Golden Week,
-     *  KR = Hari Anak; Liberation KR saja, dst). */
+    /** Nama hari libur Nager.Date -> nama visual PER SCENE:
+     *  nama yang sama tidak tertukar negara. Kunci lama/asing
+     *  selain KR/OTHER/GLOBAL tidak menghasilkan event. */
     public static String holidayVisualNameFor(String key,String name){
         if(name==null||name.isEmpty())return null;
-        if("JP".equals(key)){
-            if(name.contains("New Year"))return "Shogatsu";
-            if(name.contains("Constitution"))return "Kenpo Kinenbi";
-            if(name.contains("Greenery"))return "Midori no Hi";
-            if(name.contains("Children"))return "Kodomo no Hi";
-            if(name.contains("Coming of Age"))return "Seijin no Hi";
-            if(name.contains("Foundation"))return "Kenkoku Kinen";
-            if(name.contains("Emperor"))return "Tenno Tanjobi";
-            if(name.contains("Vernal Equinox"))return "Shunbun no Hi";
-            if(name.contains("Showa"))return "Showa no Hi";
-            if(name.contains("Marine"))return "Umi no Hi";
-            if(name.contains("Mountain"))return "Yama no Hi";
-            if(name.contains("Respect for the Aged"))return "Keiro no Hi";
-            if(name.contains("Autumnal Equinox"))return "Shubun no Hi";
-            if(name.contains("Sports"))return "Supotsu no Hi";
-            if(name.contains("Culture"))return "Bunka no Hi";
-            if(name.contains("Labour Thanksgiving")
-                    ||name.contains("Labor Thanksgiving"))
-                return "Kinro Kansha";
-        }
         if("KR".equals(key)){
             if(name.contains("Independence Movement"))return "Samiljeol";
             if(name.contains("Buddha"))return "Buddha";
             if(name.contains("Memorial"))return "Hyeonchungil";
             if(name.contains("National Foundation"))return "Gaecheonjeol";
+            return holidayVisualName(name);
         }
-        return holidayVisualName(name);
+        if("OTHER".equals(key)||"GLOBAL".equals(key))
+            return holidayVisualName(name);
+        return null;
     }
     /** Nama hari libur Nager.Date -> nama visual yang sudah ada. */
     public static String holidayVisualName(String name){
@@ -1346,75 +1130,7 @@ public final class LiveLogic {
         return "lain";
     }
 
-    // ===== v3.5.9 adapter provider alternatif (murni, teruji) =====
-    /** Ikon Visual Crossing -> kode WMO renderer. */
-    public static int visualCrossingIconToWmo(String icon){
-        if(icon==null)return 3;
-        String b=icon.toLowerCase(java.util.Locale.ROOT);
-        if(b.contains("thunder"))return 95;
-        if(b.contains("snow"))return b.contains("showers")?85:73;
-        if(b.contains("rain"))return b.contains("showers")?81:63;
-        if(b.contains("fog"))return 45;
-        if(b.contains("wind"))return 2;
-        if(b.equals("clear-day")||b.equals("clear-night"))return 0;
-        if(b.contains("partly-cloudy"))return 2;
-        if(b.contains("cloudy"))return 3;
-        return 3;
-    }
-    /** Kode cuaca Tomorrow.io -> WMO. */
-    public static int tomorrowCodeToWmo(int code){
-        switch(code){
-            case 1000: return 0; case 1100: return 1;
-            case 1101: return 2; case 1102: case 1001: return 3;
-            case 2000: case 2100: return 45;
-            case 4000: return 51; case 4200: return 61;
-            case 4001: return 63; case 4201: return 65;
-            case 5000: return 73; case 5100: return 71;
-            case 5001: return 75; case 5101: return 75;
-            case 6000: case 6200: return 66; case 6001: case 6201: return 67;
-            case 7000: case 7101: case 7102: return 77;
-            case 8000: return 95;
-            default: return 3;
-        }
-    }
-    /** Kode kondisi WeatherAPI.com -> WMO (subset umum). */
-    public static int weatherApiCodeToWmo(int code){
-        switch(code){
-            case 1000: return 0; case 1003: return 2;
-            case 1006: case 1009: return 3;
-            case 1030: case 1135: case 1147: return 45;
-            case 1063: case 1180: case 1183: return 61;
-            case 1186: case 1189: return 63;
-            case 1192: case 1195: case 1243: case 1246: return 65;
-            case 1069: case 1204: case 1207: return 66;
-            case 1072: case 1168: case 1171: case 1198: case 1201: return 67;
-            case 1150: case 1153: return 51;
-            case 1066: case 1210: case 1213: case 1255: return 71;
-            case 1216: case 1219: return 73;
-            case 1222: case 1225: case 1258: return 75;
-            case 1114: case 1117: case 1237: return 77;
-            case 1249: case 1252: return 66;
-            case 1261: case 1264: return 77;
-            case 1087: case 1273: case 1276: case 1279: case 1282: return 95;
-            default: return 3;
-        }
-    }
-    /** Ikon AccuWeather (1-44) -> WMO (subset umum). */
-    public static int accuWeatherIconToWmo(int icon){
-        if(icon==1||icon==2||icon==33||icon==34)return 0;
-        if(icon==3||icon==4||icon==35||icon==36)return 1;
-        if(icon==5||icon==6||icon==7||icon==8||icon==38)return 3;
-        if(icon==11)return 45;
-        if(icon==12||icon==13||icon==39)return 61;
-        if(icon==14||icon==18||icon==40)return 63;
-        if(icon==15||icon==16||icon==17||icon==41||icon==42)return 95;
-        if(icon==19||icon==20||icon==43)return 71;
-        if(icon==21||icon==22||icon==44)return 73;
-        if(icon==23)return 75;
-        if(icon==24||icon==25||icon==26||icon==29)return 66;
-        if(icon==32)return 2;
-        return 3;
-    }
+    // ===== provider cuaca gratis tanpa key (murni, teruji) =====
     /** Teks singkat NOAA/NWS -> WMO. */
     public static int noaaTextToWmo(String text){
         if(text==null)return 3;
@@ -1584,7 +1300,7 @@ public final class LiveLogic {
         if(mil)return AC_MIL_CARGO;
         if(altitudeM>0&&altitudeM<3000)return AC_TURBOPROP;
         if(call.length()<=5||call.contains("-"))return AC_SMALL;
-        if(altitudeM>8000&&inList(pre,"KAL JAL ANA SIA GIA UAE"
+        if(altitudeM>8000&&inList(pre,"KAL SIA GIA UAE"
                 +" QTR CPA EVA THA MAS DLH AFR BAW"))return AC_WIDE;
         return AC_COMPACT;
     }
@@ -2022,11 +1738,11 @@ public final class LiveLogic {
                 return true;
             // v4.0.36 koreksi Wahyu: Tahun Baru TIDAK pakai
             // lampion (dahan maupun jalur) — cukup drone
-            // countdown + hanabi. Lampu jalur tetap menyala.
+            // countdown + kembang api. Lampu jalur tetap menyala.
             default: return false;
         }
     }
-    /** Lampion gantung di dahan sakura kiri atas (ranting
+    /** Lampion gantung di dahan bunga ceri kiri atas (ranting
      *  magpie): tampil hanya saat perayaan lampion aktif,
      *  sama seperti lampion tiang jalur; hari biasa mati
      *  total. Seollal memakai lampion kotak khasnya. */
@@ -2098,12 +1814,6 @@ public final class LiveLogic {
                 default: return isKoreaHolidayName(name)?1:0;
             }
         }
-        if("JP".equals(scene)){
-            switch(name){
-                case "Shogatsu": case "Obon": return 2;
-                default: return isJapanHolidayName(name)?1:0;
-            }
-        }
         if("OTHER".equals(scene)){
             if("Hari Mercusuar".equals(name)
                     ||"Hari Pelaut".equals(name))return 1;
@@ -2136,7 +1846,7 @@ public final class LiveLogic {
      *  hanya diterima bila memang event scene itu. */
     public static String resolveSceneEvent(String scene,int y,
             int mo,int d,String liveVisual){
-        if("KR".equals(scene)||"JP".equals(scene))
+        if("KR".equals(scene))
             return resolveHolidayName(scene,y,mo,d,liveVisual);
         String table=holidayTableName(scene,y,mo,d);
         if(table!=null)return table;
@@ -2193,15 +1903,15 @@ public final class LiveLogic {
         if(mode==null)return null;
         if("MAJOR".equals(mode)){
             if("KR".equals(scene))return "Chuseok";
-            if("JP".equals(scene))return "Obon";
             if("OTHER".equals(scene))return "Hari Mercusuar";
-            return "Tahun Baru";
+            if("GLOBAL".equals(scene))return "Tahun Baru";
+            return null;
         }
         if("MINOR".equals(mode)){
             if("KR".equals(scene))return "Dongji";
-            if("JP".equals(scene))return "Tanabata";
             if("OTHER".equals(scene))return "Hari Pelaut";
-            return "Malam Tahun Baru";
+            if("GLOBAL".equals(scene))return "Malam Tahun Baru";
+            return null;
         }
         return null;
     }
@@ -2264,7 +1974,7 @@ public final class LiveLogic {
     }
     /** Intensitas kembang api tahun baru (koreksi Wahyu v3.8.4):
      *  interval 23.00 31 Desember sampai 01.00 1 Januari.
-     *  23.00 mulai kecil, makin ramai, PUNCAK hanabi besar tepat
+     *  23.00 mulai kecil, makin ramai, PUNCAK kembang api besar tepat
      *  jam 00.00, lalu mereda sampai 01.00 berhenti. Di luar
      *  interval itu tidak ada. month 1..12, hour jam Seoul. */
     public static double fireworksIntensity(int month,int day,double hour){
@@ -2280,8 +1990,8 @@ public final class LiveLogic {
     /** Urutan pergantian tahun (koreksi Wahyu): 23.59.50
      *  countdown drone 10..1 (satu angka per detik), tepat
      *  00.00 drone "새해 복 많이 받으세요 [tahun]년", lalu roket
-     *  hanabi raksasa meluncur dan meledak. Interval hanabi
-     *  23.00-01.00 dipertahankan; hanabi biasa jeda sesaat
+     *  kembang api raksasa meluncur dan meledak. Interval kembang api
+     *  23.00-01.00 dipertahankan; kembang api biasa jeda sesaat
      *  selama countdown + awal ucapan supaya urutannya jelas.
      *  Simulasi panel: siklus 20 detik urutan yang sama. */
     public static int newYearCountdown(int month,int day,double hour,
@@ -2296,7 +2006,7 @@ public final class LiveLogic {
         return 10-(int)(sec-86390.0);
     }
     /** Fade ucapan drone sesudah countdown: asli 00.00.00-
-     *  00.00.09 (muncul bertahap, penuh, memudar saat hanabi
+     *  00.00.09 (muncul bertahap, penuh, memudar saat kembang api
      *  raksasa meledak); simulasi detik 10-19 siklus. */
     public static double newYearHappyFade(int month,int day,double hour,
                                           boolean sim,long nowMs){
@@ -2314,7 +2024,7 @@ public final class LiveLogic {
         f=Math.max(0,Math.min(1,f));
         return f*f*(3-2*f);
     }
-    /** Progres hanabi raksasa sesudah ucapan: 0..1 selama
+    /** Progres kembang api raksasa sesudah ucapan: 0..1 selama
      *  00.00.03-00.00.10 (roket meluncur lalu meledak besar);
      *  simulasi detik 13-20. -1 = belum/sudah lewat. */
     public static double newYearGrandProgress(int month,int day,
@@ -2331,9 +2041,9 @@ public final class LiveLogic {
         }
         return t/7.0;
     }
-    /** Hanabi biasa jeda selama countdown + ucapan awal
+    /** Kembang api biasa jeda selama countdown + ucapan awal
      *  (23.59.50-00.00.03) supaya drone terbaca; sesudah
-     *  itu hanabi raksasa + interval 23-01 lanjut seperti
+     *  itu kembang api raksasa + interval 23-01 lanjut seperti
      *  biasa. Simulasi: jeda detik 0-13 siklus. */
     public static boolean newYearFireworksPaused(int month,int day,
             double hour,boolean sim,long nowMs){
@@ -2373,90 +2083,6 @@ public final class LiveLogic {
             case "Baekjung": return "\ubc31\uc911";
             case "Jungyangjeol": return "\uc911\uc591\uc808";
             case "Dongji": return "\ub3d9\uc9c0";
-            default: return null;
-        }
-    }
-    // ===== v3.9.0 hari libur Jepang (logika murni) =====
-    /** Nama visual hari libur/tradisional Jepang yang dikenal
-     *  renderer; nama live lain (substitute/bank holiday) tidak
-     *  menutupi hari tradisional dari tabel. */
-    public static boolean isJapanHolidayName(String name){
-        if(name==null)return false;
-        switch(name){
-            case "Shogatsu": case "Seijin no Hi":
-            case "Kenkoku Kinen": case "Tenno Tanjobi":
-            case "Shunbun no Hi": case "Showa no Hi":
-            case "Golden Week": case "Kenpo Kinenbi":
-            case "Midori no Hi": case "Kodomo no Hi":
-            case "Kokumin no Kyujitsu":
-            case "Umi no Hi":
-            case "Yama no Hi": case "Keiro no Hi":
-            case "Shubun no Hi": case "Supotsu no Hi":
-            case "Bunka no Hi": case "Kinro Kansha":
-            case "Omisoka": case "Setsubun":
-            case "Hinamatsuri": case "Hanami":
-            case "Tanabata": case "Obon": case "Tsukimi":
-            case "Shichi-Go-San": case "Natal":
-                return true;
-            default: return false;
-        }
-    }
-    /** Hari kibar bendera Hinomaru Jepang: hari libur nasional
-     *  saja, tiang kecil foreground jauh dari torii, tidak
-     *  setengah tiang. Tradisional tanpa bendera. */
-    public static boolean isJapanFlagDay(String name){
-        if(name==null)return false;
-        switch(name){
-            case "Shogatsu": case "Seijin no Hi":
-            case "Kenkoku Kinen": case "Tenno Tanjobi":
-            case "Shunbun no Hi": case "Showa no Hi":
-            case "Golden Week": case "Kenpo Kinenbi":
-            case "Midori no Hi": case "Kodomo no Hi":
-            case "Kokumin no Kyujitsu": case "Umi no Hi":
-            case "Yama no Hi": case "Keiro no Hi":
-            case "Shubun no Hi": case "Supotsu no Hi":
-            case "Bunka no Hi": case "Kinro Kansha":
-                return true;
-            default: return false;
-        }
-    }
-    /** Nama PENDEK hari libur Jepang dalam huruf Jepang
-     *  (kanji/kana) di bawah asap/kode penerbangan pesawat,
-     *  pudar seukuran kode penerbangan seperti Korea v3.8.6.
-     *  null = bukan hari libur Jepang dikenal. */
-    public static String japaneseGreeting(String name){
-        if(name==null)return null;
-        switch(name){
-            case "Shogatsu": return "\u6b63\u6708";
-            case "Seijin no Hi": return "\u6210\u4eba\u306e\u65e5";
-            case "Kenkoku Kinen": return "\u5efa\u56fd\u8a18\u5ff5\u65e5";
-            case "Tenno Tanjobi": return "\u5929\u7687\u8a95\u751f\u65e5";
-            case "Shunbun no Hi": return "\u6625\u5206\u306e\u65e5";
-            case "Showa no Hi": return "\u662d\u548c\u306e\u65e5";
-            case "Golden Week":
-                return "\u30b4\u30fc\u30eb\u30c7\u30f3\u30a6\u30a3\u30fc\u30af";
-            case "Kenpo Kinenbi":
-                return "\u61b2\u6cd5\u8a18\u5ff5\u65e5";
-            case "Midori no Hi": return "\u307f\u3069\u308a\u306e\u65e5";
-            case "Kodomo no Hi": return "\u3053\u3069\u3082\u306e\u65e5";
-            case "Kokumin no Kyujitsu":
-                return "\u56fd\u6c11\u306e\u4f11\u65e5";
-            case "Umi no Hi": return "\u6d77\u306e\u65e5";
-            case "Yama no Hi": return "\u5c71\u306e\u65e5";
-            case "Keiro no Hi": return "\u656c\u8001\u306e\u65e5";
-            case "Shubun no Hi": return "\u79cb\u5206\u306e\u65e5";
-            case "Supotsu no Hi": return "\u30b9\u30dd\u30fc\u30c4\u306e\u65e5";
-            case "Bunka no Hi": return "\u6587\u5316\u306e\u65e5";
-            case "Kinro Kansha": return "\u52e4\u52b4\u611f\u8b1d\u306e\u65e5";
-            case "Omisoka": return "\u5927\u6656\u65e5";
-            case "Setsubun": return "\u7bc0\u5206";
-            case "Hinamatsuri": return "\u3072\u306a\u796d\u308a";
-            case "Hanami": return "\u82b1\u898b";
-            case "Tanabata": return "\u4e03\u5915";
-            case "Obon": return "\u304a\u76c6";
-            case "Tsukimi": return "\u5341\u4e94\u591c";
-            case "Shichi-Go-San": return "\u4e03\u4e94\u4e09";
-            case "Natal": return "\u30af\u30ea\u30b9\u30de\u30b9";
             default: return null;
         }
     }
@@ -2545,14 +2171,12 @@ public final class LiveLogic {
         if(path!=null){
             if(path.contains("branch"))frac=0.92;
             else if(path.contains("tree-"))frac=0.50;
-            else if(path.contains("toro"))frac=0.34;
             else if(path.contains("magpie-fly"))frac=0.20;
             else if(path.contains("magpie"))frac=0.24;
-            else if(path.contains("blekok"))frac=0.13;
             else if(path.contains("gull"))frac=0.10;
             else if(path.contains("sailboat"))frac=0.20;
             else if(path.contains("santa"))frac=0.42;
-            else if(path.contains("sakura"))frac=0.08;
+            else if(path.contains("cherry"))frac=0.08;
         }
         int w=decodeNeedW(targetW);
         return Math.max(96,Math.min(1600,(int)Math.round(w*frac)));
@@ -2934,7 +2558,7 @@ public final class LiveLogic {
         return 6;
     }
     // ===== v3.9.4 fenologi daun per bulan (permintaan Wahyu) =====
-    // Daun hidup mengikuti tanggal scene (KR/JP), bukan lompat
+    // Daun hidup mengikuti tanggal scene Korea, bukan lompat
     // 4 musim: akhir dingin kuncup kecil -> mekar -> kelopak
     // gugur (makin deras kena hujan) -> daun muda -> hijau pekat
     // puncak panas -> warna gugur sedikit demi sedikit -> daun
@@ -3091,7 +2715,7 @@ public final class LiveLogic {
         return (int)d-MONTH_START_DOY[monthOfDoy(d)-1]+1;
     }
     /** Kunci musim 4 musim dari tanggal pecahan, untuk palet
-     *  langit/binatang scene Korea/Jepang selama putar tahun. */
+     *  langit/binatang scene Korea selama putar tahun. */
     public static String seasonKeyOfDoy(double doy){
         int m=monthOfDoy(doy);
         return m>=3&&m<=5?"spring":m>=6&&m<=8?"summer"
@@ -3107,7 +2731,7 @@ public final class LiveLogic {
      *  tengah; tenggelam kebalikannya. Belahan selatan
      *  layar menghadap utara: timur kanan, barat kiri.
      *  Rentang 270 derajat = lebar busur terbit-
-     *  tenggelam terlebar di lintang Korea/Jepang. */
+     *  tenggelam terlebar di lintang Korea. */
     public static double azimuthScreenX(double azDeg,double lat){
         if(Double.isNaN(azDeg)||Double.isInfinite(azDeg))azDeg=180;
         if(Double.isNaN(lat)||Double.isInfinite(lat))lat=37.57;
@@ -3875,7 +3499,7 @@ public final class LiveLogic {
     }
     /** Keselarasan landmark: matahari hampir sejajar arah
      *  mata angin utama (toleransi 6 derajat) — momen foto
-     *  landmark seperti Namsan/Fuji sejajar matahari. */
+     *  landmark seperti Namsan sejajar matahari. */
     public static String landmarkAlignment(double azDeg){
         if(!Double.isFinite(azDeg))return "";
         double az=((azDeg%360)+360)%360;
@@ -3911,7 +3535,7 @@ public final class LiveLogic {
     // ===== v4.0.6 fenologi suhu / ramalan / meteor / hari
     // libur bertahap / binatang ekologi / METAR / pesawat
     // kedua / rasi sidereal / sentuhan halus =====
-    /** Suhu rata-rata harian klimatologi Korea/Jepang (C)
+    /** Suhu rata-rata harian klimatologi Korea (C)
      *  aproksimasi sinus: dingin Januari ~-2, panas Agustus
      *  ~26. Acuan anomali fenologi, bukan ramalan. */
     public static double expectedTempC(double dayOfYear){
@@ -4105,7 +3729,7 @@ public final class LiveLogic {
     // Wahyu: vector ya, bukan rendering model. Plate baru
     // digambar perintah vektor (bukan gambar model) dan
     // detail foreground digambar vektor kode tiap frame.
-    /** Genus awan plate Jepang/Mercusuar dari tutupan/badai/
+    /** Genus awan plate Mercusuar dari tutupan/badai/
      *  kabut asli: 0=tidak ada, 1=altocumulus (beriak),
      *  2=stratocumulus (gulungan), 3=stratus (lembar kabut),
      *  4=cumulonimbus (badai). Satu genus saja per frame
@@ -4127,17 +3751,17 @@ public final class LiveLogic {
     }
     /** Warna aksen bunga foreground per bulan (fenologi):
      *  Mercusuar flamboyan kemarau oranye / basah hijau,
-     *  Korea/Jepang plum-sakura-azalea-hydrangea-lotus-
+     *  Korea plum-bunga ceri-azalea-hydrangea-lotus-
      *  cosmos-maple-salju. month 1..12, di luar itu dijepit. */
     public static int monthAccent442(boolean mercusuar,int month){
         int m=Math.max(1,Math.min(12,month))-1;
-        int[] krjp={0xFFFFF0F8,0xFFF8C8D8,0xFFFACDE1,0xFFF8B7CD,
+        int[] kr={0xFFFFF0F8,0xFFF8C8D8,0xFFFACDE1,0xFFF8B7CD,
             0xFFDC78A0,0xFF96AAE6,0xFFF0B4C8,0xFFFAD250,
             0xFFF0A0BE,0xFFDC783C,0xFFC84628,0xFFF0F8FF};
         int[] merc={0xFFF07832,0xFFF58237,0xFFFA8C3C,0xFFEB6E2D,
             0xFFC85A32,0xFF96AA5A,0xFF5A9650,0xFF468C4B,
             0xFF508C50,0xFF78A055,0xFFBE6E37,0xFFE17332};
-        return mercusuar?merc[m]:krjp[m];
+        return mercusuar?merc[m]:kr[m];
     }
     /** Alpha plate bulan foreground: cukup terasa di fg,
      *  tidak menimpa landmark (clip di renderer). */
@@ -4168,7 +3792,7 @@ public final class LiveLogic {
     /** Warna faset gunung 3 lapis x 4 musim, interpolasi
      *  kontinu. layer 0=M0 belakang,1=M1 tengah,2=M2 depan;
      *  kind 0=lit,1=mid,2=shadow/crevice,3=salju/es.
-     *  Semi sage-biru keabuan (sakura menonjol), panas
+     *  Semi sage-biru keabuan (bunga ceri menonjol), panas
      *  zamrud pekat, gugur terakota-russet-slate ungu,
      *  dingin dongker-indigo-slate. Tanpa outline: beda
      *  nilai antar bidang yang membentuk faset. */
@@ -4271,13 +3895,12 @@ public final class LiveLogic {
      *  sebelum (35%) -> 1 hari sebelum (65%) -> hari H motif
      *  penuh seperti semula (faktor di sini 0, renderer
      *  menggambar motif penuh) -> 1 hari sesudah dibongkar
-     *  (45%). Hanya hari tetap-tanggal KR/JP; membungkus
-     *  tahun (Shogatsu dipasang 30-31 Des). */
+     *  (45%). Hanya hari tetap-tanggal Korea; membungkus
+     *  tahun. */
     public static float holidayApproachFactor(String key,
             int month,int day){
         int[][] kr={{3,1},{5,5},{8,15},{10,3},{10,9},{12,25}};
-        int[][] jp={{1,1},{5,5},{7,7},{12,25}};
-        int[][] list="KR".equals(key)?kr:"JP".equals(key)?jp:null;
+        int[][] list="KR".equals(key)?kr:null;
         if(list==null||month<1||month>12||day<1||day>31)
             return 0f;
         int doy=monthMidDoy(month)+(day-15);
@@ -4401,8 +4024,9 @@ public final class LiveLogic {
         return (float)Math.sin(Math.PI*ageMs/1600.0);
     }
     /** Zona sentuhan per scene dari posisi pecahan layar:
-     *  KR magpie/namsan/path/water, JP fuji/lantern/water,
-     *  OTHER lighthouse/water, selain itu "sky". */
+     *  KR magpie/namsan/path/water, selain KR (Mercusuar,
+     *  termasuk kunci lama/asing) lighthouse/water,
+     *  selebihnya "sky". */
     public static String touchZone(String key,double xFrac,
             double yFrac){
         if(Double.isNaN(xFrac)||Double.isNaN(yFrac))return "sky";
@@ -4411,10 +4035,6 @@ public final class LiveLogic {
             if(xFrac<0.48&&yFrac<0.20)return "magpie";
             if(xFrac>0.62&&yFrac>0.22&&yFrac<0.78)return "namsan";
             if(yFrac>0.70)return "path";
-        }else if("JP".equals(key)){
-            if(xFrac>0.62&&yFrac>0.60)return "lantern";
-            if(xFrac>0.22&&xFrac<0.78&&yFrac>0.45&&yFrac<0.82)
-                return "fuji";
         }else{
             if(xFrac>0.55&&yFrac>0.35&&yFrac<0.78)
                 return "lighthouse";
@@ -4428,8 +4048,11 @@ public final class LiveLogic {
      *  menjatuhkan fps permanen), alpha kecil supaya
      *  keputusan fps stabil, bukan berosilasi. */
     public static double drawEmaUpdate(double ema,double sampleMs){
+        // v4.0.47 clamp sampel 40 ms: satu frame macet
+        // (decode/saver) tidak meracuni EMA sampai pacing
+        // jatuh ke 30 lalu naik lagi = judder terasa flicker
         double s=!Double.isFinite(sampleMs)?0
-            :Math.max(0,Math.min(100,sampleMs));
+            :Math.max(0,Math.min(40,sampleMs));
         if(!Double.isFinite(ema)||ema<=0)return s;
         return ema+(s-ema)*0.08;
     }
@@ -4623,7 +4246,7 @@ public final class LiveLogic {
      *  sebelum/sesudah murni musimnya, perubahan per hari
      *  ~1/14 selisih antar musim — tidak terlihat, palet
      *  di tengah musim persis seperti sebelumnya. Fitur
-     *  diskrit (sprite, salju, kasagumo) tetap memakai
+     *  diskrit (sprite, salju) tetap memakai
      *  string musim; yang kontinu hanya warna/wash. */
     public static final int SEASON_WINTER=0,SEASON_SPRING=1,
         SEASON_SUMMER=2,SEASON_AUTUMN=3,SEASON_RAINY=4,
@@ -4638,7 +4261,7 @@ public final class LiveLogic {
     private static final int[] SEASON_IDX_TROPIC={SEASON_DRY,
         SEASON_RAINY};
     /** Bobot wash dari tanggal pecahan (hari-dalam-tahun
-     *  + jam/24). fourSeasonScene = Korea/Jepang (selalu
+     *  + jam/24). fourSeasonScene = Korea (selalu
      *  4 musim utara); selain itu mengikuti lintang sama
      *  seperti seasonKey (tropis hujan/kemarau, selatan
      *  terbalik). out[6] diisi, jumlah bobot = 1. */
@@ -5132,7 +4755,7 @@ public final class LiveLogic {
     /** v4.0.31 Mercusuar Indonesia: faktor musim hujan
      *  tropis 0..1 kontinu dari bulan (puncak Jan-Feb,
      *  kemarau Jul-Agu) diperkuat cuaca hujan asli.
-     *  Bukan empat musim Korea/Jepang. */
+     *  Bukan empat musim Korea. */
     public static double tropicalWet431(int month,
             int weatherCode){
         int m=Math.max(1,Math.min(12,month));
@@ -5373,5 +4996,251 @@ public final class LiveLogic {
         double ph=(nowMs%16000L)/16000.0;
         double s=Math.sin(ph*2.0*Math.PI);
         return 0.5+0.5*s;
+    }
+    // ===== v4.0.45 ekspansi vektor terukur menuju ~1 GB =====
+    // Bucket murni untuk plate detail445 (2160x4800 WebP lossless
+    // vektor, bukan model, bukan padding): jam scene, cuaca,
+    // angin, motif hari besar, fase bulan, genus awan x waktu.
+    // Renderer hanya men-decode bucket aktif (+tetangga jam saat
+    // crossfade) ke maks 480px, cache LRU 16: paket besar tidak
+    // berarti memori frame besar.
+    /** Bucket jam 0..23 dari jam pecahan scene. */
+    public static int hourBucket445(double hour){
+        if(Double.isNaN(hour)||Double.isInfinite(hour))return 12;
+        int h=(int)Math.floor(hour)%24;
+        return h<0?h+24:h;
+    }
+    /** Bucket cuaca 0..7: clear,partly,overcast,fog,drizzle,
+     *  rain,snow,storm dari kode WMO Open-Meteo. */
+    public static int weatherBucket445(int code){
+        if(code>=95)return 7;
+        if((code>=71&&code<=77)||code==85||code==86)return 6;
+        if(code>=56&&code<=67)return 5;
+        if(code>=80&&code<=82)return 5;
+        if(code>=51&&code<=55)return 4;
+        if(code==45||code==48)return 3;
+        if(code==3)return 2;
+        if(code==1||code==2)return 1;
+        return 0;
+    }
+    /** Bucket angin 0..3 dari windFactor 0..1. */
+    public static int windBucket445(float windFactor){
+        float f=Float.isNaN(windFactor)?0f
+            :Math.max(0f,Math.min(1f,windFactor));
+        if(f<0.18f)return 0;
+        if(f<0.45f)return 1;
+        if(f<0.75f)return 2;
+        return 3;
+    }
+    /** Bucket fase bulan 0..7 dari fraksi fase 0..1. */
+    public static int moonBucket445(double phaseFrac){
+        if(Double.isNaN(phaseFrac)||Double.isInfinite(phaseFrac))
+            return 0;
+        double f=phaseFrac-Math.floor(phaseFrac);
+        return Math.min(7,(int)(f*8.0));
+    }
+    /** Bucket motif hari besar 0..7 (lantern,flag,flower,light,
+     *  quiet,fireworks,harvest,newyear), -1 bila tidak ada hari
+     *  besar aktif. Satu tema aktif dari resolver yang sama;
+     *  fungsi ini hanya memetakan nama ke motif plate. */
+    public static int eventBucket445(String holidayName){
+        if(holidayName==null||holidayName.isEmpty())return -1;
+        String s=holidayName.toLowerCase(java.util.Locale.ROOT);
+        if(s.contains("tahun baru")||s.contains("new year"))
+            return 7;
+        if(s.contains("nyepi")||s.contains("wafat")
+                ||s.contains("kenaikan")||s.contains("hyeonchung")
+                ||s.contains("memorial"))return 4;
+        if(s.contains("natal")||s.contains("christmas")
+                ||s.contains("illumination"))return 3;
+        if(s.contains("chuseok")||s.contains("harvest")
+                ||s.contains("panen"))return 6;
+        if(s.contains("gwangbok")||s.contains("kemerdekaan")
+                ||s.contains("pancasila")||s.contains("buruh")
+                ||s.contains("sumpah")||s.contains("pahlawan")
+                ||s.contains("samil")||s.contains("constitution")
+                ||s.contains("gaecheon")||s.contains("hangeul"))
+            return 1;
+        if(s.contains("cherry")||s.contains("bunga ceri")
+                ||s.contains("kartini")||s.contains("waisak")
+                ||s.contains("buddha")||s.contains("vesak"))
+            return 2;
+        if(s.contains("firework")||s.contains("kembang api"))
+            return 5;
+        return 0; // lampion: seollal/imlek/ramadan/idul/dll
+    }
+    // ===== v4.0.47 flicker/dim/freeze/penghemat baterai =====
+    // Laporan Wahyu v4.0.45 (versi gede): flicker, ngedim,
+    // sesekali freeze, kurang smooth, bermasalah saat
+    // penghemat baterai hidup. Akar: plate bucket di-decode
+    // SINKRON di thread gambar (freeze + plate pop), cache
+    // LRU 16 untuk +-16 plate/frame (thrash decode ulang),
+    // bucket angin/genus tanpa hysteresis (plate ganti
+    // bolak-balik = flicker), target saver 15 fps + transisi
+    // pacing mendadak (judder terasa dim), trim me-recycle
+    // bitmap yang bisa masih di display list GPU.
+    /** Fade-in plate yang baru selesai decode async:
+     *  smoothstep 700 ms, bukan pop satu frame. ageMs<0
+     *  (plate lama/prewarm) = penuh. */
+    public static float plateFade447(long ageMs){
+        if(ageMs<0)return 1f;
+        float u=Math.max(0f,Math.min(1f,ageMs/700f));
+        return u*u*(3f-2f*u);
+    }
+    /** Faktor saver dihaluskan antar-frame (tau 1,2 dtk):
+     *  penghemat baterai hidup/mati tidak mengubah alpha
+     *  partikel/plate seketika (terasa ngedim melangkah).
+     *  prev<0 = frame pertama, snap ke target. */
+    public static float saverSmooth447(float prev,float target,
+            long dtMs){
+        float t=Float.isNaN(target)?0f
+            :Math.max(0f,Math.min(1f,target));
+        if(prev<0||Float.isNaN(prev))return t;
+        double dt=Math.max(0,Math.min(2000,dtMs))/1000.0;
+        float k=(float)(1.0-Math.exp(-dt/1.2));
+        return prev+(t-prev)*k;
+    }
+    /** Target interval frame: penghemat baterai TIDAK
+     *  pernah di bawah 30 fps rata (dulu saver>0,65 =
+     *  15 fps, gerak patah terasa flicker/dim di OriginOS
+     *  yang juga men-throttle CPU). Hematnya dari tier
+     *  kualitas plate/partikel, bukan memotong frame. */
+    public static long frameTargetSaver447(float saver,
+            boolean powerSave,long adaptiveNs){
+        if(powerSave||saver>0.3f)return 33_333_333L;
+        return adaptiveNs>0?adaptiveNs:16_666_667L;
+    }
+    /** Bucket angin dengan hysteresis +-0,05: angin yang
+     *  berayun di batas bucket tidak mengganti plate
+     *  bolak-balik tiap frame. prev<0 = tanpa ingatan. */
+    public static int windBucketHyst447(int prev,float windFactor){
+        float f=Float.isNaN(windFactor)?0f
+            :Math.max(0f,Math.min(1f,windFactor));
+        int plain=windBucket445(f);
+        if(prev<0||prev>3||plain==prev)return plain;
+        float[] edge={0.18f,0.45f,0.75f};
+        if(plain>prev)return f>=edge[prev]+0.05f?plain:prev;
+        return f<edge[prev-1]-0.05f?plain:prev;
+    }
+    /** Genus awan plate ekspansi Mercusuar dengan
+     *  hysteresis: 0 cirrus,1 cirrocumulus,2 altocumulus,
+     *  3 stratocumulus,4 cumulonimbus. Tutupan yang
+     *  berayun di batas tidak menukar plate tiap frame. */
+    public static int genusPlateHyst447(int prev,float stormF,
+            float fogF,float cloudF){
+        float sf=Float.isNaN(stormF)?0f:stormF;
+        float ff=Float.isNaN(fogF)?0f:fogF;
+        float cf=Float.isNaN(cloudF)?0f:cloudF;
+        // hysteresis hanya di perbatasan genus tetangga:
+        // bertahan lebih mudah (ambang-h), naik dari genus
+        // tepat di bawahnya lebih sulit (ambang+h), lompat
+        // jauh (badai datang) memakai ambang polos
+        if(sf>0.25f+(prev==4?-0.06f:prev==3?0.06f:0f))return 4;
+        if(ff>0.45f+(prev==3?-0.06f:prev==2?0.06f:0f)
+                ||cf>0.68f+(prev==3?-0.06f:prev==2?0.06f:0f))
+            return 3;
+        if(cf>0.40f+(prev==2?-0.06f:prev==1?0.06f:0f))return 2;
+        if(cf>0.20f+(prev==1?-0.06f:prev==0?0.06f:0f))return 1;
+        return 0;
+    }
+    /** Cap cache plate bersama detail437+445. Normal
+     *  26 plate/52 MiB: set per frame +-16 plate + bucket
+     *  tetangga (jam berikut/angin lama) tertahan, tidak
+     *  thrash. Saver: 20/40 MiB, set per frame juga
+     *  dikurangi tier kualitas jadi tetap muat. */
+    public static int plateCacheCount447(float saver){
+        return saver>0.5f?20:26;
+    }
+    public static long plateCacheBytes447(float saver){
+        return (saver>0.5f?40L:52L)*1024L*1024L;
+    }
+    /** Alpha plate sekunder menurut saver terhaluskan:
+     *  penuh di saver<=0,30, nol di >=0,45 (fade, bukan
+     *  hilang mendadak saat penghemat baterai hidup). */
+    public static float saverSecondaryAlpha447(float saver){
+        float s=Float.isNaN(saver)?0f
+            :Math.max(0f,Math.min(1f,saver));
+        float u=Math.max(0f,Math.min(1f,(s-0.30f)/0.15f));
+        return 1f-u*u*(3f-2f*u);
+    }
+    /** Kunci cache ekspansi lengkap termasuk qualityTier:
+     *  entry bucket lain tidak pernah cocok (anti sisa lama
+     *  saat scrub/rapid scene-switch). */
+    public static long expansionCacheKey445(int sceneId,int w,int h,
+            int seasonBucket,int timeBucket,int eventBucket,
+            int weatherBucket,int densityBucket,int resolutionScale,
+            int qualityTier){
+        long k=1469598103934665603L;
+        int[] v={sceneId,w,h,seasonBucket,timeBucket,eventBucket,
+            weatherBucket,densityBucket,resolutionScale,qualityTier};
+        for(int x:v){ k^=(x&0xffffffffL); k*=1099511628211L; }
+        return k;
+    }
+    /** Bucket dekad fenologi 0..35 dari hari-ke-tahun. */
+    public static int dekadBucket445(int dayOfYear){
+        int d=Math.max(1,Math.min(366,dayOfYear));
+        return Math.min(35,(d-1)/10);
+    }
+
+    // ===== v4.0.49 semu kotak langit: mask feather plate =====
+    // Akar kotak samar screenshot Wahyu: plate detail437/445
+    // dipotong clipOutRect/clipRect BERTEPI KERAS (Korea rect
+    // menara x0,50-0,76/y0-0,72 + rect vegetasi x0-0,46/
+    // y0,58-0,80; Mercusuar clip y0,60 + dua rect landmark).
+    // Alpha plate berhenti mendadak di garis lurus itu =
+    // blok samar persegi. Sekarang mask feather ini DIBAKAR
+    // ke alpha bitmap saat decode async (sekali, bukan per
+    // frame, tanpa saveLayer): alpha nol di dalam zona
+    // landmark, naik smoothstep di pita feather di luarnya,
+    // jadi tidak ada tepi lurus yang bisa terbaca. Bounds,
+    // blend, dan mask plate lama/baru saat crossfade bucket
+    // identik karena semua plate sekelas memakai mask sama.
+    /** Kelas mask plate: 0 bukan plate, 1 Korea, 2 Mercusuar,
+     *  3 langit/awan (feather semua tepi bitmap). */
+    public static int plateMaskKind449(String path){
+        if(path==null)return 0;
+        if(!path.startsWith("detail437/")
+                &&!path.startsWith("detail445/"))return 0;
+        String n=path.substring(path.indexOf('/')+1);
+        if(n.startsWith("korea-"))return 1;
+        if(n.startsWith("mercusuar-"))return 2;
+        if(n.startsWith("cloud-")||n.startsWith("sky-"))return 3;
+        return 0;
+    }
+    private static float smooth01_449(float t){
+        t=Math.max(0f,Math.min(1f,t));
+        return t*t*(3f-2f*t);
+    }
+    /** Faktor alpha 0..1 di luar rect terlarang: 0 di dalam
+     *  rect, 1 sejauh pita feather (0,055 lebar / 0,032
+     *  tinggi) dari tepi rect, smoothstep di antaranya. */
+    public static float featherRect449(float u,float v,
+            float x0,float y0,float x1,float y1){
+        float dx=Math.max(x0-u,Math.max(0f,u-x1));
+        float dy=Math.max(y0-v,Math.max(0f,v-y1));
+        if(dx<=0f&&dy<=0f)return 0f;
+        float d=(float)Math.sqrt((dx/0.055f)*(dx/0.055f)
+            +(dy/0.032f)*(dy/0.032f));
+        return smooth01_449(d);
+    }
+    /** Mask alpha plate di titik ternormalisasi (u,v) 0..1. */
+    public static float plateMask449(int kind,float u,float v){
+        if(kind==1){ // Korea: menara + vegetasi/apartemen
+            return Math.min(
+                featherRect449(u,v,0.50f,0f,0.76f,0.72f),
+                featherRect449(u,v,0f,0.58f,0.46f,0.80f));
+        }
+        if(kind==2){ // Mercusuar: daratan + badan/rumah
+            float land=smooth01_449((v-0.565f)/0.07f);
+            return land*Math.min(
+                featherRect449(u,v,0.495f,0.60f,0.670f,0.715f),
+                featherRect449(u,v,0.635f,0.555f,0.850f,0.680f));
+        }
+        if(kind==3){ // langit/awan: semua tepi bitmap pudar,
+            // drift angin tidak pernah membuka batas quad
+            float ex=Math.min(u,1f-u), ey=Math.min(v,1f-v);
+            return smooth01_449(ex/0.10f)*smooth01_449(ey/0.06f);
+        }
+        return 1f;
     }
 }

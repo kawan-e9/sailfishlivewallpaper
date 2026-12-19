@@ -1,178 +1,220 @@
-# Handover Sailfish Live Wallpaper v4.0.11 — untuk Muse akun lain
+# Handover Living Geographic Ambience v4.0.49
 
-Dokumen ini dibuat 2026-12-18 KST atas permintaan Wahyu, supaya
-pengembangan bisa dilanjutkan Muse di akun lain tanpa mengulang dari nol.
-Baca dokumen ini dulu, lalu `README.md` (riwayat per versi sangat detail),
-`BACKUP-GITHUB.md`, `DATA_SOURCES.md`, dan `ASSETS-MANIFEST.txt`.
+Dokumen ini diperbarui 2026-12-19 KST atas permintaan Wahyu untuk
+serah-terima pengembangan. Baca dokumen ini dulu, lalu `README.md`
+(riwayat per versi sangat detail), `BACKUP-GITHUB.md`,
+`DATA-SOURCES.md`/`DATA_SOURCES.md`, dan `ASSETS-MANIFEST.txt`.
 
 ## Keadaan terakhir
 
-- Aplikasi: **Sailfish Live Wallpaper**, live wallpaper Android Java + Canvas
-  gaya Sailfish OS ambience, pemakaian pribadi Wahyu (bukan publikasi Play Store).
-- Package: `id.wahyu.sailfishwallpaper`. Nama tetap Sailfish Live Wallpaper
-  (keputusan Wahyu, jangan diganti).
-- Versi terakhir yang dikirim ke Wahyu: **v4.0.11, versionCode 142,
-  versionName 4.0.11**, minSdk 26, targetSdk 34. Wahyu menyetujui
-  previewnya ("Jos") dan ZIP sudah dikirim 2026-12-18 pagi KST.
+- Aplikasi: **Living Geographic Ambience**, live wallpaper Android
+  Java murni + Canvas, pemakaian pribadi Wahyu (bukan Play Store).
+  Nama lama Sailfish tidak lagi dipakai sebagai nama tampil sejak
+  v4.0.29.
+- Versi terakhir: **v4.0.49, versionCode 180, versionName 4.0.49**,
+  minSdk 26, targetSdk 34. APK/ZIP sudah dibuat dan dikirim ke Wahyu
+  2026-12-19 atas perintah + persetujuan build eksplisitnya.
+- ZIP v4.0.49: **786.551.092 byte**, SHA256
+  `226b687b76e569491baf6da73fa9a6ea4e15532ffc203d10a3918e9e770dcb70`.
+  Isi 124 file: APK + README changelog + 121 preview +
+  `SHA256SUMS.txt` (123 entri, semua cocok).
+- APK v4.0.49: **760.292.244 byte**, SHA256
+  `795b1d31034ac54608d6a807ca52ca0730e5e6fbd85f84d285d87e2901ddbff5`.
+- Package APK yang dikirim berdampingan:
+  `id.wahyu.sailfishwallpaper.test`, label “Living Geographic
+  Ambience” tanpa Tes/Test. Package internal source tetap
+  `id.wahyu.sailfishwallpaper`; salinan build mengganti package
+  manifest menjadi `.test` dengan `--custom-package` kelas asli.
+  Tujuannya menimpa instalasi tes sebelumnya tanpa menyentuh
+  v4.0.11 lama. Final package asli masih ditahan sampai Wahyu
+  eksplisit meminta final.
+- Sertifikat APK berdampingan SHA-256:
+  `6a0b7b6da99eb84b4fe3aa4859c36ae97ab0a1842daefd765cdb55b5d405553f`.
+  Keystore/password tidak pernah masuk GitHub/chat dan jangan diminta.
+- Uji otomatis terakhir: **859 pemeriksaan, 0 gagal**
+  (`tests/LiveLogicTest.java`, otomatis di awal `build-apk.sh`).
+  Compile semua Java platform-35 COMPILE_OK. Aset **361/361 cocok**
+  manifest, total **759.507.653 byte**.
 - Repo publik: `kawan-e9/sailfishlivewallpaper`
   (https://github.com/kawan-e9/sailfishlivewallpaper).
-- Branch source terbaru: **`backup-v4.0.11`** — 33 file teks source +
-  dokumen ini. `main` masih source v2.5 + landing GitHub Pages; jangan
-  menganggap `main` sebagai versi terbaru.
-- ZIP v4.0.11 yang sudah dikirim ke Wahyu: 80.455.049 byte,
-  SHA256 `6529c660daa5be7527f5de86b4498b7b257e9366b5937b1472b656b814ba56c8`,
-  berisi APK + `SHA256SUMS.txt` saja.
-- APK v4.0.11: 81.625.413 byte,
-  SHA256 `13baa9d4c1e0b13fa53a927acb669085a5c64f0be138cd5ee7c9276d2c6293e4`.
-- Uji otomatis terakhir: **511 pemeriksaan, 0 gagal**
-  (`tests/LiveLogicTest.java`, dijalankan `run-tests.sh` dan otomatis
-  di awal `build-apk.sh`; gagal = build berhenti).
-- Wahyu memakai HP Samsung (One UI). Panduan baterai: Pengaturan >
-  Aplikasi > Sailfish Live Wallpaper > Baterai > Tanpa batas.
-  Ia juga pernah menguji di vivo (OriginOS): perlu auto-start +
-  background running + kunci aplikasi di recent apps.
+- Branch source terbaru: **`backup-v4.0.11`** (nama branch lama
+  dipertahankan). Snapshot handover ini mengunggah file teks terbaru
+  v4.0.49 ke branch itu atas perintah Wahyu 2026-12-19. `main` masih
+  source lama + landing GitHub Pages; jangan build dari `main` dan
+  jangan push/merge ke `main` tanpa perintah baru Wahyu.
 
-## Yang TIDAK ada di GitHub (penting)
+## Dua lanskap saja — Jepang sudah dihapus
 
-Snapshot GitHub Muse hanya menerima teks UTF-8 (maks 16 MiB), jadi
-branch ini **tidak** berisi:
+Atas perintah Wahyu 2026-12-19 (jarang ke Jepang), **semua scene,
+tanggalan, dan hal berhubungan Jepang dihapus total di v4.0.48**
+dan masuk APK v4.0.49. Jangan kembalikan tanpa perintah baru.
 
-1. **44 aset biner** (ambience WebP, landscape PNG, sprite; total
-   ±81 MB, sengaja maksimal 50–100 MB atas izin Wahyu supaya tidak
-   pecah/pixelated). Semua tercatat path + ukuran + SHA256 di
-   `ASSETS-MANIFEST.txt`. Untuk build ulang persis, pulihkan aset dari
-   APK/ZIP v4.0.11 yang dipegang Wahyu: ekstrak `assets/` dari APK ke
-   `app/src/main/assets/`, lalu cocokkan SHA256 terhadap manifest.
-   Jangan mengarang/mengganti aset dari nol tanpa persetujuan Wahyu —
-   visualnya hasil iterasi panjang dan banyak yang sudah ia setujui.
-2. **Keystore + password** — tidak pernah di-push dan jangan pernah
-   diminta/dikirim lewat chat/GitHub. Build v2.6–v4.0.11 memakai kunci
-   debug lokal yang sama sehingga bisa saling menimpa, tetapi tidak
-   menimpa v2.5 asli. Sertifikat SHA-256 diawali `10b28b09…` dan
-   diakhiri `…e27d0f`. Tanpa keystore yang sama, APK build baru tidak
-   bisa menimpa instalasi Wahyu (harus uninstall dulu / Play Protect
-   mungkin memperingatkan developer belum dikenal). Sampaikan ini jujur
-   sebelum mengirim APK dari akun lain.
-3. APK/ZIP hasil build dan folder `build/`/`dist/`.
+Tersisa:
 
-## Cara melanjutkan
+1. **Korea** — Seoul/Namsan, apartemen full kaca, gunung vektor
+   3 lapis lima puncak 일월오봉도 tanpa outline, dermaga + jalur
+   granit S, dahan sakura kiri atas + magpie sprite lama, empat
+   musim, kalender Korea Solar+Lunar, hari libur Korea, windsock di
+   atas gunung di atas apartemen nomor 3, semua pesawat Korea di
+   belakang Namsan.
+2. **Mercusuar Indonesia** — pesisir tropis, rumah masa kecil teras
+   teplok + petromaks + lampu badai, sorot berputar, bendera Merah
+   Putih + windsock mengikuti angin, musim hujan Nov–Apr/kemarau
+   Mei–Okt apa pun lintang HP, kalender Masehi+Hijriyah dan 21 hari
+   libur Indonesia, chip hari besar Indonesia di panel.
 
-1. Ambil branch `backup-v4.0.11` langsung dari GitHub (Wahyu tidak mau
-   download/upload manual bila bisa dihindari).
-2. Pulihkan aset biner dari APK v4.0.11 seperti di atas; verifikasi
-   terhadap `ASSETS-MANIFEST.txt`.
-3. Toolchain yang dipakai: Temurin JDK 17, Android build-tools 35,
-   platform android-35. `build-apk.sh` membaca `TOOLCHAIN_ROOT`
-   (default `~/workspace/.build-kawan` dengan `jdk/`, `bt/android-15/`,
-   `plat/android-35/android.jar`); sesuaikan env bila toolchain beda.
-4. Build: `./build-apk.sh` → `dist/Sailfish-Live-Wallpaper-v<versi>.apk`.
-   Naikkan versionCode di atas 142 untuk revisi apa pun (downgrade
-   ditolak Android), dan samakan versionName, nama file output, judul
-   panel di `MainActivity`, dan entri README.
-5. **Aturan pengiriman Wahyu (wajib): preview dulu, tunggu persetujuan,
-   baru kirim ZIP** — kecuali ia eksplisit meminta file langsung.
-   Preview = beberapa lembar adegan krusial (panel, utama, topik yang
-   dibahas, musim/gerak), komposit aset asli representatif renderer,
-   dan sampaikan jujur bahwa itu bukan screenshot perangkat.
-   ZIP berisi APK saja (+ `SHA256SUMS.txt` bila perlu), jangan
-   menambahkan source/aset duplikat yang menggandakan ukuran.
-6. Pola yang berhasil: **satu-dua hal penting per versi, preview dulu,
-   cocok lanjut, tidak cocok balik ke versi sebelumnya.** Bundel besar
-   pernah ditolak (v4.0.2). Wahyu berkomunikasi Bahasa Indonesia
-   informal dan minta penjelasan **detail banget** saat membahas
-   saran/perbaikan; istilah teknis dijelaskan dengan bahasa sederhana.
-7. Jangan push ke `main`, merge branch cadangan, atau upload APK ke
-   GitHub Release tanpa persetujuan eksplisit Wahyu. Branch cadangan
-   teks mengikuti pola `backup-v<versi>`.
+Negara lain jatuh ke Mercusuar. Migrasi lama: kunci `JP` dan
+koordinat Jepang jatuh ke GPS asli/Mercusuar, snapshot lama
+`countryKey=JP` dibaca `OTHER`, baris `kasagumo=` lama diabaikan,
+chip cuaca lama tidak menghidupkan Jepang. 162 aset Jepang
+(207.880.114 byte) dibuang; aset turun 523 file/967.391.171 byte
+menjadi 361 file/759.507.653 byte.
 
-## Isi aplikasi (ringkas; detail di README)
+## Perubahan terbaru v4.0.45–v4.0.49
 
-Perubahan terakhir (pagi 2026-12-18, atas foto + referensi vector
-Wahyu): v4.0.9 Namsan dirombak dari foto (tower lama dibuang dari aset
-`KR.png`/`KR-lamps.png`, digambar vektor di renderer, menara transmisi
-kedua ditambah), v4.0.10 detail diperhalus + menara samping dikecilkan
-dari 66% ke ~48% Namsan, v4.0.11 gaya diganti **vector flat** — dek
-teal jendela titik-titik, antena segmen merah-krem solid, tiang biru
-muda polos, gedung dasar garis horizontal teal, dan **menara samping
-satu gaya vector yang sama** ("Bentuk harus sama untuk Namsan dan
-sampingnya"), lampu merah kedua menara berkelip malam, shaft malam
-warna AQI Seoul. Hanya bentuk Namsan + menara samping yang berubah di
-v4.0.11; semua fitur lain tetap persis v4.0.10. Gambar stok
-ber-watermark dari referensi tidak ditempel, bentuk digambar ulang.
+- **v4.0.45 (176)** ekspansi vektor terukur menuju 1 GB:
+  +340 plate `detail445` 2160×4800 WebP lossless transparan
+  (jam 144, cuaca 24, angin 12, event 24, dekad fenologi 108,
+  fase bulan 8, genus awan 20), digambar perintah vektor, bukan
+  rendering model dan bukan padding. Total saat itu 523 file /
+  967.391.171 byte. ZIP 990.908.025 byte terkirim, tidak di-push
+  saat itu atas perintah Wahyu.
+- **v4.0.46 (177)** horizon warna berbeda diperbaiki: haze puncak
+  gunung profil lonceng alpha nol di tepi, diklip mask siluet M0,
+  tidak menimpa langit di atas horizon. Masuk APK v4.0.47.
+- **v4.0.47 (178)** flicker/dim/freeze/smooth/penghemat baterai:
+  decode plate/sprite/lampu async + fade-in 700 ms, cache
+  26 plate/52 MiB (saver 20/40 MiB, evict tanpa recycle),
+  hysteresis angin/genus, saver dihaluskan + tier kualitas,
+  frame saver minimum 30 fps (tidak pernah 15), trim tanpa
+  recycle, sapuan gelap frame gagal dibuang, panel membaca
+  `isPowerSaveMode`. ZIP 972.535.604 byte terkirim, tidak di-push
+  saat itu.
+- **v4.0.48 (179)** hapus Jepang total (lihat di atas). APK
+  tersendiri tidak dibuat; masuk v4.0.49.
+- **v4.0.49 (180)** semu kotak langit + hapus API key:
+  clip keras plate `clipOutRect`/`clipRect` dibuang, mask feather
+  smoothstep `plateMask449`/`featherRect449` dibakar ke alpha plate
+  sekali saat decode async; plate langit/awan feather semua tepi;
+  crossfade bucket memakai bounds/blend/mask identik; tanpa
+  saveLayer baru. Fitur API key opsional dihapus total (kartu panel,
+  adapter Visual Crossing/Tomorrow.io/WeatherAPI.com/AccuWeather/
+  AirLabs/AviationStack, URL proxy, konverter, tesnya); key/proxy
+  lama di prefs dibersihkan sekali saat panel dibuka.
 
-Tiga lanskap saja: **Korea** (Namsan Tower vector, apartemen Seoul, jalan
-setapak switchback ke dermaga danau, dahan sakura kiri atas + magpie,
-pegunungan asimetris lima puncak gaya 일월오봉도), **Jepang** (Fuji
-lebar landai seperti referensi Wahyu, torii di danau, satu lentera batu
-kasuga-doro, sakura musiman, kasagumo membaca ramalan kawasan Fuji),
-**Mercusuar** (menara merah-putih, karang, kapal, camar, gunung
-Hallasan/Bukhansan). Negara lain jatuh ke Mercusuar.
+## Yang tidak ada di GitHub
 
-Mesin live: cuaca Open-Meteo + fallback berlapis multi-provider +
-circuit breaker, angin/gust, nowcast, UV, PM2.5/PM10/AQI (Hwangsa
-debu kuning dari PM10 Seoul), pollen, visibilitas, METAR RKSI/RJTT,
-pesawat OpenSky/adsb.fi mengikuti negara lanskap (dua pesawat,
-callsign + ucapan hari libur kecil di bawahnya), ISS live, hari libur
-nasional + tradisional Korea dan Jepang (kalender Asia/Seoul /
-Asia/Tokyo, Nager.Date live + tabel cadangan), astronomi offline
-NOAA/Meeus dengan **azimuth/ketinggian matahari-bulan asli**,
-golden/blue hour + landmark di panel GeoAstro, Bima Sakti mengikuti
-LST, rasi sidereal alt/az asli, hujan meteor tanggal puncak asli,
-gerhana bulan tanggal pasti + simulasi blood/strawberry/blue/red moon,
-fenologi vegetasi 12 bulan kontinu digeser anomali suhu, akumulasi
-salju menumpuk-bertahan-mencair persisten di disk, langit
-mengantisipasi hujan dari tren tekanan, kebasahan mengering, sentuhan
-halus berdenyut, widget layar utama (jam/tanggal/cuaca/hari besar),
-panel simulasi lengkap (chip negara/cuaca/fase/musim/hari libur,
-slider bulan, putar musim 1 tahun 60 detik, putar ramalan 24 jam
-60 detik, bar navigasi melayang ↑ Atas / ◎ Simulasi / ↓ Bawah).
+Snapshot GitHub hanya menerima teks UTF-8 (maks 16 MiB), jadi branch
+ini tidak berisi:
 
-Mesin render v4.0.7+: canvas hardware GPU (`lockHardwareCanvas`,
-fallback software permanen), thread render khusus, pacing adaptif
-60↔30 fps rata dari EMA waktu draw, sprite fase bulan ter-cache,
-0 fps saat layar mati/offscreen, sensor cahaya + baterai hemat
-memperlambat frame. Simulasi hanya pratinjau di aplikasi; wallpaper
-terpasang selalu data asli. Chip simulasi harus otoritatif dan langsung
-terlihat (bug lama: pilihan simulasi tidak keluar).
+1. **361 aset biner** total 759.507.653 byte: plate
+   `detail437/`+`detail445/` 2160×4800 WebP lossless transparan,
+   ambience, landscape/lamps/foreground PNG, sprite. Semua tercatat
+   path + ukuran + SHA256 di `ASSETS-MANIFEST.txt`. Untuk build
+   ulang persis, pulihkan `assets/` dari APK/ZIP v4.0.49 yang
+   dipegang Wahyu, lalu cocokkan manifest 361/361. Jangan render
+   ulang/mengganti aset sembarangan; plate benar-benar dirender
+   renderer dan dipilih dari data asli (jam/cuaca/angin/event/
+   dekad/fase bulan/genus awan), decode on-demand maks 480px,
+   cache LRU, bukan padding.
+2. **Keystore + password** — tidak pernah di-push. Tanpa keystore
+   persisten yang sama, APK baru tidak bisa menimpa instalasi
+   berdampingan Wahyu; perlu uninstall sekali dan Play Protect
+   mungkin memperingatkan developer belum dikenal.
+3. APK/ZIP hasil build, preview, folder build/dist, dan salinan
+   build lokal.
+
+## Mesin live dan sumber data
+
+Semua sumber gratis **tanpa API key** sejak v4.0.49:
+
+- Cuaca: Open-Meteo → MET Norway → NOAA/NWS (AS) → cache+offline.
+- Pesawat: OpenSky → adsb.fi → cache segar. Callsign per scene;
+  JAL tidak muncul di Mercusuar.
+- ISS/Tiangong/Hubble/Starlink train data asli bila segar; tanpa
+  data segar tidak digambar sebagai satelit asli.
+- Astronomi offline NOAA/Meeus: azimuth/elevasi matahari-bulan asli,
+  fase bulan, planet, bintang sidereal, Bima Sakti, hujan meteor
+  tanggal puncak, gerhana bulan satu bulan tembaga.
+- Kalender offline Solar+Lunar resolver, tier MAJOR/MINOR, status
+  EXACT_HOLIDAY/WINDOW_TRANSITION/NORMAL_DAY, priority, crossfade,
+  mutual exclusion: satu tema hari besar aktif, anti-numpuk.
+- Panel simulasi + 10 varian widget interaktif. Simulasi hanya
+  pratinjau aplikasi; wallpaper terpasang selalu data asli.
+- Render hardware canvas, thread khusus, pacing adaptif, 0 fps
+  layar mati, deltaTime ter-clamp, save/restore berpasangan, tanpa
+  saveLayer berlapis di onDraw (satu saveLayer hari libur lama
+  tetap, tidak berlapis dan bukan jalur plate/langit).
 
 ## Keputusan Wahyu yang tidak boleh dilanggar
 
-- Tanpa parallax sentuh, tanpa kartu info di wallpaper terpasang
-  (panel hanya di aplikasi), tanpa efek bulat-bulat/riak lingkaran,
-  tanpa genangan, tanpa kupu-kupu siang, tanpa scene/negara baru.
-- **Aurora dan pasang surut ditolak** ("aneh banget", v4.0.2 dianggap
-  belum dibuat) — jangan dikembalikan dalam bentuk apa pun.
-  Salju Fuji musiman dan slider salju/Hwangsa juga ditolak.
-  Hantu/obake tidak dibuat.
-- Gunung Korea 일월오봉도 sudah ok, jangan dirombak. Bentuk/salju/
-  tekstur Fuji seperti referensi Wahyu, jangan diubah. Asap pemanas
-  apartemen Korea musim dingin dipertahankan persis. Apartemen tanpa
-  balkon/AC. Salju di ranting sakura Korea dibuang (ranting gundul).
-  Rim light bulan-Namsan dibuang. Gereja/salib merah Natal dibuang;
-  Sinterklas kecil proporsional malam saja. Hanok dibuang; menara
-  Jepang (Tokyo Tower/Skytree/pagoda) dibuang.
-- Matahari dan bulan bergantian dengan jeda senja, tidak pernah
-  tampil bersama. Bulan di bawah cakrawala memang tidak digambar
-  (konsekuensi azimuth asli yang disetujui Wahyu).
-- Data live mengikuti negara lanskap yang dipilih, bukan GPS Wahyu
-  (pesawat, hari libur, musim, jam scene); cuaca utama data lokasi
-  asli kecuali simulasi. Aset besar maksimal asal benar-benar dipakai,
-  bukan padding. Fitur baru harus interaktif sungguhan, halus, tidak
-  menumpuk ramai, bukan tempelan gambar konsep.
-- API key rahasia tidak di-hardcode; adapter ber-key hanya aktif bila
-  Wahyu mengisi key sendiri di panel atau URL proxy HTTPS. Exact
-  alarm boros per menit tidak dikembalikan.
+- **Aturan APK:** jangan buat APK/ZIP sebelum Wahyu eksplisit
+  menyuruh buat APK. Preview hemat data dulu, tunggu koreksi
+  bertanda/bernomor atau ok; bila ok, simpan perubahan saja karena
+  ia akan menambah perbaikan. Push GitHub juga hanya atas perintah.
+- Bahasa Indonesia informal; penjelasan detail dengan istilah teknis
+  sederhana. Jangan minta Wahyu menulis prompt panjang lagi.
+- Elemen harus menyatu cahaya/lanskap, interaktif mengikuti data
+  asli, bukan tempelan. Bila tambalan aneh/kaku/hambar, hapus lalu
+  desain ulang dari nol menyatu; bila jelek, kembali versi sebelum.
+  Jangan mengganti bagian yang sudah Wahyu bilang cocok/ok.
+- Jangan kembalikan: Jepang, API key/proxy, aurora, pasang surut,
+  parallax/efek sentuh, Super Wallpaper Xiaomi, sensor cahaya,
+  kartu info wallpaper, lingkaran keras/genangan cermin, kupu-kupu
+  siang, gereja/salib merah, hanok, salju ranting sakura, balkon/AC
+  apartemen, overlay gunung polos/outline gunung, kabut kotak saat
+  cerah, lampion Tahun Baru Korea, lampu warna-warni jalur/Namsan
+  (amber satu warna; AQI hanya grid jendela dek), lapisan gambar
+  model Mercusuar v4.0.33 (`merc433`).
+- Matahari dan bulan menyatu langit sebagai gradasi bergerak tanpa
+  tepi keras; tidak pernah bertumpuk; bulan siang/senja tipis boleh.
+- Semua pesawat Korea di belakang Namsan (utama/kedua/ketiga,
+  contrail, callsign, heli, jet Gwangbokjeol), tertutup menara.
+- Magpie desain sprite lama dipertahankan, gerakannya sudah
+  disempurnakan; ranting satu pivot, puncak semi/panas/gugur lebat,
+  goyang pelan. Barisan bendera/lampion dobel adalah keputusan
+  Wahyu sendiri. Bendera berkibar angin asli, setengah tiang Korea
+  hanya Hyeonchungil 6 Juni, Mercusuar Hari Pahlawan.
+- Kembang api Korea hanya 31 Des 23.00–1 Jan 01.00, puncak 00.00;
+  countdown drone 23:59:50 lalu 새해 복 많이 받으세요 [tahun]년.
+  Drone Gwangbokjeol 20.00–22.00, jet bendera 10.00–10.02.
+- Mercusuar halus tidak kaku/hambar, rumah teplok+petromaks tetap,
+  Nyepi semua lampu buatan padam dan sorot redup sangat lembut.
+- Aset/file maksimal 1 GB tidak masalah asal vektor kepakai, halus,
+  tidak jomplang/tempelan; sisa tidak diisi padding/upscale kosong.
+  Perkaya aset = vektor, bukan rendering model.
 
-## Belum terkonfirmasi / langkah berikutnya
+## Cara melanjutkan
 
-- Bentuk vector Namsan + kelip menara samping v4.0.11 (baru dikirim,
-  belum dikonfirmasi Wahyu dari HP-nya), kelancaran GPU/thread render
-  v4.0.7, widget, jalur cepat ramalan v4.0.8, dan banyak fitur live langka (gerhana, meteor puncak,
-  Hwangsa pekat, flypast jet Gwangbokjeol 15 Agu 10.00–10.02 Seoul)
-  belum terkonfirmasi tuntas di HP Wahyu — nilai dari laporan/screenshot
-  dia, jangan mengklaim sudah terbukti di perangkat.
-- Keputusan terbuka: push source ke `main` dan/atau APK GitHub
-  Release — menunggu persetujuan Wahyu.
-- Kalau Wahyu bilang "masih patah-patah" atau mengirim screenshot bug,
-  perbaiki dari source versi terakhir, naikkan versionCode, preview
-  dulu. Kalau ia bilang cocok, kirim ZIP yang sudah siap tanpa rebuild.
+1. Ambil branch `backup-v4.0.11`; pulihkan aset dari APK/ZIP
+   v4.0.49 dan verifikasi `ASSETS-MANIFEST.txt` 361/361.
+2. Toolchain: Temurin JDK 17, Android build-tools 35, platform
+   android-35. `build-apk.sh` membaca `TOOLCHAIN_ROOT` (default
+   `~/workspace/.build-kawan` dengan `jdk/`, `bt/android-15/`,
+   `plat/android-35/android.jar`).
+3. Revisi apa pun naikkan versionCode di atas 180 dan samakan
+   versionName, judul panel, nama output, README, manifest aset,
+   penjaga versi build script. Semua nama komponen manifest harus
+   lengkap (komponen relatif pernah menyebabkan crash v4.0.32);
+   launchable activity harus
+   `id.wahyu.sailfishwallpaper.MainActivity`.
+4. Preview dulu; APK hanya atas perintah eksplisit Wahyu +
+   persetujuan build repo lokal. ZIP pola: APK + README changelog
+   ditambah/diperbaiki/dibuang + preview + `SHA256SUMS.txt`.
+   Laporkan ukuran + SHA256, ingatkan unduh besar saat Wi-Fi,
+   baterai Tanpa batas/background OriginOS, Play Protect wajar.
+
+## Belum terbukti di HP / langkah berikutnya
+
+Preview adalah komposit replika rumus/plate asli, bukan screenshot
+HP. Menunggu hasil cek HP Wahyu untuk v4.0.49, terutama: semu kotak
+langit hilang (siang cerah/berawan/malam bulan/scrub), aplikasi
+tidak mental/crash, flicker/dim/freeze terutama penghemat baterai
+vivo/OriginOS dan Samsung hidup, Jepang benar-benar hilang dan
+switch Korea↔Mercusuar mulus, kartu API key hilang, horizon
+menyatu, gunung 4 musim, pesawat tertutup Namsan, bendera bersih,
+meteor sparkle, HUD bawah, magpie lama, Mercusuar tropis tanpa JAL,
+chip hari besar Indonesia, widget 10 varian.
+
+Belum dikerjakan: countdown drone Tahun Baru Bahasa Indonesia dan
+drone 17 Agustus Mercusuar. Final package asli tetap ditahan.

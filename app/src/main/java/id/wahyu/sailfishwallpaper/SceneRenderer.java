@@ -11,7 +11,7 @@ import java.util.*;
  *  JELAS elegan (katalog nyata + medan bintang + Bima Sakti tipis +
  *  garis rasi, cuaca hanya meredupkan tidak menghapus), lanskap
  *  khas tiap negara PENUH satu layar (17 aset 1440x3200: hanok
- *  Korea, Fuji-torii Jepang, Borobudur, Monas, Gedung Sate, Tugu,
+ *  Korea, Borobudur, Monas, Gedung Sate, Tugu,
  *  Bromo, Marina Bay, Ha Long, Angkor, Wat Arun, Petronas, Hong
  *  Kong, Tembok Besar, Taipei 101, Mayon, dll; tidak harus gunung
  *  danau), dan simulasi di aplikasi (negara/cuaca/fase bulan +
@@ -45,7 +45,11 @@ public final class SceneRenderer {
     private final Path path = new Path();
     private final Map<String,Bitmap> cache =
         new LinkedHashMap<String,Bitmap>(8,0.75f,true);
-    private final java.util.Set<String> missingAssets = new java.util.HashSet<>();
+    // v4.0.47 decode plate async: set ini disentuh thread
+    // gambar + thread decode, wajib concurrent
+    private final java.util.Set<String> missingAssets =
+        java.util.Collections.newSetFromMap(
+            new java.util.concurrent.ConcurrentHashMap<String,Boolean>());
     // v2.4: aset 2160x4800; decode disampling mengikuti ukuran layar
     // agar bitmap tidak membengkak (2160x4800 ARGB = ~41 MB) dan tidak
     // OOM/jank di vivo, sambil tetap >= lebar layar agar tajam.
@@ -105,8 +109,7 @@ public final class SceneRenderer {
         // Prioritas: scene aktif dulu, sisanya hanya bila cap
         // staging masih muat (decode sinkron saat dipilih).
         String key=Weather.countryKey(ctx);
-        if(!"KR".equals(key)&&!"JP".equals(key))key="OTHER";
-        String other="KR".equals(key)?"JP":"KR";
+        if(!"KR".equals(key))key="OTHER";
         int month=Calendar.getInstance().get(Calendar.MONTH)+1;
         String season=month>=3&&month<=5?"spring"
             :month>=6&&month<=8?"summer"
@@ -121,17 +124,14 @@ public final class SceneRenderer {
             paths.add("sprites/branch"
                 +(season.equals("spring")?"":"-"+season)+".png");
             paths.add("sprites/magpie.png");
-            paths.add("sprites/sakura.png");
+            paths.add("sprites/cherry.png");
             // v4.0.37 plate detail scene aktif dipanaskan
             // lebih dulu; varian cuaca/waktu decode saat perlu.
             paths.add("detail437/korea-"+season+"-mid.webp");
             paths.add("detail437/korea-"+season+"-fg.webp");
-        }else if(key.equals("JP")){
-            paths.add("sprites/tree-"+season+".png");
-            paths.add("sprites/toro-foreground.png");
-            paths.add("sprites/sakura.png");
-            paths.add("detail437/japan-"+season+"-mid.webp");
-            paths.add("detail437/japan-"+season+"-fg.webp");
+            paths.add("detail445/korea-hour"
+                +String.format("%02d",Calendar.getInstance()
+                    .get(Calendar.HOUR_OF_DAY))+"-mid.webp");
         }else{
             paths.add("sprites/sailboat.png");
             paths.add("sprites/gull.png");
@@ -139,6 +139,9 @@ public final class SceneRenderer {
             paths.add("detail437/mercusuar-dry-fg.webp");
             paths.add("detail437/mercusuar-wet-mid.webp");
             paths.add("detail437/mercusuar-wet-fg.webp");
+            paths.add("detail445/mercusuar-hour"
+                +String.format("%02d",Calendar.getInstance()
+                    .get(Calendar.HOUR_OF_DAY))+"-mid.webp");
         }
         final long cap=LiveLogic.stagingCapBytes(targetW);
         final int gen=prewarmGen;
@@ -194,6 +197,11 @@ public final class SceneRenderer {
         int needW;
         if(path.startsWith("sprites/"))
             needW=LiveLogic.spriteNeedW(path,targetW);
+        else if(path.startsWith("detail445/"))
+            // v4.0.45 ekspansi ~1 GB: plate bucket on-demand
+            // decode maks 480px (480x1067=2,0 MiB), cache LRU
+            // 16 bersama detail437; file besar, memori kecil.
+            needW=Math.max(320,Math.min(480,targetW/2));
         else if(path.startsWith("detail437/"))
             // v4.0.37 audit aset: plate detail hanya overlay
             // alpha lembut; decode selebar layar (1080x2400
@@ -205,7 +213,12 @@ public final class SceneRenderer {
         else if(path.contains("-lamps."))
             needW=Math.max(360,Math.min(720,targetW*2/3));
         else needW=fullNeedW();
-        return decodeScaled(path,needW);
+        Bitmap b=decodeScaled(path,needW);
+        // v4.0.49 mask feather plate dibakar sekali di sini
+        // (thread decode async/prewarm, bukan thread gambar)
+        if(b!=null&&LiveLogic.plateMaskKind449(path)!=0)
+            b=applyPlateMask449(b,path);
+        return b;
     }
     /** Decode langsung ke lebar target tanpa bitmap penuh
      *  2160x4800 sesaat: ImageDecoder.setTargetSize (API 28+),
@@ -279,6 +292,39 @@ public final class SceneRenderer {
         return null;
     }
 
+    /** v4.0.49 bakar mask feather LiveLogic.plateMask449 ke
+     *  alpha plate: pengganti clipOutRect/clipRect bertepi
+     *  keras yang terbaca semu kotak di screenshot Wahyu.
+     *  Sekali saat decode; per frame plate digambar utuh
+     *  tanpa clip, tanpa saveLayer. Gagal = bitmap asli. */
+    private Bitmap applyPlateMask449(Bitmap src,String path){
+        int kind=LiveLogic.plateMaskKind449(path);
+        if(kind==0)return src;
+        try{
+            int w=src.getWidth(),h=src.getHeight();
+            Bitmap out=src.copy(Bitmap.Config.ARGB_8888,true);
+            if(out==null)return src;
+            int[] px=new int[w*h];
+            out.getPixels(px,0,w,0,0,w,h);
+            for(int y=0;y<h;y++){
+                float v=h<=1?0f:(float)y/(h-1);
+                int row=y*w;
+                for(int x=0;x<w;x++){
+                    int c=px[row+x];
+                    int a=c>>>24;
+                    if(a==0)continue;
+                    float u=w<=1?0f:(float)x/(w-1);
+                    float m=LiveLogic.plateMask449(kind,u,v);
+                    if(m>=0.999f)continue;
+                    px[row+x]=((int)(a*m)<<24)|(c&0x00FFFFFF);
+                }
+            }
+            out.setPixels(px,0,w,0,0,w,h);
+            if(out!=src&&!src.isRecycled())src.recycle();
+            return out;
+        }catch(Throwable t){ return src; }
+    }
+
     // ===== v2.9.8: sprite SVG lisensi terbuka (CC0/MIT, lihat
     // assets/sprites/LICENSES.txt), animasi tetap dari renderer =====
     // v3.8.4 audit: sprite LRU berbatas byte (dulu tanpa cap,
@@ -289,37 +335,14 @@ public final class SceneRenderer {
         new LinkedHashMap<String,Bitmap>(32,0.75f,true);
     private long spriteBytes=0;
     private Bitmap sprite(String name){
-        Bitmap hit=sprites.get(name);
-        if(hit!=null){
-            if(!hit.isRecycled())return hit;
-            sprites.remove(name);
-            spriteBytes=Math.max(0,spriteBytes
-                -(long)hit.getWidth()*hit.getHeight()*4L);
-        }
-        String path="sprites/"+name+".png";
-        Bitmap b=adoptPrewarmed(path);
-        if(b==null){
-            if(missingAssets.contains(path))return null;
-            syncDecoded.add(path);
-            b=decodeScaled(path,LiveLogic.spriteNeedW(path,targetW));
-            if(b==null){
-                if(!lastDecodeOom)missingAssets.add(path);
-                return null;
-            }
-        }
-        sprites.put(name,b);
-        spriteBytes+=(long)b.getWidth()*b.getHeight()*4L;
-        while(spriteBytes>24L*1024*1024&&sprites.size()>1){
-            Iterator<Map.Entry<String,Bitmap>> it=
-                sprites.entrySet().iterator();
-            Map.Entry<String,Bitmap> e=it.next(); it.remove();
-            Bitmap old=e.getValue();
-            if(old!=null){
-                spriteBytes-=(long)old.getWidth()*old.getHeight()*4L;
-                // tanpa recycle: bisa masih di display list
-            }
-        }
-        return b;
+        // v4.0.47 decode sprite ASYNC juga: frame terbang
+        // magpie + sprite musim pertama kali tampil
+        // dulu decode sinkron di thread gambar = freeze
+        // sesekali (makin terasa CPU di-throttle saver).
+        // Miss = null frame ini, pemanggil drawSprite sudah
+        // menangani null (fallback vektor/tidak digambar).
+        return asyncBmp447(name,"sprites/"+name+".png",
+            sprites,64,24L*1024*1024);
     }
     /** v3.8.4 audit: surface membesar (unfold/rotasi/split) dulu
      *  tetap memakai bitmap sampling ukuran lama (buram) sampai
@@ -347,15 +370,13 @@ public final class SceneRenderer {
         for(Bitmap b:landscapeCache.values())
             if(b!=null&&!b.isRecycled())b.recycle();
         landscapeCache.clear();
-        for(Bitmap b:lampCache.values())
-            if(b!=null&&!b.isRecycled())b.recycle();
-        lampCache.clear();
-        for(Bitmap b:detailCache437.values())
-            if(b!=null&&!b.isRecycled())b.recycle();
-        detailCache437.clear();
-        for(Bitmap b:sprites.values())
-            if(b!=null&&!b.isRecycled())b.recycle();
-        sprites.clear(); spriteBytes=0;
+        synchronized(lampCache){ lampCache.clear(); }
+        // v4.0.47 plate TIDAK di-recycle: bitmap bisa masih
+        // di display list hardware canvas frame terakhir
+        // (recycle = flicker/native crash). Lepas referensi.
+        synchronized(detailCache437){ detailCache437.clear(); }
+        detailGen447++; detailReadyMs447.clear();
+        synchronized(sprites){ sprites.clear(); } spriteBytes=0;
         missingAssets.clear();
         if(foreground!=null&&!foreground.isRecycled())foreground.recycle();
         foreground=null;
@@ -381,27 +402,35 @@ public final class SceneRenderer {
         lowerCache423=null; lowerCacheKey423=Long.MIN_VALUE;
         lowerCacheW423=0; lowerCacheH423=0;
         lowerCacheFailW423=0; lowerCacheFailH423=0;
-        // v4.0.37 plate detail besar di file, tetapi cache
-        // bitmap-nya dilepas saat trim; frame berikutnya
-        // decode ulang hanya plate scene/cuaca aktif.
-        for(Bitmap b:detailCache437.values())
-            if(b!=null&&!b.isRecycled())b.recycle();
-        detailCache437.clear();
+        // v4.0.47 trim (sering saat penghemat baterai
+        // OriginOS): plate dilepas TANPA recycle (display
+        // list GPU bisa masih memegangnya) dan decode ulang
+        // ASYNC + fade-in, bukan decode sinkron beruntun di
+        // thread gambar yang membekukan wallpaper.
+        synchronized(detailCache437){ detailCache437.clear(); }
+        detailGen447++; detailReadyMs447.clear();
     }
     /** v3.9.1 lepas semua bitmap (onDestroy engine/activity). */
     public void release(){
+        detailGen447++;
+        if(detailExec447!=null)detailExec447.shutdownNow();
+        detailExec447=null;
         trimMemory();
         for(Bitmap b:cache.values())if(b!=null&&!b.isRecycled())b.recycle();
         cache.clear();
         for(Bitmap b:landscapeCache.values())
             if(b!=null&&!b.isRecycled())b.recycle();
         landscapeCache.clear();
-        for(Bitmap b:lampCache.values())
-            if(b!=null&&!b.isRecycled())b.recycle();
-        lampCache.clear();
-        for(Bitmap b:sprites.values())
-            if(b!=null&&!b.isRecycled())b.recycle();
-        sprites.clear(); spriteBytes=0;
+        synchronized(lampCache){
+            for(Bitmap b:lampCache.values())
+                if(b!=null&&!b.isRecycled())b.recycle();
+            lampCache.clear();
+        }
+        synchronized(sprites){
+            for(Bitmap b:sprites.values())
+                if(b!=null&&!b.isRecycled())b.recycle();
+            sprites.clear();
+        } spriteBytes=0;
         if(foreground!=null&&!foreground.isRecycled())foreground.recycle();
         foreground=null;
         for(int i=0;i<wispSprites.length;i++){
@@ -518,7 +547,7 @@ public final class SceneRenderer {
     private float frameEffHwangsa=0f, frameLampBoost=0f;
     private float frameCelestial=1f;
     // v4.0.3 azimuth asli: saat + koordinat scene frame
-    // ini (KR=Seoul, JP=Tokyo, Mercusuar=lokasi asli),
+    // ini (KR=Seoul, Mercusuar=lokasi asli),
     // dihitung sekali di draw() sebelum drawOneScene.
     private long frameAzMs=0;
     private double frameAzLat=37.5665, frameAzLon=126.9780;
@@ -555,9 +584,13 @@ public final class SceneRenderer {
     public void setSimMoonKind(String v){ simMoonKind404=v; }
     private boolean simMilkyWay425=false;
     public void setSimMilkyWay(boolean v){ simMilkyWay425=v; }
-    private volatile float batterySaver404=0f;
+    private volatile float batterySaver404=-1f; // terhaluskan
+    private volatile float batterySaverTarget447=0f;
     public void setDeviceContext(float saver){
-        batterySaver404=Math.max(0f,Math.min(1f,saver)); }
+        // v4.0.47 hanya target; nilai efektif dihaluskan
+        // antar-frame di draw() supaya saver hidup/mati
+        // tidak terasa ngedim melangkah
+        batterySaverTarget447=Math.max(0f,Math.min(1f,saver)); }
     private float frameAnticip404=0f, frameClear404=0f;
     private float frameWet404=0f, frameEclipse404=0f;
     private long snowSaveAt404=0;
@@ -654,17 +687,8 @@ public final class SceneRenderer {
             phenoWeights423=LiveLogic.phenologyWeights(phenoCache423);
         return phenoWeights423;
     }
-    private boolean simKasagumo=false; // v3.4.3 paksa tampil kasagumo (simulasi)
     private boolean simDew=false; // v3.4.9 paksa embun pagi (simulasi), genangan dibuang
     public void setSimAfterRain(boolean v){ simDew=v; }
-    private float kasagumoF=-1f; private long kasagumoAt=0;
-    private volatile long kasagumoTouchAt=0; // v4.0.7 main->render
-    public void setSimKasagumo(boolean v){ simKasagumo=v; }
-    /** Sentuhan di area puncak Fuji: pendaran/geseran kasagumo sesaat. */
-    public void touchKasagumo(float x,float y,int w,int h,long nowMs){
-        if(w>0&&h>0&&x>w*0.22f&&x<w*0.78f&&y>h*0.58f&&y<h*0.78f)
-            kasagumoTouchAt=nowMs;
-    }
     public void setSimulation(String country,int cloudCover,double moonPhase){
         setSimulation(country,cloudCover,moonPhase,0);
     }
@@ -679,14 +703,14 @@ public final class SceneRenderer {
     // v2.7.12: transisi cuaca bertahap (mendung/hujan/badai masuk-keluar halus)
     private float smoothCloudF=-1f, smoothRainF=0f, smoothStormF=0f, smoothFogF=0f;
     private float koreaFogF=-1f; private long koreaFogAt=0; // v3.7.8
-    // v3.8.0 audit hot path: gradien kabut Korea, path/blur lensa
-    // kasagumo, path/blur/gradien sorot mercusuar di-cache/dipakai
+    // v3.8.0 audit hot path: gradien kabut Korea,
+    // path/blur/gradien sorot mercusuar di-cache/dipakai
     // ulang; dulu dialokasi ulang tiap frame (26 gradien sorot!).
     private Shader cachedKoreaFogShader=null;
     private int cachedKoreaFogH=-1,cachedKoreaFogCol=0,cachedKoreaFogQ=-1;
     private static final float[] KOREA_FOG_BAND_Y=
         {0.612f,0.648f,0.684f,0.720f,0.752f};
-    private final Path lensPath=new Path(), beamPath=new Path();
+    private final Path beamPath=new Path();
     // v4.0.26 audit: wispBlur mati dibuang (blurFilter dipakai).
     // v3.8.4 audit: nilai per-frame dihitung sekali di draw(),
     // bukan baca SharedPreferences di dalam loop elemen.
@@ -727,7 +751,6 @@ public final class SceneRenderer {
     private Calendar calCache, sceneCalCache;
     private String sceneCalKey; private long calMinute=-1;
     private final double[] sunTimesOut=new double[2];
-    private float rippleDrift=0f;
     private float windKmh(){
         return smoothWindKmh>=0?smoothWindKmh
             :(float)Weather.windSpeed(ctx); }
@@ -796,7 +819,7 @@ public final class SceneRenderer {
     private String effCountry(){
         if(frameCountry!=null)return frameCountry;
         String k=simCountry!=null?simCountry:Weather.countryKey(ctx);
-        return frameCountry=("KR".equals(k)||"JP".equals(k))?k:"OTHER"; }
+        return frameCountry="KR".equals(k)?k:"OTHER"; }
     private int effCloud(){
         if(frameCloudSet)return frameCloud;
         frameCloudSet=true;
@@ -938,7 +961,7 @@ public final class SceneRenderer {
         new LinkedHashMap<String,Bitmap>(4,0.75f,true);
     /** Lanskap khas negara PENUH satu layar (aset landscapes/KEY.webp
      *  flat Sailfish v2.4 diperhalus, decode disampling ke layar);
-     *  OTHER = Mercusuar halus v4.0.32 (bitmap hanya cadangan KR/JP). */
+     *  OTHER = Mercusuar halus v4.0.32 (bitmap hanya cadangan KR). */
     private Bitmap foregroundBmpFor(String key){
         if(key==null||key.equals("OTHER")){
             if(foreground!=null&&!foreground.isRecycled())return foreground;
@@ -957,18 +980,16 @@ public final class SceneRenderer {
      *  di aset utama), senja mulai menyala, malam menyala penuh. */
     private Bitmap lampBmpFor(String key){
         if(key==null||key.equals("OTHER"))return null;
-        Bitmap b=lampCache.get(key);
-        if(b!=null&&!b.isRecycled())return b;
-        b=decodeAsset("landscapes/"+key+"-lamps.png");
-        if(b==null)return null;
-        evict(lampCache,1,b);
-        lampCache.put(key,b);
-        return b;
+        // v4.0.47 decode async: lapisan lampu pertama kali
+        // tampil saat senja, decode sinkronnya membekukan
+        // frame persis saat lampu menyala
+        return asyncBmp447(key,"landscapes/"+key+"-lamps.png",
+            lampCache,2,24L*1024*1024);
     }
     // ===== v4.0.37 paket aset detail maksimal (preview) =====
     // Wahyu mengizinkan aset sampai 200 MB supaya jos. Ruang itu
     // dipakai untuk plate detail transparan 2160x4800 lossless
-    // yang BENAR dirender: musim Korea/Jepang, kering/basah/
+    // yang BENAR dirender: musim Korea, kering/basah/
     // badai Mercusuar, cuaca, fajar/senja/malam, glow malam, dan
     // awan. Ini bukan padding/upscale kosong dan bukan gambar
     // model yang menggantikan scene: semua elemen interaktif
@@ -979,18 +1000,114 @@ public final class SceneRenderer {
     // jadi ukuran file besar tidak berarti memori frame besar.
     private final Map<String,Bitmap> detailCache437=
         new LinkedHashMap<String,Bitmap>(12,0.75f,true);
+    // ===== v4.0.47 decode plate ASYNC anti freeze/flicker =====
+    // Dulu detailBmp437/445 decode SINKRON di thread gambar:
+    // bucket jam/cuaca/angin/scene berganti = decode WebP
+    // 2160x4800 lossless di tengah frame (freeze, apalagi
+    // CPU di-throttle penghemat baterai), lalu plate pop
+    // muncul (flicker). Sekarang: miss = antre decode latar
+    // prioritas rendah, frame tetap jalan tanpa plate itu,
+    // plate masuk fade-in 700 ms. Cache cap byte+count dari
+    // LiveLogic.plateCache*447 (set per frame +-16 plate
+    // tidak lagi thrash di LRU 16 lama).
+    private java.util.concurrent.ExecutorService detailExec447=null;
+    private final java.util.Set<String> detailQueued447=
+        java.util.Collections.newSetFromMap(
+            new java.util.concurrent.ConcurrentHashMap<String,Boolean>());
+    private final java.util.concurrent.ConcurrentHashMap<String,Long>
+        detailReadyMs447=new java.util.concurrent.ConcurrentHashMap<>();
+    private volatile int detailGen447=0;
+    private long frameNowMs447=0;
+    private int prevWindBucket447=-1, prevGenus447=-1;
+    private Bitmap asyncBmp447(String key,String path,
+            Map<String,Bitmap> map,int capCount,long capBytes){
+        synchronized(map){
+            Bitmap b=map.get(key);
+            if(b!=null&&!b.isRecycled())return b;
+            if(b!=null)map.remove(key);
+        }
+        Bitmap pre=adoptPrewarmed(path);
+        if(pre!=null){
+            synchronized(map){
+                evictBytes447(map,capCount,capBytes,pre);
+                map.put(key,pre);
+            }
+            detailReadyMs447.put(key,0L); // prewarm: langsung penuh
+            return pre;
+        }
+        if(missingAssets.contains(path))return null;
+        if(!detailQueued447.add(path))return null;
+        final int gen=detailGen447;
+        try{
+            synchronized(this){
+                if(detailExec447==null)
+                    detailExec447=java.util.concurrent.Executors
+                        .newSingleThreadExecutor(r->{
+                            Thread t=new Thread(r,"sailfish-plate");
+                            t.setDaemon(true);
+                            t.setPriority(Thread.MIN_PRIORITY+1);
+                            return t;
+                        });
+            }
+            detailExec447.execute(()->{
+                try{
+                    Bitmap b=decodeAssetRaw(path);
+                    if(b==null){
+                        if(!lastDecodeOom)missingAssets.add(path);
+                        return;
+                    }
+                    if(gen!=detailGen447){
+                        // trim/release/bucket berubah saat decode:
+                        // orphan belum pernah digambar, aman recycle
+                        if(!b.isRecycled())b.recycle();
+                        return;
+                    }
+                    synchronized(map){
+                        evictBytes447(map,capCount,capBytes,b);
+                        map.put(key,b);
+                    }
+                    detailReadyMs447.put(key,
+                        System.currentTimeMillis());
+                }catch(Throwable ignored){}
+                finally{ detailQueued447.remove(path); }
+            });
+        }catch(Throwable t){ detailQueued447.remove(path); }
+        return null;
+    }
+    private static void evictBytes447(Map<String,Bitmap> map,
+            int capCount,long capBytes,Bitmap keep){
+        // panggil di dalam synchronized(map); tanpa recycle
+        // (display list GPU), lepas referensi saja
+        while(map.size()>=capCount||bytesOf447(map)>capBytes){
+            Iterator<Map.Entry<String,Bitmap>> it=
+                map.entrySet().iterator();
+            if(!it.hasNext())break;
+            Map.Entry<String,Bitmap> e=it.next();
+            if(e.getValue()==keep&&map.size()==1)break;
+            it.remove();
+            if(map.size()<capCount&&bytesOf447(map)<=capBytes)break;
+        }
+    }
+    private static long bytesOf447(Map<String,Bitmap> map){
+        long s=0;
+        for(Bitmap b:map.values())
+            if(b!=null)s+=(long)b.getWidth()*b.getHeight()*4L;
+        return s;
+    }
+    private float plateFade447(String key){
+        Long ready=detailReadyMs447.get(key);
+        if(ready==null||ready==0L)return 1f;
+        return LiveLogic.plateFade447(frameNowMs447-ready);
+    }
     private Bitmap detailBmp437(String name){
-        Bitmap b=detailCache437.get(name);
-        if(b!=null&&!b.isRecycled())return b;
-        if(b!=null)detailCache437.remove(name);
-        b=decodeAsset("detail437/"+name+".webp");
-        if(b==null)return null;
-        evict(detailCache437,12,b);
-        detailCache437.put(name,b);
-        return b;
+        return asyncBmp447(name,"detail437/"+name+".webp",
+            detailCache437,
+            LiveLogic.plateCacheCount447(batterySaver404),
+            LiveLogic.plateCacheBytes447(batterySaver404));
     }
     private void drawDetail437(Canvas c,int w,int h,String name,
             int alpha,float dx,float dy,ColorFilter cf){
+        alpha=(int)(alpha*plateFade447(name));
         if(alpha<=2)return;
         Bitmap b=detailBmp437(name);
         if(b==null)return;
@@ -1018,8 +1135,8 @@ public final class SceneRenderer {
         float duskF=(hour>=12.0?1f:0f)
             *clamp01(1.0-Math.abs(elev-0.02)/0.30);
         duskF*=duskF*(3f-2f*duskF);
-        if(countryKey.equals("KR")||countryKey.equals("JP")){
-            String scene=countryKey.equals("KR")?"korea":"japan";
+        if(countryKey.equals("KR")){
+            String scene="korea";
             String[] names={"winter","spring","summer","autumn"};
             int[] idx={LiveLogic.SEASON_WINTER,LiveLogic.SEASON_SPRING,
                 LiveLogic.SEASON_SUMMER,LiveLogic.SEASON_AUTUMN};
@@ -1031,16 +1148,12 @@ public final class SceneRenderer {
             // Di batas musim plate memudar, lalu plate musim
             // berikutnya masuk; tidak pop tengah malam.
             float seasonFade=0.38f+0.62f*smooth((bestW-0.42f)/0.58f);
-            // v4.0.40 plate Korea/Jepang ditipiskan lagi +
+            // v4.0.40 plate Korea ditipiskan lagi +
             // landmark di-clipOut: detail menyatu di vegetasi,
-            // tidak menimpa menara/apartemen/torii (tempelan)
+            // tidak menimpa menara/apartemen (tempelan)
+            // v4.0.49 clipOutRect keras DIBUANG (semu kotak):
+            // zona landmark kini mask feather di alpha plate
             c.save();
-            if(countryKey.equals("KR")){
-                c.clipOutRect(w*0.50f,0f,w*0.76f,h*0.72f);
-                c.clipOutRect(0f,h*0.58f,w*0.46f,h*0.80f);
-            }else{
-                c.clipOutRect(w*0.55f,h*0.30f,w*0.92f,h*0.78f);
-            }
             drawDetail437(c,w,h,scene+"-"+names[best]+"-mid",
                 (int)(54*seasonFade),sway,0f,cf);
             boolean snowCode=(weatherCode>=71&&weatherCode<=77)
@@ -1056,7 +1169,7 @@ public final class SceneRenderer {
             if(smoothRainF>wxF){wx="rain";wxF=smoothRainF;wxA=64;}
             if(snowF>wxF){wx="snow";wxF=snowF;wxA=68;}
             if(smoothFogF>wxF){wx="fog";wxF=smoothFogF;wxA=56;}
-            // v4.0.42 rim waktu KR/JP lengkap: dawn/dusk/night
+            // v4.0.42 rim waktu KR lengkap: dawn/dusk/night
             // (dulu hanya dawn; plate dusk/night baru vektor)
             if(wx==null){
                 if(dawnF>0.03f){wx="dawn";wxF=dawnF;wxA=50;}
@@ -1079,7 +1192,9 @@ public final class SceneRenderer {
             // v4.0.42 aksen bulan foreground (plate vektor
             // baru) ikut sway fg berlawanan mid
             drawDetail437(c,w,h,scene+"-month"+month442+"-fg",
-                LiveLogic.monthFgAlpha442(false),swayFg,0f,cf);
+                (int)(LiveLogic.monthFgAlpha442(false)
+                    *LiveLogic.saverSecondaryAlpha447(
+                        batterySaver404)),swayFg,0f,cf);
             c.restore();
             return;
         }
@@ -1094,10 +1209,9 @@ public final class SceneRenderer {
         // plate hanya di daratan/foreground (y>=0,60h),
         // dan badan mercusuar+rumah di-clipOut supaya
         // landmark tetap tegas, bukan tertutup tekstur.
+        // v4.0.49 clip keras DIBUANG (semu kotak): mask
+        // feather daratan+landmark di alpha plate
         c.save();
-        c.clipRect(0,h*0.60f,w,h);
-        c.clipOutRect(w*0.495f,h*0.60f,w*0.670f,h*0.715f);
-        c.clipOutRect(w*0.635f,h*0.555f,w*0.850f,h*0.680f);
         boolean rainCode=(weatherCode>=51&&weatherCode<=67)
             ||(weatherCode>=80&&weatherCode<=82)||weatherCode>=95;
         float wetF=clamp01(smoothRainF*1.25f+(rainCode?0.30f:0f)
@@ -1149,7 +1263,9 @@ public final class SceneRenderer {
         drawDetail437(c,w,h,"mercusuar-month"+month442m+"-mid",
             42,sway,0f,cf);
         drawDetail437(c,w,h,"mercusuar-month"+month442m+"-fg",
-            LiveLogic.monthFgAlpha442(true),swayFg,0f,cf);
+            (int)(LiveLogic.monthFgAlpha442(true)
+                *LiveLogic.saverSecondaryAlpha447(
+                    batterySaver404)),swayFg,0f,cf);
         c.restore();
     }
     /** Awan plate detail: hanyut kontinu searah angin asli dan
@@ -1199,7 +1315,9 @@ public final class SceneRenderer {
                 "cloud-cumulonimbus"};
             int ga=genus442==4?(int)(96*smoothStormF)
                 :(int)(72*cloudF);
-            drawDetail437(c,w,h,gn[genus442],ga,
+            drawDetail437(c,w,h,gn[genus442],
+                (int)(ga*LiveLogic.saverSecondaryAlpha447(
+                    batterySaver404)),
                 drift*(genus442==1?0.8f:1.05f),0f,null);
         }
     }
@@ -1220,16 +1338,14 @@ public final class SceneRenderer {
         int month=sceneCalCache!=null
             ?sceneCalCache.get(Calendar.MONTH)+1:1;
         int accent=LiveLogic.monthAccent442(merc,month);
+        // v4.0.49 clip keras diganti feather alpha per
+        // elemen (zona HUD Korea / kaki mercusuar)
         c.save();
-        if(kr)c.clipOutRect(0f,h*0.925f,w*0.30f,h);
-        else if(merc){
-            c.clipRect(0,h*0.80f,w,h);
-            c.clipOutRect(w*0.495f,h*0.80f,w*0.670f,h*0.90f);
-        }else c.clipOutRect(w*0.34f,h*0.82f,w*0.66f,h*0.96f);
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeCap(Paint.Cap.ROUND);
         // rumput foreground berayun (fase per helai)
-        int blades=260;
+        float richF447=1f-0.55f*Math.max(0f,batterySaver404);
+        int blades=(int)(260*richF447);
         for(int i=0;i<blades;i++){
             float u=hash442(i,1);
             float v=hash442(i,2);
@@ -1239,15 +1355,17 @@ public final class SceneRenderer {
             float sway=(float)Math.sin(nowMs/1600.0+i*1.71)
                 *w*0.0022f*(0.4f+windFactor());
             p.setStrokeWidth(Math.max(1.1f,w*0.0016f*(0.6f+v)));
-            int gc=merc?0xFF3E7A3A:kr?0xFF2E6E42:0xFF356E46;
-            p.setColor(alpha(gc,(int)((46+64*v)*dayA)));
+            int gc=merc?0xFF3E7A3A:0xFF2E6E42;
+            float hudF449=kr?LiveLogic.featherRect449(u,
+                    baseY/h,0f,0.925f,0.30f,1f):1f;
+            p.setColor(alpha(gc,(int)((46+64*v)*dayA*hudF449)));
             float tipX=x+lean*(0.4f+v)+sway;
             c.drawLine(x,baseY,(x+tipX)/2f,baseY-len*0.55f,p);
             c.drawLine((x+tipX)/2f,baseY-len*0.55f,tipX,baseY-len,p);
         }
         // kilau air: garis pendek berkelip fase beda
         float waterY0=merc?0.865f:0.952f;
-        int glints=110;
+        int glints=(int)(110*richF447);
         for(int i=0;i<glints;i++){
             float u=hash442(i,3);
             float v=hash442(i,4);
@@ -1257,13 +1375,16 @@ public final class SceneRenderer {
             float x=u*w, y=h*(waterY0+(0.995f-waterY0)*v);
             float len=w*(0.012f+0.030f*v)*tw;
             p.setStrokeWidth(Math.max(1f,w*0.0018f));
+            float rockF449=merc?LiveLogic.featherRect449(u,
+                    y/h,0.495f,0.80f,0.670f,0.90f):1f;
             p.setColor(alpha(0xFFDFF2F8,
-                (int)(70*tw*dayA*(1f-smoothRainF*0.7f))));
+                (int)(70*tw*dayA*rockF449
+                    *(1f-smoothRainF*0.7f))));
             c.drawLine(x-len/2f,y,x+len/2f,y,p);
         }
         // titik bunga aksen bulan di rumput foreground
         p.setStyle(Paint.Style.FILL);
-        int dots=70;
+        int dots=(int)(70*richF447);
         for(int i=0;i<dots;i++){
             float u=hash442(i,5);
             float v=hash442(i,6);
@@ -1271,13 +1392,135 @@ public final class SceneRenderer {
             float r=w*(0.0022f+0.0032f*v);
             float sway=(float)Math.sin(nowMs/1600.0+i*2.13)
                 *w*0.0016f*(0.4f+windFactor());
-            p.setColor(alpha(accent,(int)(120*dayA)));
+            float hudF449=kr?LiveLogic.featherRect449(u,
+                    y/h,0f,0.925f,0.30f,1f):1f;
+            p.setColor(alpha(accent,(int)(120*dayA*hudF449)));
             c.drawCircle(x+sway,y,r,p);
-            p.setColor(alpha(0xFFF6B834,(int)(150*dayA)));
+            p.setColor(alpha(0xFFF6B834,(int)(150*dayA*hudF449)));
             c.drawCircle(x+sway,y,r*0.42f,p);
         }
         c.restore();
         p.setAlpha(255);
+    }
+
+    // ===== v4.0.45 ekspansi vektor terukur menuju ~1 GB =====
+    // 340 plate detail445 (jam x24, cuaca x8, angin x4, motif
+    // hari besar x8 per scene; fase bulan x8; genus awan x5 x
+    // waktu x4) semua vektor, bukan model/padding. Hanya bucket
+    // aktif yang di-decode (maks 480px, LRU 16 bersama
+    // detail437); alpha rendah + clip landmark yang sama supaya
+    // menyatu, bukan wash/tempelan. Guard lama utuh: tanpa
+    // saveLayer baru, save/restore berpasangan, pesawat Korea
+    // tetap di belakang Namsan (pass ini di bawah pesawat).
+    private Bitmap detailBmp445(String name){
+        return asyncBmp447("445:"+name,
+            "detail445/"+name+".webp",detailCache437,
+            LiveLogic.plateCacheCount447(batterySaver404),
+            LiveLogic.plateCacheBytes447(batterySaver404));
+    }
+    private void drawDetail445(Canvas c,int w,int h,String name,
+            int alpha,float dx,ColorFilter cf){
+        alpha=(int)(alpha*plateFade447("445:"+name));
+        if(alpha<=2)return;
+        Bitmap b=detailBmp445(name);
+        if(b==null)return;
+        p.setStyle(Paint.Style.FILL); p.setShader(null);
+        p.setAlpha(Math.max(0,Math.min(255,alpha)));
+        p.setColorFilter(cf);
+        tmpRect.set(-w*0.018f+dx,-h*0.004f,w*1.018f+dx,h*1.004f);
+        c.drawBitmap(b,null,tmpRect,p);
+        p.setColorFilter(null); p.setAlpha(255);
+    }
+    private void drawExpansion445(Canvas c,int w,int h,long nowMs,
+            double hour,double elev,int weatherCode,String countryKey,
+            ColorFilter cf){
+        boolean kr=countryKey.equals("KR");
+        String scene=kr?"korea":"mercusuar";
+        float sway=windEast()*windFactor()*w*0.0038f
+            *(float)Math.sin(nowMs/7300.0);
+        float swayFg=-windEast()*windFactor()*w*0.0028f
+            *(float)Math.sin(nowMs/6100.0+1.3);
+        float nightF=clamp01((0.10-elev)/0.30);
+        nightF=nightF*nightF*(3f-2f*nightF);
+        // --- langit: fase bulan + genus awan x waktu ---
+        // Korea awan genus vektor kode (plate awan dobel di
+        // Korea sudah dibuang v4.0.40); plate genus detail445
+        // hanya Mercusuar.
+        // v4.0.47 tier saver: plate sekunder (bulan/genus/
+        // angin/dekad/event) memudar keluar saat penghemat
+        // baterai, jam+cuaca tetap; genus+angin hysteresis
+        float secA447=LiveLogic.saverSecondaryAlpha447(
+            batterySaver404);
+        if(nightF>0.05f&&smoothCloudF<0.72f){
+            int mb=LiveLogic.moonBucket445(moonPhaseFraction(nowMs));
+            drawDetail445(c,w,h,"sky-moon"+mb,
+                (int)(30*nightF*(1f-smoothCloudF*0.8f)*secA447),
+                0f,null);
+        }
+        if(countryKey.equals("OTHER")&&smoothCloudF>0.04f){
+            String[] genusNames447={"cirrus","cirrocumulus",
+                "altocumulus","stratocumulus","cumulonimbus"};
+            prevGenus447=LiveLogic.genusPlateHyst447(
+                prevGenus447,smoothStormF,smoothFogF,smoothCloudF);
+            String genus=genusNames447[prevGenus447];
+            String tod=nightF>0.55f?"night"
+                :Math.abs(elev)<0.16?(hour<12.0?"dawn":"dusk"):"day";
+            float drift=(cloudDrift[2]-0.25f)*w
+                +windEast()*windFactor()*w*0.014f
+                    *(float)Math.sin(nowMs/19000.0);
+            drawDetail445(c,w,h,"cloud-"+genus+"-"+tod,
+                (int)(44*smoothCloudF*secA447),drift,null);
+        }
+        // --- daratan: jam + cuaca + angin + motif hari besar ---
+        // v4.0.49 tanpa clip keras: mask feather plate sama
+        // untuk bucket lama/baru = crossfade tanpa kotak
+        c.save();
+        int hb=LiveLogic.hourBucket445(hour);
+        double frac=hour-Math.floor(hour);
+        // crossfade 10 menit terakhir sebelum jam berganti:
+        // bucket tetangga hanya di-decode saat itu (on-demand)
+        float nextF=frac>0.83?(float)((frac-0.83)/0.17):0f;
+        nextF=nextF*nextF*(3f-2f*nextF);
+        drawDetail445(c,w,h,scene+"-hour"
+                +String.format("%02d",hb)+"-mid",
+            (int)(24*(1f-nextF)),sway,cf);
+        drawDetail445(c,w,h,scene+"-hour"
+                +String.format("%02d",hb)+"-fg",
+            (int)(28*(1f-nextF)),swayFg,cf);
+        if(nextF>0.02f){
+            int nb=(hb+1)%24;
+            drawDetail445(c,w,h,scene+"-hour"
+                    +String.format("%02d",nb)+"-mid",
+                (int)(24*nextF),sway,cf);
+            drawDetail445(c,w,h,scene+"-hour"
+                    +String.format("%02d",nb)+"-fg",
+                (int)(28*nextF),swayFg,cf);
+        }
+        String[] wxNames={"clear","partly","overcast","fog",
+            "drizzle","rain","snow","storm"};
+        int wxb=LiveLogic.weatherBucket445(weatherCode);
+        float wxA=wxb==0?16f:wxb==7?34f:26f;
+        drawDetail445(c,w,h,scene+"-wx-"+wxNames[wxb]+"-mid",
+            (int)wxA,sway,cf);
+        String[] windNames={"calm","breeze","strong","storm"};
+        prevWindBucket447=LiveLogic.windBucketHyst447(
+            prevWindBucket447,windFactor());
+        int wb=prevWindBucket447;
+        drawDetail445(c,w,h,scene+"-wind-"+windNames[wb]+"-fg",
+            (int)((14+wb*7)*secA447),swayFg,cf);
+        int doy445=sceneCalCache!=null
+            ?sceneCalCache.get(Calendar.DAY_OF_YEAR):1;
+        drawDetail445(c,w,h,scene+"-dekad"
+                +String.format("%02d",LiveLogic.dekadBucket445(doy445))
+                +"-fg",(int)(24*secA447),swayFg,cf);
+        int eb=LiveLogic.eventBucket445(holidayName());
+        if(eb>=0){
+            String[] evNames={"lantern","flag","flower","light",
+                "quiet","fireworks","harvest","newyear"};
+            drawDetail445(c,w,h,scene+"-event-"+evNames[eb]+"-fg",
+                (int)((eb==4?18:30)*secA447),swayFg,cf);
+        }
+        c.restore();
     }
     private static float hash442(int i,int salt){
         double x=Math.sin(i*127.1+salt*311.7)*43758.5453;
@@ -1870,38 +2113,6 @@ public final class SceneRenderer {
             GRAD_POS_SUNCORE,Shader.TileMode.CLAMP));
         c.drawCircle(x,y,coreR,p);
         p.setShader(null); p.setDither(false);
-    }
-    /** Pantulan matahari/bulan di danau, mengikuti posisi cakramnya. */
-    private void drawReflection(Canvas c,int w,int h,float x,int col,float strength,long nowMs,String key){
-        float waterY=key.equals("OTHER")?0.858f:0.912f; // v2.9.5: garis air asli aset (laut 0.855, danau 0.905)
-        if(strength<=0.02f)return;
-        float wf=windFactor();
-        c.save(); c.clipRect(0,h*waterY,w,h); // hanya permukaan danau/laut
-        p.setStrokeCap(Paint.Cap.ROUND); p.setStyle(Paint.Style.STROKE);
-        for(int i=0;i<26;i++){
-            float fy=i/25f;
-            float y=h*(waterY+(0.985f-waterY)*fy);
-            float spread=w*(0.035f+0.10f*fy);
-            // v3.5.3 goyang pantulan makin cepat & lebar ikut angin
-            float wob=(float)Math.sin(nowMs/(1900.0-900.0*wf)+i*2.39)
-                *w*0.012f*(0.5f+wf)+windEast()*wf*w*0.006f*fy;
-            float len=spread*(0.45f+0.55f*(float)Math.abs(Math.sin(i*12.9898)));
-            p.setStrokeWidth(Math.max(1.5f,w*0.0035f));
-            p.setColor(alpha(col,(int)(110*strength*(1f-fy*0.55f))));
-            c.drawLine(x+wob-len/2f,y,x+wob+len/2f,y,p);
-        }
-        // glitter path v2.6: titik kilau berkedip halus di kolom pantulan
-        for(int i=0;i<34;i++){
-            float fy=(float)((i*0.61803)%1.0);
-            float gx=x+(float)Math.sin(i*12.9898)*w*(0.02f+0.09f*fy)
-                +(float)Math.sin(nowMs/1300.0+i*2.7)*w*0.006f;
-            float gy=h*(waterY+0.005f+(0.975f-waterY)*fy);
-            float tw=0.35f+0.65f*(float)Math.abs(Math.sin(nowMs/900.0+i*1.93));
-            p.setColor(alpha(col,(int)(150*strength*tw*(1f-fy*0.5f))));
-            c.drawCircle(gx,gy,Math.max(1.2f,w*0.0022f*(0.6f+fy)),p);
-        }
-        p.setStyle(Paint.Style.FILL);
-        c.restore();
     }
 
     // ===== v1.8: fase bulan menurut tanggal =====
@@ -2591,7 +2802,7 @@ if(starA>0.02f){
         int skyMid=keyColor(SKY_MID_COLS,SKY_TS,t);
         int skyHor=keyColor(SKY_HOR_COLS,SKY_TS,t);
         // v3.6.7 langit tiap musim warna beda pekat: semi biru segar
-        // horizon blush sakura, panas biru dalam pekat, gugur biru
+        // horizon blush bunga ceri, panas biru dalam pekat, gugur biru
         // keemasan horizon jingga, dingin baja kelabu-biru pucat.
         {
             // v4.0.23 palet langit musim terbobot kontinu
@@ -2744,7 +2955,7 @@ if(starA>0.02f){
             &&"Chuseok".equals(holidayName());
         float moonR=(float)(w*0.078f*moonDistF
             *LiveLogic.harvestMoonScale(harvest?"Chuseok":null));
-        float[] sunPos=null, moonPos=null;
+        float[] sunPos=null;
         float sunStrength=0f, moonStrength=0f;
         // v4.0.19: matahari gradasi + bulan gradasi sama-sama
         // menyatu langit mengikuti elevasi asli; bulan siang
@@ -2849,7 +3060,6 @@ if(starA>0.02f){
             moonAA403[0]=moonAltEff;
             altAzPos(moonAA403,w,h,moonPosArr);
             float mx=moonPosArr[0], my=moonPosArr[1];
-            moonPos=moonPosArr;
             float cloud01=Math.max(0f,Math.min(1f,
                 smoothCloudPct()/100f));
             boolean snowingM=(weatherCode>=71&&weatherCode<=77)
@@ -3092,7 +3302,7 @@ if(starA>0.02f){
             p.setColorFilter(null);
             // v3.5.3 lampu kota menyala BERTAHAP saat senja: lampu
             // jalan & sebagian jendela lebih dulu (drawKoreaTwinkle /
-            // lentera JP, ambang elevasi lebih tinggi), lapisan lampu
+            // ambang elevasi lebih tinggi), lapisan lampu
             // bitmap penuh menyusul belakangan, dek Namsan dan sorot
             // mercusuar paling akhir. Fajar padam urutan terbalik.
             // v4.0.0 D.4 siang mendung hitam/badai/Hwangsa
@@ -3142,8 +3352,8 @@ if(starA>0.02f){
         // v4.0.23 kabut gunung Korea kini digambar di dalam
         // blok lanskap di atas, sebelum apartemen/Namsan
         // (z-order belakang apartemen), bukan di sini lagi.
-        if(!countryKey.equals("OTHER"))
-            drawSuperGround361(c,w,h,nowMs,t,elev,weatherCode,countryKey,season);
+        if(countryKey.equals("KR"))
+            drawSuperGround361(c,w,h,nowMs,t,elev,weatherCode,season);
         if(countryKey.equals("OTHER"))
             drawMercusuarHalus432(c,w,h,nowMs,t,elev,hour,weatherCode);
         // v4.0.37 plate detail aset maksimal di atas lanskap/
@@ -3155,16 +3365,20 @@ if(starA>0.02f){
         // v4.0.42 detail vektor kode di atas plate, di bawah
         // bayangan awan/cuaca/pesawat/dahan/hari libur
         drawVectorRich442(c,w,h,nowMs,elev,countryKey);
+        // v4.0.45 ekspansi bucket jam/cuaca/angin/event/bulan/
+        // awan di atas plate lama, di bawah bayangan awan,
+        // cuaca, pesawat (Korea tetap belakang Namsan), dahan,
+        // dan hari libur.
+        drawExpansion445(c,w,h,nowMs,hour,elev,weatherCode,
+            countryKey,sceneTintCached(t,frameSeasonWash423,
+                cloudyF,countryKey,gf));
         // v3.4.9 fitur halus: bayangan awan tipis + embun pagi
         // (genangan dibuang).
         if(!winterClear(season,weatherCode)
-                &&!countryKey.equals("OTHER"))
+                &&countryKey.equals("KR"))
             drawCloudShadow(c,w,h,nowMs,t,elev,weatherCode,countryKey);
-        if(!countryKey.equals("OTHER"))
+        if(countryKey.equals("KR"))
             drawMorningDew(c,w,h,nowMs,hour,t,weatherCode,countryKey);
-        // v3.4.3: kasagumo awan topi lentikular di puncak Fuji (JP)
-        if(countryKey.equals("JP"))
-            drawKasagumo(c,w,h,nowMs,t,cf,weatherCode,season);
         // v2.9.6: lampu merah di ujung Namsan sendiri yang kelap-kelip
         // (titik merah aset persis, tanpa efek silang/pendaran tambahan
         // di atasnya); lampu dek persis di 5 jendela dek aset
@@ -3197,79 +3411,10 @@ if(starA>0.02f){
             // digambar sebelum lanskap, lampu dek tetap warna
             // AQI Seoul tanpa garis tambahan apa pun.
         }
-        // v2.9.3: sapuan cahaya diagonal dihapus — bias cahaya hanya
-        // sebagai pantulan di permukaan air (drawReflection terklip).
         // burung pagi/sore (sangat slow); landmark sudah penuh di aset
         drawBirds(c,w,h,nowMs,hour,sunrise,sunset,weatherCode);
-        // pantulan di air mengikuti matahari/bulan (negara berair saja)
-        boolean waterCountry=countryKey.equals("JP"); // v4.0.32 pantulan laut Mercusuar di drawMercusuarHalus432
-        if(waterCountry&&sunPos!=null&&sunStrength>=moonStrength)
-            drawReflection(c,w,h,sunPos[0],0xFFFFC978,sunStrength,nowMs,countryKey);
-        else if(waterCountry&&moonPos!=null)
-            drawReflection(c,w,h,moonPos[0],0xFFF0E6CC,moonStrength*0.8f,nowMs,countryKey);
-        // v3.5.3 riak permukaan danau/laut ikut angin asli
-        if(!countryKey.equals("OTHER"))
-            drawWindRipples(c,w,h,nowMs,t,countryKey,weatherCode);
         if(countryKey.equals("KR"))
             drawMorningCalmLake425(c,w,h,nowMs,weatherCode);
-        // v3.5.7 riak cincin di permukaan air kena tetes hujan
-        if(!countryKey.equals("OTHER"))
-            drawRainRipples(c,w,h,nowMs,t,countryKey,weatherCode);
-        // v2.5: kapal/jung berlayar sangat pelan bolak-balik di lanskap
-        // berair (di atas pantulan matahari/bulan, di bawah cuaca/pesawat
-        // yang digambar sesudahnya di draw()).
-        drawBoat(c,w,h,nowMs,t,elev,weatherCode,countryKey);
-        // v2.9.5: lampu ujung Tokyo Tower & Skytree kelap-kelip halus
-        // bergantian fase (aviation beacon), senja/malam.
-        if(countryKey.equals("JP")){
-            float lampF3=Math.max(duskF(elev,0.14,0.30),
-                frameLampBoost); // lentera awal senja / siang mendung
-            // v3.0.2: lentera onsen foreground kanan bawah (toro CC0) —
-            // jendela api berkelip halus senja/malam + uap onsen naik
-            // berputar pelan di sekitarnya, interaktif mengikuti waktu.
-            float ox=w*0.884f, oy=h*0.889f; // v3.7.0 jendela api kasuga-doro
-            if(lampF3>0.02f){
-                // v3.5.7 api lentera berkelip ikut angin asli: tenang =
-                // napas api halus seperti semula; berangin = kedip
-                // makin cepat & dalam mengikuti hembusan, pendaran
-                // bergeser tertiup searah angin.
-                float wfL=windFactor();
-                double gustL=gustNoise(nowMs,11.0); // -1..1 hembusan
-                double fl=(0.78+0.14*Math.sin(nowMs/340.0)
-                        +0.08*Math.sin(nowMs/127.0+1.3))*(1.0-0.45*wfL)
-                        +wfL*(0.22*Math.sin(nowMs/175.0+gustL*3.1)
-                             +0.14*gustL);
-                fl=Math.max(0.42,Math.min(1.15,fl));
-                float glowX=ox+windEast()*wfL*w*0.007f
-                        *(0.6f+0.4f*(float)gustL);
-                drawSoftGlow(c,glowX,oy,w*0.038f*(0.9f+0.2f*(float)fl),
-                        0xFFFFC98A,
-                        (float)(lampF3*fl*0.85f)); // v3.1 glow lentera kecil
-                p.setStyle(Paint.Style.FILL);
-                p.setColor(alpha(0xFFFFDCA0,(int)(235*lampF3*fl)));
-                tmpRect.set(ox-w*0.020f,oy-h*0.011f,
-                        ox+w*0.020f,oy+h*0.011f);
-                c.drawRoundRect(tmpRect,w*0.004f,w*0.004f,p);
-            }
-            // v3.4.6: pantulan torii + Fuji di danau mengikuti riak
-            drawLakeReflectionJP(c,w,h,nowMs,t);
-            p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND);
-            for(int i=0;i<3;i++){
-                double ph=((nowMs/5200.0)+i/3.0)%1.0;
-                float sx=ox+(i-1)*w*0.045f
-                        +(float)Math.sin(ph*6.28+i*2.1)*w*0.012f
-                        // v3.5.7 uap onsen tertiup angin makin ke atas
-                        +windEast()*windFactor()*w*0.055f*(float)ph;
-                float sy=h*0.985f-(float)ph*h*0.115f;
-                float sr=w*(0.016f+0.030f*(float)ph);
-                p.setStrokeWidth(Math.max(1.6f,w*0.006f*(1f-(float)ph*0.5f)));
-                p.setColor(alpha(0xFFFFFFFF,
-                        (int)(52*Math.sin(Math.PI*ph))));
-                tmpRect.set(sx-sr,sy-sr*0.62f,sx+sr,sy+sr*0.62f);
-                c.drawArc(tmpRect,200f,140f,false,p);
-            }
-            p.setStyle(Paint.Style.FILL);
-        }
         // v4.0.32 sorot mercusuar lama dibuang: sorot dua
         // berkas lembut kini di lighthouse432.
     }
@@ -3326,13 +3471,13 @@ if(starA>0.02f){
         boolean sim=simHoliday!=null;
         if(!sim&&LiveLogic.stormIntensityOf(weatherCode)>=0.45f)
             return;
-        double jp=LiveLogic.gwangbokJetProgress(
+        double jetP=LiveLogic.gwangbokJetProgress(
             sceneCalCache!=null
                 ?sceneCalCache.get(Calendar.MONTH)+1:8,
             sceneCalCache!=null
                 ?sceneCalCache.get(Calendar.DAY_OF_MONTH):15,
             curSceneHour,sim,nowMs);
-        if(jp>=0)drawGwangbokJets397(c,w,h,nowMs,jp);
+        if(jetP>=0)drawGwangbokJets397(c,w,h,nowMs,jetP);
     }
     /** Pesawat melintas sesekali dari radar asli OpenSky ADS-B
      *  (spesifikasi v2.0 §5): hanya bila ada pesawat mengudara terdeteksi
@@ -3390,7 +3535,7 @@ if(starA>0.02f){
                         effCountry(),0)
                     :Weather.flightCallsign(ctx).trim();
                 // v4.0.40 maskapai negara lain tidak tampil di
-                // scene ini (JAL tidak muncul di Mercusuar)
+                // scene ini (maskapai asing tidak muncul di Mercusuar)
                 if(!sim&&!LiveLogic.callsignAllowed440(
                         effCountry(),planeSnapCall)){
                     planeSnapValid=false; return;
@@ -3504,11 +3649,8 @@ if(starA>0.02f){
                 p.setColor(alpha(day?0xFFFFFFFF:0xFFDCE9FF,(int)(225*fadeIn)));
                 c.drawText(call,lx,ly,p);
             }
-            if("KR".equals(effCountry())
-                    ||"JP".equals(effCountry())){
-                String greet="JP".equals(effCountry())
-                    ?LiveLogic.japaneseGreeting(holidayName())
-                    :LiveLogic.koreanGreeting(holidayName());
+            if("KR".equals(effCountry())){
+                String greet=LiveLogic.koreanGreeting(holidayName());
                 if(greet!=null){
                     // pudar, seukuran kode penerbangan persis
                     p.setTextSize(w*0.017f);
@@ -4387,420 +4529,6 @@ if(starA>0.02f){
         }
         c.restore();
     }
-    // ===== v2.5: kapal/jung berlayar sangat pelan di lanskap berair =====
-    // Hanya tambahan kapal; interaktif lain (pesawat, bintang, bulan,
-    // cuaca, simulasi, lampu) tidak diubah. Posisi murni fungsi nowMs
-    // (deterministik, tanpa state): wallpaper & pratinjau selalu sinkron,
-    // kapal selalu terlihat di rentangnya, berbalik arah sangat halus
-    // (kecepatan nol di ujung, badan menyempit sesaat seperti berputar).
-    // MY (Petronas) & ID-JKT (Monas) tidak diberi kapal: foreground-nya
-    // darat/taman, tidak ada air. Jenis: 0=jung Ha Long, 1=jung layar
-    // merah Victoria Harbour Hong Kong, 2=kapal atap Singapura,
-    // 3=perahu danau Jepang, 4=perahu layar Korea, 5=longtail Thailand,
-    // 6=perahu dayung moat Kamboja, 7=perahu layar mercusuar (OTHER).
-    // {jenis, garisAirY, xMin, xMax, panjang/w, periodeDetik bolak-balik}
-    private static float[] boatSpec(String key){
-        switch(key){
-            case "JP":    return null; // v2.7.11 kapal Jepang dibuang
-            case "KR":    return null; // v2.7.11 kapal Korea dibuang
-            case "OTHER": return null; // v4.0.32 kapal kecil jauh digambar menyatu di drawMercusuarHalus432
-            default:      return null;
-        }
-    }
-    private void drawBoat(Canvas c,int w,int h,long nowMs,float t,double elev,
-                          int weatherCode,String key){
-        float[] sp=boatSpec(key);
-        if(sp==null)return;
-        // v4.0.0 D.2 hujan deras/badai: kapal berlindung
-        if(frameHideWild||weatherCode==65||weatherCode==67
-                ||weatherCode==82||weatherCode>=95)return;
-        int type=(int)sp[0];
-        float fade=1f;
-        if(weatherCode==45||weatherCode==48)fade=0.45f;       // kabut: samar
-        else if(weatherCode>=51)fade=0.85f;                    // hujan/salju ringan
-        double periodMs=sp[5]*1000.0;
-        double offset=(Math.abs(key.hashCode())%997)/997.0;    // fase beda tiap negara
-        double phase=((nowMs/periodMs)+offset)%1.0;
-        // v2.6: jeda diam 10 detik di tiap ujung sebelum berbalik arah,
-        // supaya kapal tidak terlihat memantul. Siklus: diam -> pergi ->
-        // diam -> pulang, gerak smoothstep di tiap lintasan.
-        double dwell=10_000.0/periodMs;
-        double travel=0.5-dwell;
-        double ease, vel;
-        if(phase<dwell){ ease=0; vel=0; }
-        else if(phase<dwell+travel){
-            double u=(phase-dwell)/travel;
-            ease=u*u*(3-2*u); vel=Math.sin(Math.PI*u);
-        }else if(phase<0.5+dwell){ ease=1; vel=0; }
-        else{
-            double u=(phase-0.5-dwell)/travel;
-            ease=1-u*u*(3-2*u); vel=-Math.sin(Math.PI*u);
-        }
-        float x=(float)(sp[2]+(sp[3]-sp[2])*ease)*w;
-        float s=sp[4]*w;                                       // panjang kapal (px)
-        float bob=(float)Math.sin(nowMs/(2900.0-1200.0*windFactor())+offset*6.28)*h*(0.0013f+0.0022f*windFactor());
-        float y=sp[1]*h+bob;
-        // v2.9.5: arah hadap berputar mulus selama jeda diam di ujung
-        // (cosinus +1 -> -1), bukan flip dari kecepatan yang membuat
-        // kapal gepeng jadi garis/hilang saat diam.
-        float flip;
-        if(phase<dwell){ double u=phase/dwell; flip=(float)-Math.cos(Math.PI*u); }
-        else if(phase<dwell+travel)flip=1f;
-        else if(phase<0.5+dwell){ double u=(phase-0.5)/dwell; flip=(float)Math.cos(Math.PI*u); }
-        else flip=-1f;
-        float speed=(float)Math.abs(vel);
-        float nightF=clamp01((0.10-elev)/0.30);
-        nightF=nightF*nightF*(3f-2f*nightF);                   // seirama lampu gedung
-        // pantulan badan/layar di air: cermin gepeng, sangat samar, bergoyang
-        c.save();
-        c.translate(x+(float)Math.sin(nowMs/1700.0)*w*0.004f,y+h*0.004f);
-        c.scale(flip,-0.40f);
-        drawBoatShape(c,type,s,t,nightF,0.15f*fade,nowMs,true);
-        c.restore();
-        if(Math.abs(flip)<0.45f) // buritan menghadap kamera saat berputar
-            drawBoatStern(c,x,y,s,t,fade*(1f-Math.abs(flip)/0.45f),false);
-        // v3.3 wake & riak kapal diperhalus: busur tipis memudar di
-        // lambung, gelombang V melengkung bersegmen pudar, busa titik
-        // halus di haluan — tidak lagi garis menyilang kasar.
-        {
-            float dir=vel>=0?1f:-1f;
-            float wakeA=fade*(0.25f+0.75f*speed);
-            p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND);
-            for(int i=0;i<5;i++){
-                double ph=((nowMs/3400.0)+i/5.0)%1.0;
-                float rw=s*(0.30f+0.55f*(float)ph);
-                float rh=s*(0.022f+0.050f*(float)ph);
-                float rx=x-dir*s*0.16f*(float)ph;
-                p.setStrokeWidth(Math.max(1f,w*0.0018f*(1f-(float)ph*0.6f)));
-                p.setColor(alpha(0xFFEAF6FF,
-                    (int)(58*wakeA*Math.sin(Math.PI*ph))));
-                c.drawArc(new RectF(rx-rw,y+s*0.030f-rh,rx+rw,y+s*0.030f+rh),
-                          18f,144f,false,p);
-            }
-            if(speed>0.04f){
-                // gelombang V melengkung: segmen pendek makin pudar
-                for(int side=-1;side<=1;side+=2){
-                    for(int i=0;i<9;i++){
-                        double ph=((nowMs/2600.0)+i/9.0)%1.0;
-                        float bx=x-dir*s*(0.40f+1.05f*(float)ph);
-                        float by=y+s*0.035f+side*s*(0.02f+0.30f*(float)ph*(float)ph)
-                            *(side>0?1f:0.55f);
-                        float seg=s*0.09f;
-                        p.setStrokeWidth(Math.max(1f,w*(0.0022f-0.0012f*(float)ph)));
-                        p.setColor(alpha(0xFFEAF6FF,
-                            (int)(72*fade*speed*(1f-(float)ph)*(1f-(float)ph))));
-                        c.drawLine(bx,by,bx-dir*seg,
-                            by+side*seg*0.35f*(side>0?1f:0.55f),p);
-                    }
-                }
-                // busa haluan: titik-titik halus membelah air
-                float bowX=x+dir*s*0.48f;
-                p.setStyle(Paint.Style.FILL);
-                for(int i=0;i<14;i++){
-                    double ph=((nowMs/1800.0)+i/14.0)%1.0;
-                    double hsh=Math.abs(Math.sin(i*91.7)*43758.5)%1.0;
-                    float fx=bowX-dir*s*0.30f*(float)ph;
-                    float fy=y+s*0.030f+(float)(hsh-0.5)*s*0.07f*(0.4f+(float)ph);
-                    p.setColor(alpha(0xFFFFFFFF,
-                        (int)(80*fade*speed*Math.sin(Math.PI*ph))));
-                    c.drawCircle(fx,fy,Math.max(1f,w*0.0016f*(1f+(float)ph)),p);
-                }
-            }
-            // v3.6.1 wake lebih natural: buih kecil tertinggal di
-            // belakang buritan, makin menyebar dan pudar.
-            if(speed>0.04f){
-                p.setStyle(Paint.Style.FILL);
-                for(int i=0;i<16;i++){
-                    double ph=((nowMs/4200.0)+i/16.0)%1.0;
-                    double hsh=Math.abs(Math.sin(i*57.3)*24634.6)%1.0;
-                    float fx=x-dir*s*(0.42f+1.25f*(float)ph);
-                    float fy=y+s*0.040f+(float)(hsh-0.5)*s*0.20f*(float)ph;
-                    p.setColor(alpha(0xFFFFFFFF,
-                        (int)(46*fade*speed*(1f-(float)ph))));
-                    c.drawCircle(fx,fy,Math.max(0.8f,w*0.0013f*(1f+(float)ph)),p);
-                }
-            }
-            p.setStyle(Paint.Style.FILL);
-        }
-        // badan kapal: miring sangat halus mengikuti ombak kecil
-        c.save();
-        c.translate(x,y);
-        c.rotate((float)Math.sin(nowMs/3400.0+offset*6.28)*1.1f*(flip>=0?1f:-1f));
-        c.scale(flip,1f);
-        drawBoatShape(c,type,s,t,nightF,fade,nowMs,false);
-        c.restore();
-        if(Math.abs(flip)<0.45f)
-            drawBoatStern(c,x,y,s,t,fade*(1f-Math.abs(flip)/0.45f),true);
-        // lampu kapal malam: pendaran lentera + jejak cahaya di air
-        if(nightF>0.03f){
-            float lx=x+boatLampX(type)*s*flip; // lentera ikut putaran badan
-            float ly=y-boatLampY(type)*s+bob*0.4f;
-            float flick=0.92f+0.08f*(float)Math.sin(nowMs/2300.0);
-            float lr=s*0.16f;
-            p.setColor(alpha(0xFFFFE3A8,(int)(235*nightF*fade)));
-            c.drawCircle(lx,ly,Math.max(2f,w*0.0042f),p);
-            // jejak lentera di permukaan air, ruas makin lebar & pudar
-            p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND);
-            for(int i=0;i<7;i++){
-                float fy=i/6f;
-                float yy=y+s*(0.06f+0.30f*fy);
-                float len=s*(0.05f+0.11f*fy)
-                    *(0.55f+0.45f*(float)Math.abs(Math.sin(i*7.31+nowMs/1900.0)));
-                float wob=(float)Math.sin(nowMs/1600.0+i*2.2)*s*0.02f;
-                p.setStrokeWidth(Math.max(1.4f,w*0.0032f));
-                p.setColor(alpha(0xFFFFC978,(int)(105*nightF*fade*(1f-fy*0.65f))));
-                c.drawLine(lx+wob-len/2f,yy,lx+wob+len/2f,yy,p);
-            }
-            p.setStyle(Paint.Style.FILL);
-        }
-        p.setAlpha(255); p.setShader(null); p.setStyle(Paint.Style.FILL);
-    }
-    /** v2.9.5: buritan kapal saat berputar menghadap kamera —
-     *  lambung trapesium sempit + tiang tengah + tepi layar. */
-    private void drawBoatStern(Canvas c,float x,float y,float s,float t,
-                               float a,boolean solid){
-        if(a<=0.02f)return;
-        int hull=lerpColor(0xFF14222B,0xFF5D4037,t);
-        int sail=lerpColor(0xFF93A5B4,0xFFF7F3E8,t);
-        float aa=solid?a:a*0.35f;
-        p.setStyle(Paint.Style.FILL);
-        // tepi layar segitiga sempit di belakang tiang
-        Path sl=new Path();
-        sl.moveTo(x,y-0.50f*s); sl.lineTo(x+0.10f*s,y-0.12f*s);
-        sl.lineTo(x-0.10f*s,y-0.12f*s); sl.close();
-        p.setColor(alpha(sail,(int)(235*aa))); c.drawPath(sl,p);
-        p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND);
-        p.setStrokeWidth(Math.max(1.6f,s*0.014f));
-        p.setColor(alpha(hull,(int)(248*aa)));
-        c.drawLine(x,y-0.05f*s,x,y-0.50f*s,p);
-        p.setStyle(Paint.Style.FILL);
-        Path hb=new Path();
-        hb.moveTo(x-0.17f*s,y-0.07f*s); hb.lineTo(x+0.17f*s,y-0.07f*s);
-        hb.lineTo(x+0.11f*s,y+0.045f*s); hb.lineTo(x-0.11f*s,y+0.045f*s);
-        hb.close();
-        p.setColor(alpha(hull,(int)(250*aa))); c.drawPath(hb,p);
-    }
-    private static float boatLampX(int type){ // posisi lentera (satuan panjang, +haluan)
-        switch(type){case 0:return -0.30f;case 1:return 0.34f;case 2:return 0.30f;
-            case 5:return -0.34f;case 6:return 0.30f;default:return -0.28f;}
-    }
-    private static float boatLampY(int type){ // tinggi lentera di atas garis air
-        switch(type){case 0:return 0.30f;case 1:return 0.34f;case 2:return 0.24f;
-            case 5:return 0.20f;case 6:return 0.13f;default:return 0.22f;}
-    }
-    /** Bentuk kapal dalam koordinat lokal: asal di garis air tengah,
-     *  +x = haluan, satuan = panjang kapal s. a = pengali opasitas
-     *  (pantulan memakai a kecil). Warna mengikuti cahaya hari t. */
-    private void drawBoatShape(Canvas c,int type,float s,float t,float nightF,
-                               float a,long nowMs,boolean reflection){
-        int hull,accent,sail,cabin;
-        switch(type){
-            case 1: // jung Hong Kong: layar merah khas Victoria Harbour
-                hull=lerpColor(0xFF1A1210,0xFF3E2723,t);
-                accent=lerpColor(0xFF6E1F1A,0xFFB03A2E,t);
-                sail=lerpColor(0xFF7E2118,0xFFC0392B,t);
-                cabin=lerpColor(0xFF2A1D16,0xFF5D4037,t); break;
-            case 0: // jung Ha Long: layar krem kecoklatan
-                hull=lerpColor(0xFF141E24,0xFF4E342E,t);
-                accent=lerpColor(0xFF5D4037,0xFF8D6E63,t);
-                sail=lerpColor(0xFF8A7A5F,0xFFF0DFC0,t);
-                cabin=lerpColor(0xFF241A12,0xFF6D4C41,t); break;
-            case 2: // kapal atap Singapura
-                hull=lerpColor(0xFF10202A,0xFF27536B,t);
-                accent=lerpColor(0xFF7A4A21,0xFFD98E4A,t);
-                sail=lerpColor(0xFF8A7A5F,0xFFF2E3C2,t);
-                cabin=lerpColor(0xFF3A4652,0xFFF5EFE2,t); break;
-            case 5: // longtail Thailand
-                hull=lerpColor(0xFF16181C,0xFF6D4C41,t);
-                accent=lerpColor(0xFF14532D,0xFF2E7D52,t);
-                sail=lerpColor(0xFF6E5A3E,0xFFE8C98A,t);
-                cabin=lerpColor(0xFF2A2118,0xFF8D6E63,t); break;
-            default: // perahu danau/dayung/layar kecil
-                hull=lerpColor(0xFF14222B,0xFF5D4037,t);
-                accent=lerpColor(0xFF7A2E22,0xFFC4533A,t);
-                sail=lerpColor(0xFF93A5B4,0xFFF7F3E8,t);
-                cabin=lerpColor(0xFF2A2118,0xFF8D6E63,t); break;
-        }
-        p.setShader(null); p.setStyle(Paint.Style.FILL);
-        // v2.9.8: kapal layar SVG CC0 untuk perahu mercusuar (type 7);
-        // putaran/pantulan/lampu tetap dari drawBoat.
-        if(type==7&&drawSprite(c,"sailboat",0,-s*0.46f,s*0.66f,false,0f,
-                (int)(255*a*(0.45f+0.55f*t)),0,1f))return;
-        // tiang + layar dulu (di belakang lambung)
-        if(type==0||type==1){ // jung: dua layar berpalang (batten)
-            float sway=(float)Math.sin(nowMs/4200.0)*0.012f*s;
-            boatMast(c,-0.04f*s,-0.54f*s,s,hull,a);
-            boatMast(c,0.30f*s,-0.40f*s,s,hull,a);
-            // layar utama: trapesium miring khas jung + garis palang
-            Path main=new Path();
-            main.moveTo(-0.04f*s,-0.54f*s);
-            main.lineTo((0.30f*s)+sway,-0.47f*s);
-            main.lineTo(0.24f*s,-0.10f*s);
-            main.lineTo(-0.10f*s,-0.12f*s);
-            main.close();
-            p.setColor(alpha(sail,(int)(242*a))); c.drawPath(main,p);
-            Path fore=new Path();
-            fore.moveTo(0.30f*s,-0.40f*s);
-            fore.lineTo(0.52f*s+sway,-0.33f*s);
-            fore.lineTo(0.46f*s,-0.10f*s);
-            fore.lineTo(0.26f*s,-0.11f*s);
-            fore.close();
-            p.setColor(alpha(sail,(int)(228*a))); c.drawPath(fore,p);
-            p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND);
-            p.setStrokeWidth(Math.max(1.2f,s*0.008f));
-            p.setColor(alpha(accent,(int)(170*a)));
-            for(int i=1;i<=4;i++){ // palang bambu mendatar
-                float fy=i/5f;
-                float y1=(-0.54f+0.42f*fy)*s, y2=(-0.47f+0.37f*fy)*s;
-                float x1=(-0.04f-0.06f*fy)*s, x2=(0.30f-0.06f*fy)*s+sway*(1f-fy);
-                c.drawLine(x1,y1,x2,y2,p);
-                float fy2=i/5f;
-                c.drawLine((0.30f-0.04f*fy2)*s,(-0.40f+0.29f*fy2)*s,
-                           (0.52f-0.06f*fy2)*s+sway*(1f-fy2),(-0.33f+0.23f*fy2)*s,p);
-            }
-            p.setStyle(Paint.Style.FILL);
-        }else if(type==3||type==4||type==7){ // layar segitiga/persegi kecil
-            float mastX=type==7?0.02f*s:-0.02f*s, mastTop=type==4?-0.46f*s:-0.50f*s;
-            boatMast(c,mastX,mastTop,s,hull,a);
-            float sway=(float)Math.sin(nowMs/4600.0)*0.010f*s;
-            Path sailP=new Path();
-            if(type==3){ // wasen Jepang: layar persegi krem
-                sailP.moveTo(mastX,mastTop);
-                sailP.lineTo(mastX+0.30f*s+sway,mastTop+0.05f*s);
-                sailP.lineTo(mastX+0.20f*s,-0.13f*s);
-                sailP.lineTo(mastX-0.03f*s,-0.13f*s);
-            }else{ // segitiga: Korea / mercusuar
-                sailP.moveTo(mastX,mastTop);
-                sailP.lineTo(mastX-0.30f*s+sway,-0.12f*s);
-                sailP.lineTo(mastX+0.03f*s,-0.12f*s);
-                sailP.close(); c.drawPath(sailP,p0(sail,a));
-                sailP.reset();
-                sailP.moveTo(mastX,mastTop+0.06f*s);
-                sailP.lineTo(mastX+0.24f*s+sway,-0.12f*s);
-                sailP.lineTo(mastX+0.04f*s,-0.12f*s);
-            }
-            sailP.close();
-            p.setColor(alpha(sail,(int)(238*a))); c.drawPath(sailP,p);
-            if(type==3){ // garis layar wasen
-                p.setStyle(Paint.Style.STROKE);
-                p.setStrokeWidth(Math.max(1.1f,s*0.007f));
-                p.setColor(alpha(accent,(int)(130*a)));
-                for(int i=1;i<=3;i++){
-                    float fy=i/4f;
-                    c.drawLine(mastX-0.03f*s+0.0f,lerpF(mastTop,-0.13f*s,fy),
-                               mastX+lerpF(0.30f,0.27f,fy)*s+sway*(1f-fy),
-                               lerpF(mastTop+0.05f*s,-0.13f*s,fy),p);
-                }
-                p.setStyle(Paint.Style.FILL);
-            }
-        }
-        // lambung: haluan terangkat, buritan melengkung (jung lebih tinggi)
-        float bowLift=(type==0||type==1)?0.13f:0.075f;
-        float sternLift=(type==0||type==1)?0.11f:(type==5?0.05f:0.07f);
-        Path hullP=new Path();
-        hullP.moveTo(-0.50f*s,-sternLift*s);
-        hullP.quadTo(-0.46f*s,0.015f*s,-0.34f*s,0.045f*s);
-        hullP.lineTo(0.30f*s,0.045f*s);
-        hullP.quadTo(0.45f*s,0.02f*s,0.52f*s,-bowLift*s);
-        hullP.quadTo(0.30f*s,-0.055f*s,0f,-0.05f*s);
-        hullP.quadTo(-0.32f*s,-0.05f*s,-0.50f*s,-sternLift*s);
-        hullP.close();
-        p.setColor(alpha(hull,(int)(250*a))); c.drawPath(hullP,p);
-        // garis aksen di bibir lambung
-        p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND);
-        p.setStrokeWidth(Math.max(1.4f,s*0.014f));
-        p.setColor(alpha(accent,(int)(235*a)));
-        Path rim=new Path();
-        rim.moveTo(-0.50f*s,-sternLift*s);
-        rim.quadTo(0f,-0.035f*s,0.52f*s,-bowLift*s);
-        c.drawPath(rim,p);
-        p.setStyle(Paint.Style.FILL);
-        // kabin/atap per jenis + jendela menyala malam
-        if(type==0||type==1){ // kabin kayu rendah di tengah jung
-            p.setColor(alpha(cabin,(int)(248*a)));
-            c.drawRoundRect(new RectF(-0.20f*s,-0.16f*s,0.16f*s,-0.05f*s),
-                            s*0.02f,s*0.02f,p);
-            boatWindows(c,-0.15f*s,0.11f*s,-0.135f*s,s,nightF,a,reflection,4);
-        }else if(type==2){ // atap kanopi + kabin putih Singapura
-            p.setColor(alpha(cabin,(int)(248*a)));
-            c.drawRoundRect(new RectF(-0.26f*s,-0.17f*s,0.20f*s,-0.05f*s),
-                            s*0.02f,s*0.02f,p);
-            boatWindows(c,-0.20f*s,0.14f*s,-0.145f*s,s,nightF,a,reflection,5);
-            p.setColor(alpha(accent,(int)(248*a))); // atap melengkung
-            Path roof=new Path();
-            roof.moveTo(-0.34f*s,-0.19f*s);
-            roof.quadTo(-0.03f*s,-0.20f*s,0.28f*s,-0.19f*s);
-            roof.lineTo(0.24f*s,-0.165f*s);
-            roof.quadTo(-0.03f*s,-0.225f*s,-0.30f*s,-0.165f*s);
-            roof.close(); c.drawPath(roof,p);
-        }else if(type==5){ // longtail: kanopi + mesin & poros panjang ke air
-            p.setColor(alpha(cabin,(int)(248*a)));
-            c.drawRoundRect(new RectF(-0.16f*s,-0.15f*s,0.18f*s,-0.05f*s),
-                            s*0.02f,s*0.02f,p);
-            boatWindows(c,-0.11f*s,0.13f*s,-0.125f*s,s,nightF,a,reflection,4);
-            p.setColor(alpha(accent,(int)(248*a)));
-            Path roof=new Path();
-            roof.moveTo(-0.24f*s,-0.17f*s);
-            roof.quadTo(0.01f*s,-0.235f*s,0.26f*s,-0.17f*s);
-            roof.lineTo(0.22f*s,-0.15f*s);
-            roof.quadTo(0.01f*s,-0.20f*s,-0.20f*s,-0.15f*s);
-            roof.close(); c.drawPath(roof,p);
-            p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND);
-            p.setStrokeWidth(Math.max(1.6f,s*0.016f));
-            p.setColor(alpha(hull,(int)(248*a)));
-            c.drawLine(-0.44f*s,-0.10f*s,-0.72f*s,0.06f*s,p); // poros ekor panjang
-            p.setStyle(Paint.Style.FILL);
-            c.drawRoundRect(new RectF(-0.50f*s,-0.16f*s,-0.40f*s,-0.07f*s),
-                            s*0.015f,s*0.015f,p); // blok mesin
-        }else if(type==6){ // perahu dayung moat: dayung + siluet pendayung
-            p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND);
-            p.setStrokeWidth(Math.max(1.5f,s*0.018f));
-            p.setColor(alpha(cabin,(int)(248*a)));
-            float stroke=(float)Math.sin(nowMs/2600.0)*0.05f*s; // dayung sangat pelan
-            c.drawLine(-0.02f*s,-0.16f*s,-0.30f*s+stroke,0.05f*s,p);
-            p.setStyle(Paint.Style.FILL);
-            p.setColor(alpha(hull,(int)(248*a)));
-            c.drawCircle(-0.02f*s,-0.20f*s,s*0.045f,p);       // kepala
-            Path body=new Path();
-            body.moveTo(-0.07f*s,-0.05f*s);
-            body.quadTo(-0.06f*s,-0.17f*s,0.01f*s,-0.17f*s);
-            body.quadTo(0.05f*s,-0.12f*s,0.04f*s,-0.05f*s);
-            body.close(); c.drawPath(body,p);
-        }
-        // tiang lentera buritan/haluan (titik cahayanya digambar di drawBoat)
-        if(!reflection){
-            float lx=boatLampX(type)*s, ly=-boatLampY(type)*s;
-            p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND);
-            p.setStrokeWidth(Math.max(1.2f,s*0.010f));
-            p.setColor(alpha(hull,(int)(235*a)));
-            c.drawLine(lx,-0.05f*s,lx,ly,p);
-            p.setStyle(Paint.Style.FILL);
-            int lampCol=lerpColor(0xFFFFC978,0xFF8A6A3A,1f-nightF);
-            p.setColor(alpha(lampCol,(int)((90+165*nightF)*a)));
-            c.drawCircle(lx,ly,Math.max(1.8f,s*0.020f),p);
-        }
-    }
-    private Paint p0(int col,float a){ p.setColor(alpha(col,(int)(238*a))); return p; }
-    private void boatMast(Canvas c,float x,float top,float s,int col,float a){
-        p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND);
-        p.setStrokeWidth(Math.max(1.6f,s*0.014f));
-        p.setColor(alpha(col,(int)(248*a)));
-        c.drawLine(x,-0.05f*s,x,top,p);
-        p.setStyle(Paint.Style.FILL);
-    }
-    private void boatWindows(Canvas c,float x1,float x2,float y,float s,
-                             float nightF,float a,boolean reflection,int n){
-        // siang: kaca pucat; malam: jendela hangat menyala (seirama lampu kota)
-        int col=lerpColor(0xFFBFD3DE,0xFFFFC978,nightF);
-        p.setColor(alpha(col,(int)((reflection?120:150+105*nightF)*a)));
-        float ww=(x2-x1)/n;
-        for(int i=0;i<n;i++){
-            float wx=x1+i*ww+ww*0.18f;
-            c.drawRoundRect(new RectF(wx,y,wx+ww*0.64f,y+s*0.055f),
-                            s*0.008f,s*0.008f,p);
-        }
-    }
-
     // ===== v3.9.6 mesin presipitasi natural =====
     // Salju: sprite serpihan LEMBUT (gradasi radial, gumpalan
     // tak beraturan) 3 lapisan kedalaman, matte kelabu-putih,
@@ -5083,7 +4811,7 @@ if(starA>0.02f){
             }
         }
         // ---- salju lembut berlapis (bukan kunang-kunang) ----
-        // musim sakura semi tanpa salju jatuh, kecuali pilihan
+        // musim bunga ceri semi tanpa salju jatuh, kecuali pilihan
         // simulasi eksplisit (keputusan lama Wahyu tetap)
         boolean snow=snowCode&&(simCloud!=-999
             ||!season.equals("spring"));
@@ -5167,6 +4895,11 @@ if(starA>0.02f){
                      String place,float offsetX,List<Ripple> ripples,boolean showInfo,String mode,
                      double overrideHour){
         if(w<=0||h<=0)return; // v3.8.7 surface nol: jangan gambar NaN
+        frameNowMs447=nowMs;
+        // v4.0.47 saver efektif dihaluskan (tau 1,2 dtk)
+        batterySaver404=LiveLogic.saverSmooth447(
+            batterySaver404,batterySaverTarget447,
+            lastDrawMs400==0?0:nowMs-lastDrawMs400);
         // v4.0.22 audit lanjutan: saveCount awal dipulihkan
         // di finally. Save/clip yang bocor dari sub-draw mana
         // pun (atau exception di tengah frame) tidak lagi
@@ -5201,8 +4934,8 @@ if(starA>0.02f){
         double deviceLon=LiveLogic.sanitizeLon(Weather.lon(ctx));
         // v4.0.18 KONTEKS SCENE SATU SUARA: negara, koordinat,
         // zona, jam, tanggal, terbit/tenggelam, dan saat
-        // efemeris dihitung sekali di LiveLogic. Chip Korea/
-        // Jepang saja mengubah semuanya ke Seoul/Tokyo; terang
+        // efemeris dihitung sekali di LiveLogic. Chip Korea
+        // saja mengubah semuanya ke Seoul; terang
         // langit, lampu, matahari, bulan, bintang, dan planet
         // membaca konteks yang sama. Putar tahun pecahan ikut
         // menggeser efemeris kontinu (tanpa lompat batas bulan).
@@ -5254,7 +4987,7 @@ if(starA>0.02f){
         double sunset=sunTimesEff[1];
         // Mercusuar tanpa simulasi tanggal: terbit/tenggelam
         // provider lokasi asli tetap dipakai (lebih presisi);
-        // Korea/Jepang selalu konteks scene Seoul/Tokyo.
+        // Korea selalu konteks scene Seoul.
         if(effKey.equals("OTHER")&&simDoy<1&&simMonth==0
                 &&simSeason==null){
             int srMin=Weather.sunriseMin(ctx);
@@ -5265,7 +4998,7 @@ if(starA>0.02f){
         }
         // v4.0.40 musim satu negara scene: Mercusuar selalu
         // hujan/kemarau tropis Indonesia walau HP di Korea
-        // (chip semi/gugur/dingin dinormalkan), KR/JP selalu
+        // (chip semi/gugur/dingin dinormalkan), KR selalu
         // empat musim. Tidak ada lagi dua negara sekaligus.
         String effSimSeason=LiveLogic.normalizeSeasonForScene440(
             effKey,simSeason);
@@ -5285,8 +5018,8 @@ if(starA>0.02f){
             // Mercusuar: lintang tropis 0 supaya wash hanya
             // hujan/kemarau, bukan semi/gugur lintang HP
             LiveLogic.seasonWashWeightsInto(washDoy,
-                effKey.equals("KR")||effKey.equals("JP")?lat:0.0,
-                effKey.equals("KR")||effKey.equals("JP"),
+                effKey.equals("KR")?lat:0.0,
+                effKey.equals("KR"),
                 frameSeasonWash423);
         }
         boolean day=hour>=sunrise&&hour<=sunset;
@@ -5443,15 +5176,13 @@ if(starA>0.02f){
                 }
                 double tTemp=LiveLogic.sanitizeTemp(Weather.temp(ctx));
                 if(Float.isNaN(smoothWindKmh)||Float.isNaN(smoothWindX)
-                        ||Float.isNaN(smoothWindY)||Float.isNaN(smoothTempF)
-                        ||Float.isNaN(rippleDrift))
+                        ||Float.isNaN(smoothWindY)||Float.isNaN(smoothTempF))
                     smoothWindKmh=-1f; // inisialisasi ulang di bawah
                 int tHum=Weather.humidity(ctx);
                 double tVis=Weather.visibilityKm(ctx);
                 // v4.0.6 METAR bandara silang-periksa kabut
-                // scene KR/JP (bukan simulasi chip)
-                if(simCloud==-999&&(effKey.equals("KR")
-                        ||effKey.equals("JP")))
+                // scene KR (bukan simulasi chip)
+                if(simCloud==-999&&effKey.equals("KR"))
                     tVis=LiveLogic.effectiveVisibilityKm(tVis,
                         Weather.metarVisKm406(ctx),
                         nowMs-Weather.metarAt406(ctx));
@@ -5463,7 +5194,6 @@ if(starA>0.02f){
                 if(smoothWindKmh<0){
                     for(int i=0;i<cloudDrift.length;i++)
                         if(Float.isNaN(cloudDrift[i]))cloudDrift[i]=0.12f+i*0.2f;
-                    if(Float.isNaN(rippleDrift))rippleDrift=0f;
                     smoothWindKmh=(float)wKmh; smoothWindX=tx; smoothWindY=ty;
                     smoothTempF=(float)tTemp;
                     smoothHumidF=tHum>=0?tHum:65f;
@@ -5497,9 +5227,6 @@ if(starA>0.02f){
                         *LAYER_SPD[i]*dtS);
                     cloudDrift[i]=(float)((cloudDrift[i]%1.5+1.5)%1.5);
                 }
-                rippleDrift+=(float)(smoothWindX
-                    *(0.004+Math.min(kmh,42.0)*0.0016)*gustMul*dtS);
-                rippleDrift=(rippleDrift%1f+1f)%1f;
             }
             lastSmoothMs=nowMs;
         }
@@ -5609,7 +5336,7 @@ if(starA>0.02f){
         // penuh, tanah salju, pollen, dan daun gugur/semi
         // memudar-masuk bertahap, tidak pop tengah malam
         // batas bulan. Nilai murni per musim sama persis.
-        boolean fourSeason=effKey.equals("KR")||effKey.equals("JP");
+        boolean fourSeason=effKey.equals("KR");
         float washSpring=frameSeasonWash423[LiveLogic.SEASON_SPRING];
         float washAutumn=frameSeasonWash423[LiveLogic.SEASON_AUTUMN];
         float washSummerDry=frameSeasonWash423[LiveLogic.SEASON_SUMMER]
@@ -5635,7 +5362,7 @@ if(starA>0.02f){
             }
         }
         if(washWinter>0.01f&&fourSeason){
-            // tanah bersalju musim dingin: hanya darat KR/JP, mulai
+            // tanah bersalju musim dingin: hanya darat KR, mulai
             // rendah & tipis agar tidak mencuci laut/pohon (audit v2.9.5)
             p.setShader(new LinearGradient(0,h*0.84f,0,h,
                 new int[]{alpha(0xFFE8F2FA,0),
@@ -5829,25 +5556,23 @@ if(starA>0.02f){
         if(effKey.equals("KR"))drawBranchDrip400(c,w,h,nowMs);
         // v3.9.9 tumpukan salju di permukaan (di atas lanskap,
         // di bawah dahan/hari libur) + ilalang eoksae puncak gugur
-        if(effKey.equals("KR")||effKey.equals("JP"))
-            drawSnowAccumulation399(c,w,h,effKey,nightF);
+        if(effKey.equals("KR"))
+            drawSnowAccumulation399(c,w,h,nightF);
         if(effKey.equals("KR"))drawEoksae399(c,w,h,nowMs,nightF);
         // Pesawat radar asli melintas sesekali di langit
         // atas. Korea sudah digambar di lapisan langit
         // drawOneScene SEBELUM lanskap/Namsan (semua pesawat
         // di belakang menara, koreksi Wahyu v4.0.41), jadi
-        // di sini hanya Jepang/Mercusuar yang urutannya
+        // di sini hanya Mercusuar yang urutannya
         // tidak diubah.
         if(!effKey.equals("KR")){
             drawPlane(c,w,h,nowMs,day,weatherCode);
             // v4.0.25 heli sesekali
             drawSkyVehicles(c,w,h,nowMs,day,weatherCode,effKey);
         }
-        // v3.1 z-order koreksi: pohon interaktif dulu, lentera batu
-        // kanan foreground DI DEPAN pohon (di dalam drawJapanTrees),
-        // baru magpie/blekok paling depan. Tanpa kartu info.
+        // v3.1 z-order koreksi: ranting interaktif dulu,
+        // baru magpie paling depan. Tanpa kartu info.
         if(effKey.equals("KR"))drawKoreaBranch(c,w,h,nowMs,season,nightF); // dahan hanya pojok kiri atas
-        if(effKey.equals("JP"))drawJapanTrees(c,w,h,nowMs,season,nightF); // sakura musiman + lentera depan
         drawMagpieCrane(c,w,h,nowMs,hour,weatherCode,nightF);
         drawV26Extras(c,w,h,nowMs,hour,weatherCode,season,nightF);
         int aqiNow=Weather.aqi(ctx);
@@ -5892,7 +5617,7 @@ if(starA>0.02f){
             double mf=effMoonFraction(frameAzMs);
             // v3.9.4 label musim mengikuti simulasi/slider bulan
             // (di video Wahyu label tetap "Musim dingin" padahal
-            // ranting gugur/sakura semi yang tampil)
+            // ranting gugur/bunga ceri semi yang tampil)
             String l2=(simDoy>=1&&simDoy<=365)
                 ?Weather.sceneSeasonLabel(effCountry(),lat,
                     LiveLogic.monthOfDoy(simDoy))
@@ -6057,59 +5782,12 @@ if(starA>0.02f){
         }
     }
     private void drawSuperGround361(Canvas c,int w,int h,long nowMs,float t,
-                                    double elev,int weatherCode,String key,
+                                    double elev,int weatherCode,
                                     String season){
         float night=duskF(elev,0.10,0.30);
-        float dayF=0.35f+0.65f*t;
-        float wf=windFactor();
         // (4) kabut lembah v3.6.1 DIBUANG di v3.6.2 atas
         // permintaan Wahyu — tidak diterapkan lagi.
-        // (7) riak air lebih halus: garis mikro pendek di permukaan,
-        // fase mengikuti drift angin yang sama dengan riak utama.
-        // Korea tanpa strip air: riak/pantulan air hanya JP/OTHER
-        float waterY=key.equals("JP")?0.912f:0.858f;
-        if(!key.equals("KR")){
-        c.save(); c.clipRect(0,h*waterY,w,h);
-        for(int i=0;i<42;i++){
-            double h1=Math.abs(Math.sin(i*127.1)*43758.5453)%1.0;
-            double h2=Math.abs(Math.sin(i*311.7)*12543.123)%1.0;
-            float fy=(float)h2;
-            float x=(float)(((h1+rippleDrift*(0.4+0.7*fy))%1.0+1.0)%1.0)*w;
-            float y=h*(waterY+(0.992f-waterY)*fy);
-            float len=w*(0.010f+0.018f*fy);
-            float tw=0.35f+0.65f*(float)Math.abs(
-                Math.sin(nowMs/1700.0+i*2.11));
-            superLine(c,x-len/2f,y,x+len/2f,y,0xFFEAF6FF,
-                (int)(34*dayF*tw),h*0.0012f*(0.7f+fy));
-        }
-        // (2) pantulan lampu di air: ruas cahaya vertikal terputus
-        // riak di bawah sumber lampu tiap lanskap, malam saja.
-        if(night>0.03f){
-            float[] lx=key.equals("JP")?new float[]{0.884f,0.407f,0.593f}
-                      :key.equals("KR")?new float[]{0.833f,0.30f,0.55f}
-                      :new float[]{0.806f,0.884f};
-            int[] lc=key.equals("JP")?new int[]{0xFFFFC978,0xFFD65A4A,0xFFD65A4A}
-                    :new int[]{0xFFFFD98A,0xFFFFE3A8,0xFFFFE3A8};
-            for(int j=0;j<lx.length;j++){
-                for(int i=0;i<9;i++){
-                    float fy=i/8f;
-                    float y=h*(waterY+0.004f+(0.985f-waterY)*fy);
-                    float wob=(float)Math.sin(nowMs/1500.0+i*2.3+j*1.7)
-                        *w*(0.003f+0.010f*fy)*(0.5f+wf);
-                    float len=w*(0.012f+0.026f*fy)
-                        *(0.55f+0.45f*(float)Math.abs(
-                            Math.sin(i*7.31+nowMs/1900.0+j)));
-                    superLine(c,w*lx[j]+wob-len/2f,y,w*lx[j]+wob+len/2f,y,
-                        lc[j],(int)(72*night*(1f-fy*0.68f)),
-                        Math.max(1.2f,h*0.0022f));
-                }
-            }
-        }
-        c.restore();
-        }
-        if(key.equals("KR"))drawSuperKorea361(c,w,h,nowMs,t,elev,night,season,weatherCode);
-        else if(key.equals("JP"))drawSuperJapan361(c,w,h,nowMs,t,elev,night,season);
-        // OTHER: drawMercusuarHalus432 (desain ulang halus)
+        drawSuperKorea361(c,w,h,nowMs,t,elev,night,season,weatherCode);
     }
     private void rockFacets(Canvas c,int w,int h,float x0,float x1,
                             float y0,float y1,int n,float dayF,int seed){
@@ -6125,22 +5803,6 @@ if(starA>0.02f){
             superLine(c,x-len/2f,y-slope,x+len/2f,y+slope,
                 (i%2==0)?0xFFE8F0F4:0xFF20313E,
                 (int)((i%2==0?30:26)*dayF),Math.max(0.9f,w*0.0016f));
-        }
-    }
-    private void pineDetail(Canvas c,int w,int h,float x0,float x1,
-                            float y0,float y1,int n,float dayF,int seed){
-        // (11) pinus lebih detail: goresan cabang pendek miring ke
-        // bawah di sabuk hutan, tidak mengubah siluet pohon utuh.
-        for(int i=0;i<n;i++){
-            double h1=Math.abs(Math.sin((i+seed)*149.3)*43758.5453)%1.0;
-            double h2=Math.abs(Math.sin((i+seed)*271.9)*12543.123)%1.0;
-            float x=w*(x0+(x1-x0)*(float)h1);
-            float y=h*(y0+(y1-y0)*(float)h2);
-            float len=w*(0.010f+0.014f*(float)h2);
-            superLine(c,x,y,x-len,y+h*0.006f,0xFFBFE3C8,
-                (int)(24*dayF),Math.max(0.8f,w*0.0013f));
-            superLine(c,x,y,x+len,y+h*0.006f,0xFF0E2A20,
-                (int)(22*dayF),Math.max(0.8f,w*0.0013f));
         }
     }
 
@@ -7195,7 +6857,7 @@ if(starA>0.02f){
         int day=base[Math.min(4,row)];
         float v=(float)LiveLogic.hash01(seed+71,i);
         day=lerpColor(day,v<0.5f?0xFF7FB069:0xFF1E4D38,Math.abs(v-0.5f)*0.55f);
-        if(spr>0.03f){ // semi: hijau muda + sebagian sakura
+        if(spr>0.03f){ // semi: hijau muda + sebagian bunga ceri
             day=lerpColor(day,0xFF8FC97A,0.45f*spr);
             if(LiveLogic.hash01(seed+72,i)<0.10f*spr+0.01f)
                 day=lerpColor(day,0xFFE8A8BC,0.52f*spr);
@@ -9056,7 +8718,7 @@ if(starA>0.02f){
     /** v3.6.3 pohon landscape musim dingin TIDAK hijau: selubung
      *  salju biru-putih di sabuk hutan + usapan salju lembut tak beraturan di tajuk
      *  pinus (v3.6.8 pola chevron dibuang, aneh),
-     *  makin rapat ke depan. Berlaku Korea/Jepang/Mercusuar. */
+     *  makin rapat ke depan. Berlaku Korea. */
     private void drawWinterTrees363(Canvas c,int w,int h,float dayF,
                                     float y0,float y1,int seed,float strength){
         // Korea (strength>1): salju kelabu-biru tetap terbaca di semua
@@ -9217,7 +8879,7 @@ if(starA>0.02f){
      *  tak rata di atap tiap apartemen Seoul (di bawah cerobong asap
      *  pemanas yang dipertahankan persis), di permukaan teras batu
      *  Namsan + anak tangga sisi, dan (di drawKoreaBranch) di sisi
-     *  atas cabang-cabang atas ranting sakura. Sengaja TANPA jejak
+     *  atas cabang-cabang atas ranting bunga ceri. Sengaja TANPA jejak
      *  kaki salju di jalan, TANPA danau membeku, TANPA jendela
      *  berembun, TANPA pantulan lampu salju. Posisi atap/teras dari
      *  aset KR.webp, alpha mengikuti siang/malam (dayF). */
@@ -9319,76 +8981,6 @@ if(starA>0.02f){
                          0xFFDCE6F0,(int)(a*0.7f));
             }
         }
-    }
-    private void drawSuperJapan361(Canvas c,int w,int h,long nowMs,float t,
-                                   double elev,float night,String season){
-        float dayF=0.35f+0.65f*t;
-        // v3.7.4 bentuk+salju+tekstur Fuji seperti referensi
-        // Wahyu: kerucut lebar puncak sempit terpotong kecil,
-        // tudung salju besar putih sisi kiri / biru muda sisi
-        // kanan, garis salju bergerigi asimetris lidah menjuntai
-        // ke badan biru gelap; alur lereng hanya 6, jarak tidak
-        // rata, alpha sangat rendah. Torii tidak diubah.
-        float[][] gully={{0.285f,0.150f,0.840f,1},{0.360f,0.245f,0.888f,0},
-            {0.440f,0.360f,0.862f,1},{0.525f,0.545f,0.892f,0},
-            {0.585f,0.645f,0.848f,1},{0.660f,0.770f,0.880f,0},
-            {0.730f,0.875f,0.836f,1}};
-        for(float[] g:gully){
-            float yTop=h*(g[0]<0.5f?0.782f:0.764f);
-            superLine(c,w*g[0],yTop,w*g[1],h*g[2],
-                g[3]==0?0xFFE8F0F6:0xFF24384C,
-                (int)((g[3]==0?13:15)*dayF),Math.max(1f,w*0.0016f));
-        }
-        // (15) torii kayu lebih detail: serat vertikal tipis di tiang
-        // + tepi terang kasagi, mengikuti posisi torii aset.
-        for(float fx:new float[]{0.407f,0.593f}){
-            for(int i=-1;i<=1;i++)
-                superLine(c,w*fx+i*w*0.008f,h*0.815f,
-                    w*fx+i*w*0.009f,h*0.905f,0xFF7E1F18,
-                    (int)(44*dayF),Math.max(0.9f,w*0.0015f));
-        }
-        superLine(c,w*0.330f,h*0.782f,w*0.670f,h*0.782f,
-            0xFFFFD9C4,(int)(36*dayF),Math.max(1f,h*0.0016f));
-        // (16) danau pantulan lebih halus: segmen mikro tambahan di
-        // bawah torii/Fuji (pantulan utama tetap drawLakeReflectionJP).
-        c.save(); c.clipRect(0,h*0.912f,w,h);
-        for(int i=0;i<26;i++){
-            double h1=Math.abs(Math.sin(i*127.1)*43758.5453)%1.0;
-            float fy=(float)(Math.abs(Math.sin(i*311.7)*12543.123)%1.0);
-            float x=w*(0.18f+0.64f*(float)h1)
-                +(float)Math.sin(nowMs/1600.0+i*2.3)*w*0.006f;
-            float y=h*(0.918f+0.070f*fy);
-            float len=w*(0.014f+0.030f*fy);
-            superLine(c,x-len/2f,y,x+len/2f,y,
-                i%3==0?0xFFD65A4A:0xFFDFF2FA,
-                (int)(36*dayF*(1f-fy*0.5f)),Math.max(1f,h*0.0016f));
-        }
-        c.restore();
-        // (8) bayangan pohon lebih natural: kontak + arah matahari.
-        if(elev>0.04){
-            float dir=sunProg<0.5?1f:-1f;
-            drawWisp(c,w*(0.145f+dir*0.035f),h*0.905f,w*0.24f,h*0.011f,
-                0xFF10222E,(int)(42*dayF*(1f-Math.max(0f,smoothCloudF))));
-        }
-        // (9) lentera lebih hidup: bingkai jendela + inti api kecil
-        // (kedip angin utama tetap di drawOneScene).
-        if(night>0.03f){
-            float ox=w*0.884f, oy=h*0.889f;
-            float fl=0.82f+0.18f*(float)Math.sin(nowMs/420.0)
-                +0.10f*gustNoise(nowMs,11.0)*windFactor();
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(Math.max(1f,w*0.0022f));
-            p.setColor(alpha(0xFF3A2E22,(int)(150*night)));
-            tmpRect.set(ox-w*0.020f,oy-h*0.011f,ox+w*0.020f,oy+h*0.011f);
-            c.drawRoundRect(tmpRect,w*0.004f,w*0.004f,p);
-            p.setStyle(Paint.Style.FILL);
-            p.setColor(alpha(0xFFFFF2DC,(int)(210*night*fl)));
-            c.drawCircle(ox,oy,Math.max(1.6f,w*0.0045f*fl),p);
-        }
-        pineDetail(c,w,h,0.02f,0.98f,0.855f,0.905f,26,dayF,37);      // 11
-        drawDetailJapan365(c,w,h,nowMs,t,elev,night,season);
-        if(season.equals("winter"))
-            drawWinterTrees363(c,w,h,dayF,0.845f,0.912f,43,1.0f);
     }
     // ===== v4.0.32 Mercusuar KONSEP SENJA =====
     // Wahyu 2026-12-19: ubah semua konsep Mercusuar,
@@ -10168,7 +9760,7 @@ if(starA>0.02f){
      *  ribbon + perahu layar putih-biru, tebing slate
      *  + rumput + daisy, mercusuar terakota/putih +
      *  cottage, bendera + windsock merah-putih kiri,
-     *  foreground daisy + camar. Scene Korea/Jepang
+     *  foreground daisy + camar. Scene Korea
      *  tidak disentuh. Event Indonesia satu resolver
      *  yang sama, maks 1 motif aktif, Nyepi padam. */
     private void drawMercusuarHalus432(Canvas c,int w,int h,
@@ -10612,54 +10204,6 @@ if(starA>0.02f){
         }
     }
 
-    private void drawDetailJapan365(Canvas c,int w,int h,long nowMs,float t,
-                                    double elev,float night,String season){
-        float dayF=0.35f+0.65f*t;
-        float clear=1f-Math.max(0f,smoothCloudF);
-        // v3.7.4 kawah Fuji kecil lembut: sorot bibir sisi matahari +
-        // dinding dalam sangat samar (kawah dangkal jelas di
-        // aset, tidak datar, tidak pleot, tidak menakutkan).
-        if(elev>0.02){
-            float dir=sunProg<0.5?1f:-1f;
-            drawWisp(c,w*(0.50f+dir*0.030f),h*0.697f,w*0.075f,h*0.0042f,
-                0xFFFFFFFF,(int)(44*dayF*clear));
-            drawWisp(c,w*(0.50f-dir*0.018f),h*0.706f,w*0.060f,h*0.0036f,
-                0xFF5E7890,(int)(36*dayF*clear));
-        }
-        // Torii: mata kayu + ujung kasagi gelap
-        for(float fx:new float[]{0.407f,0.593f})
-            for(int i=0;i<3;i++){
-                p.setColor(alpha(0xFF6E1A12,(int)(70*dayF)));
-                c.drawCircle(w*fx+(i-1)*w*0.007f,h*(0.835f+i*0.026f),
-                    Math.max(1f,w*0.0022f),p);
-            }
-        superLine(c,w*0.330f,h*0.778f,w*0.352f,h*0.786f,0xFF2A2018,
-            (int)(90*dayF),Math.max(1.2f,h*0.0026f));
-        superLine(c,w*0.670f,h*0.778f,w*0.648f,h*0.786f,0xFF2A2018,
-            (int)(90*dayF),Math.max(1.2f,h*0.0026f));
-        // Lentera batu: bintik batu + lumut tipis di kaki
-        float ox=w*0.884f, oy=h*0.889f;
-        for(int i=0;i<14;i++){
-            double h1=Math.abs(Math.sin(i*149.3)*43758.5)%1.0;
-            double h2=Math.abs(Math.sin(i*271.9)*12543.1)%1.0;
-            p.setColor(alpha(i%3==0?0xFF7FA37A:0xFF9AA6AE,
-                (int)(56*dayF)));
-            c.drawCircle(ox+(float)(h1-0.5)*w*0.055f,
-                oy+h*0.012f+(float)h2*h*0.045f,
-                Math.max(0.8f,w*0.0018f),p);
-        }
-        // uap lentera tertiup angin (helai, bukan oval)
-        if(night>0.05f){
-            float drift=windEast()*(0.35f+0.65f*windFactor());
-            for(int i=0;i<4;i++){
-                double ph=((nowMs/7000.0)+i/4.0)%1.0;
-                drawWisp(c,ox+drift*w*0.045f*(float)ph,
-                    oy-h*(0.030f+0.055f*(float)ph),
-                    w*(0.030f+0.045f*(float)ph),h*0.006f,0xFFF2F6FA,
-                    (int)(34*night*(1.0-ph)));
-            }
-        }
-    }
     private void drawIssPass365(Canvas c,int w,int h,long nowMs,
                                 float nightF,int weatherCode){
         if(nightF<0.45f||weatherCode>=45)return;
@@ -10746,7 +10290,7 @@ if(starA>0.02f){
         float strength=(float)Math.sin(Math.PI*(cover-0.12)/0.76)
             *clamp01((elev-0.12)/0.35);
         if(strength<=0.03f)return;
-        float baseY=key.equals("KR")?0.80f:key.equals("JP")?0.82f:0.78f;
+        float baseY=key.equals("KR")?0.80f:0.78f;
         for(int i=0;i<3;i++){
             // v3.5.3 bayangan bergerak seirama awan lapisan tengah
             // (drift terintegrasi yang sama), bukan fase terpisah.
@@ -11040,7 +10584,7 @@ if(starA>0.02f){
         if(simDew)dewF=Math.max(dewF,0.85f);
         if(wetNow)dewF*=0.3f;
         if(dewF>0.03f){
-            float baseY=key.equals("JP")?0.895f:key.equals("KR")?0.845f:0.835f;
+            float baseY=key.equals("KR")?0.845f:0.835f;
             for(int i=0;i<42;i++){
                 double h1=Math.abs(Math.sin(i*127.1)*43758.5453)%1.0;
                 double h2=Math.abs(Math.sin(i*311.7)*12543.123)%1.0;
@@ -11123,213 +10667,6 @@ if(starA>0.02f){
             c.drawCircle(road[i][0]*w,road[i][1]*h,Math.max(1.6f,w*0.0028f),p);
         }
     }
-    /** v3.5.3 riak permukaan danau/laut ikut angin ASLI: segmen
-     *  riak pendek teradvaksi searah angin (rippleDrift terintegrasi
-     *  dari km/jam + arah + hembusan). Tenang: sedikit, panjang,
-     *  samar. Berangin: banyak, pendek-pendek (choppy), lebih
-     *  terang dan cepat. Baris dekat kamera bergerak lebih cepat
-     *  (paralaks). Terklip hanya permukaan air tiap lanskap. */
-    private void drawWindRipples(Canvas c,int w,int h,long nowMs,float t,
-                                 String key,int weatherCode){
-        if(key.equals("KR"))return; // lereng, bukan air
-        float waterY=key.equals("JP")?0.912f:0.858f;
-        float wf=windFactor();
-        float gust=0.75f+0.25f*gustNoise(nowMs,7.0);
-        // v4.0.13 danau Korea sudah punya riak bervariasi di
-        // overlay; riak angin umum di KR dikurangi supaya
-        // tidak kembali jadi garis putus seragam yang ramai
-        int n=(int)(26+70*wf);
-        float dayF=0.35f+0.65f*t; // malam lebih redup
-        boolean rain=(weatherCode>=51&&weatherCode<=67)
-                    ||(weatherCode>=80&&weatherCode<=82);
-        if(rain)dayF*=0.7f;
-        c.save(); c.clipRect(0,h*waterY,w,h);
-        p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND);
-        for(int i=0;i<n;i++){
-            double h1=Math.abs(Math.sin(i*127.1)*43758.5453)%1.0;
-            double h2=Math.abs(Math.sin(i*311.7)*12543.123)%1.0;
-            float fy=(float)((h2+i*0.61803)%1.0); // 0 garis air, 1 dekat
-            float y=h*(waterY+(0.992f-waterY)*fy)
-                +(float)Math.sin(nowMs/(900.0-400.0*wf)+i*2.3)
-                 *h*0.0008f*(0.5f+wf);
-            double adv=h1+rippleDrift*(0.55+0.65*fy);
-            float x=(float)(((adv%1.0)+1.0)%1.0)*w;
-            float len=w*(0.018f+0.030f*fy)*(1.15f-0.45f*wf);
-            float tw=0.35f+0.65f*(float)Math.abs(
-                Math.sin(nowMs/(1400.0-700.0*wf)+i*1.97));
-            int a=(int)((26+74*wf)*dayF*tw*gust*(1f-fy*0.35f));
-            if(a<=2)continue;
-            p.setStrokeWidth(Math.max(1.2f,h*0.0018f*(0.7f+fy)));
-            p.setColor(alpha(0xFFDFF2FA,a));
-            c.drawLine(x-len/2f,y,x+len/2f,y,p);
-            if(x<len)c.drawLine(x+w-len/2f,y,x+w+len/2f,y,p);
-            if(x>w-len)c.drawLine(x-w-len/2f,y,x-w+len/2f,y,p);
-        }
-        p.setStyle(Paint.Style.FILL);
-        c.restore();
-    }
-    /** v3.5.7 riak air kena hujan: tiap tetes yang menyentuh
-     *  permukaan danau/laut membuat cincin elips mengembang lalu
-     *  memudar (cincin kedua menyusul), percik kecil di awal.
-     *  Jumlah & ukuran mengikuti derasnya hujan (gerimis sedikit
-     *  kecil, hujan lebat/badai banyak), posisi deterministik,
-     *  cincin bergeser sedikit tertiup angin. Terklip permukaan
-     *  air tiap lanskap, masuk-keluar halus lewat smoothRainF. */
-    private void drawRainRipples(Canvas c,int w,int h,long nowMs,float t,
-                                 String key,int weatherCode){
-        if(smoothRainF<=0.03f||key.equals("KR"))return;
-        float waterY=key.equals("JP")?0.912f:0.858f;
-        boolean drizzle=weatherCode>=51&&weatherCode<=57;
-        boolean heavy=weatherCode==65||weatherCode==67
-                    ||weatherCode==82||weatherCode>=95;
-        int n=Math.max(4,(int)((drizzle?16:heavy?52:32)*smoothRainF));
-        float dayF=0.40f+0.60f*t; // malam lebih redup
-        float wf=windFactor();
-        c.save(); c.clipRect(0,h*waterY,w,h);
-        p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND);
-        for(int i=0;i<n;i++){
-            double h1=Math.abs(Math.sin(i*127.1)*43758.5453)%1.0;
-            double h2=Math.abs(Math.sin(i*311.7)*12543.123)%1.0;
-            double h3=Math.abs(Math.sin(i*74.7)*24634.634)%1.0;
-            double period=drizzle?1500.0:heavy?850.0:1150.0;
-            double ph=((nowMs/(period*(0.8+0.45*h3)))+h1*7.31)%1.0;
-            float fy=(float)h2; // 0 garis air, 1 dekat kamera
-            float x=w*(0.02f+0.96f*(float)h1)
-                    +windEast()*wf*w*0.012f*(float)ph;
-            float y=h*(waterY+(0.990f-waterY)*fy);
-            float grow=(float)ph;
-            float rx=w*(0.004f+0.021f*grow)*(0.65f+0.65f*fy)
-                    *(drizzle?0.75f:heavy?1.15f:1f);
-            float fade=(float)Math.pow(1.0-ph,1.5);
-            int a=(int)(150*fade*dayF*smoothRainF);
-            if(a>2){
-                p.setStrokeWidth(Math.max(1.1f,h*0.0016f*(0.7f+fy)));
-                p.setColor(alpha(0xFFE4F2FA,a));
-                c.drawOval(new RectF(x-rx,y-rx*0.32f,x+rx,y+rx*0.32f),p);
-            }
-            // cincin kedua menyusul di belakangnya
-            double ph2=ph-0.38;
-            if(ph2>0){
-                float rx2=rx*0.55f;
-                int a2=(int)(95*Math.pow(1.0-ph2,1.5)*dayF*smoothRainF);
-                if(a2>2){
-                    p.setColor(alpha(0xFFD8ECF8,a2));
-                    c.drawOval(new RectF(x-rx2,y-rx2*0.32f,
-                                         x+rx2,y+rx2*0.32f),p);
-                }
-            }
-            // percik tetes di awal sentuhan
-            if(ph<0.16){
-                float sp=1f-(float)(ph/0.16);
-                p.setStrokeWidth(Math.max(1.1f,w*0.0018f));
-                p.setColor(alpha(0xFFF2FAFF,
-                        (int)(170*sp*dayF*smoothRainF)));
-                float sh=h*(0.004f+0.006f*fy)*sp;
-                c.drawLine(x,y,x+windEast()*wf*w*0.004f,y-sh,p);
-            }
-        }
-        p.setStyle(Paint.Style.FILL);
-        c.restore();
-    }
-    /** v3.5.7 bayangan pohon mengikuti matahari: arah berlawanan
-     *  posisi matahari di busurnya (pagi bayangan ke kanan,
-     *  sore ke kiri), panjang mengikuti ketinggian matahari
-     *  (rendah = panjang, siang = pendek di bawah kanopi),
-     *  ketajaman memudar saat mendung/hujan dan hilang malam.
-     *  Pohon gundul musim dingin bayangannya lebih tipis. */
-    private void drawTreeShadow(Canvas c,int w,int h,float baseX,
-                                float baseY,float canopyW,String season){
-        if(!sunIsDay)return;
-        double elev=Math.sin(Math.PI*Math.max(0,Math.min(1,sunProg)));
-        if(elev<0.04)return;
-        float clear=1f-0.78f*Math.max(0f,Math.min(1f,smoothCloudF));
-        clear*=1f-0.85f*smoothRainF;
-        if(clear<=0.04f)return;
-        float dir=sunProg<0.5?1f:-1f; // berlawanan matahari
-        float len=canopyW*(0.30f+1.25f*(float)(1.0-elev));
-        float cx=baseX+dir*len*0.42f;
-        float rx=len*0.55f, ry=h*(0.008f+0.010f*(float)(1.0-elev));
-        float seasonF=season.equals("winter")?0.45f
-                    :season.equals("autumn")?0.80f:1f;
-        float strength=clear*seasonF
-                *(0.35f+0.65f*(float)Math.min(1,elev*1.6));
-        // berlapis memudar ke tepi, bukan elips padat bertepi keras
-        p.setStyle(Paint.Style.FILL);
-        for(int i=0;i<4;i++){
-            float f=i/3f;
-            float shrink=1f-0.30f*f;
-            int a=(int)(64*strength*(0.30f+0.24f*f));
-            if(a<=1)continue;
-            p.setColor(alpha(0xFF10222E,a));
-            c.drawOval(new RectF(cx-rx*shrink,baseY-ry*shrink,
-                                 cx+rx*shrink,baseY+ry*shrink),p);
-        }
-    }
-    /** v3.4.6 pantulan Gunung Fuji + gerbang torii di permukaan
-     *  danau Jepang: siluet cermin gepeng tersegmentasi garis riak
-     *  mendatar yang bergeser sinus mengikuti angin — makin ke
-     *  bawah makin lebar goyangnya dan makin pudar, seperti air
-     *  sungguhan. Terklip hanya permukaan danau (y>=0,912). */
-    private void drawLakeReflectionJP(Canvas c,int w,int h,long nowMs,float t){
-        float waterY=0.912f;
-        float dayF=0.30f+0.70f*Math.max(0.15f,t); // malam lebih redup
-        // v3.5.3 kecepatan riak pantulan dari km/jam angin asli
-        float ripple=0.45f+Math.min(windKmh(),36f)/16f;
-        float wobAmp=0.55f+0.75f*windFactor();
-        c.save(); c.clipRect(0,h*waterY,w,h);
-        p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND);
-        // Fuji: segitiga lebar cermin, puncak salju paling dekat garis air
-        for(int i=0;i<22;i++){
-            float fy=i/21f;                        // 0 garis air, 1 bawah
-            float y=h*(waterY+0.004f+0.072f*fy);
-            float half=w*(0.055f+0.30f*fy);        // melebar ke bawah
-            float wob=(float)Math.sin(nowMs/1400.0*ripple+i*1.93)
-                      *w*(0.004f+0.016f*fy)*wobAmp
-                      +windEast()*windFactor()*w*0.008f*fy;
-            boolean snow=fy<0.30f;
-            int col=snow?0xFFE8F0F6:0xFF7E97A8;
-            int a=(int)((snow?86:64)*dayF*(1f-fy*0.72f));
-            // segmen putus-putus riak, bukan garis padat
-            for(int sgm=0;sgm<5;sgm++){
-                float fx0=-1f+sgm*0.4f, fx1=fx0+0.30f;
-                float ph=(float)Math.abs(Math.sin(i*7.31+sgm*3.17
-                        +nowMs/2100.0*ripple));
-                if(ph<0.22f)continue;
-                p.setStrokeWidth(Math.max(1.4f,h*0.0022f));
-                p.setColor(alpha(col,(int)(a*ph)));
-                c.drawLine(w*0.5f+wob+fx0*half,y,
-                           w*0.5f+wob+fx1*half,y,p);
-            }
-        }
-        // Torii: dua tiang merah cermin + balok nuki, bergoyang riak
-        for(float fx:new float[]{0.407f,0.593f}){
-            for(int i=0;i<16;i++){
-                float fy=i/15f;
-                float y=h*(waterY+0.003f+0.058f*fy);
-                float wob=(float)Math.sin(nowMs/1150.0*ripple+i*2.41
-                          +(fx<0.5f?0:1.7))*w*(0.003f+0.013f*fy)*wobAmp;
-                float len=w*(0.030f+0.020f*fy);
-                float ph=0.45f+0.55f*(float)Math.abs(
-                        Math.sin(i*5.73+nowMs/1700.0*ripple));
-                p.setStrokeWidth(Math.max(1.6f,h*0.0028f));
-                p.setColor(alpha(0xFFC83A2E,
-                        (int)(118*dayF*ph*(1f-fy*0.65f))));
-                c.drawLine(w*fx+wob-len/2f,y,w*fx+wob+len/2f,y,p);
-            }
-        }
-        // balok atas torii: pita merah lebar sangat redup dekat garis air
-        for(int i=0;i<4;i++){
-            float fy=i/3f;
-            float y=h*(waterY+0.002f+0.014f*fy);
-            float wob=(float)Math.sin(nowMs/1300.0*ripple+i*2.9)
-                      *w*0.006f;
-            p.setStrokeWidth(Math.max(1.6f,h*0.0030f));
-            p.setColor(alpha(0xFFB03328,(int)(62*dayF*(1f-fy*0.6f))));
-            c.drawLine(w*0.365f+wob,y,w*0.635f+wob,y,p);
-        }
-        p.setStyle(Paint.Style.FILL);
-        c.restore();
-    }
     /** v3.7.8 efek kabut gunung Korea, atas permintaan Wahyu:
      *  "Nanti bisa kalau berkabut itu ada efek kabutnya."
      *  HANYA saat cuaca berkabut (kode 45/48, termasuk chip
@@ -11402,6 +10739,9 @@ if(starA>0.02f){
         {{.280f,.590f,-.030f,.470f},{.660f,.583f,.470f,1.030f}},
         {{.340f,.647f,-.030f,.580f},{.820f,.643f,.580f,1.030f}}};
     private Path[][] mtnFacetLit443,mtnFacetShadow443;
+    // v4.0.46 mask siluet M0 untuk klip haze puncak:
+    // haze hanya di badan gunung, tidak di langit
+    private Path mtnMask446=null;
     private Path mtnHill443;
     /** Punggungan kurva kubik mulus (Catmull-Rom -> Bezier
      *  cubicTo), bukan polyline patah. */
@@ -11453,6 +10793,7 @@ if(starA>0.02f){
             mask.lineTo(1.03f*w,MTN_BASE443*h);
             mask.lineTo(-.03f*w,MTN_BASE443*h);
             mask.close();
+            if(li==0)mtnMask446=new Path(mask);
             int lit=LiveLogic.mountainColor443(seasonProgress,li,0);
             int mid=LiveLogic.mountainColor443(seasonProgress,li,1);
             int shadow=LiveLogic.mountainColor443(seasonProgress,li,2);
@@ -11738,14 +11079,28 @@ if(starA>0.02f){
         float crest=LiveLogic.crestHaze443(cloudF,
             precip?1f:0f,smoothFogF);
         if(crest>0.01f){
+            // v4.0.46 BUG screenshot Wahyu: horizon warna
+            // berbeda. Akarnya haze puncak lama persegi
+            // selebar layar mulai 0,50h dengan alpha
+            // langsung penuh (255*crest) dan menimpa
+            // LANGIT di atas puncak: pita terang bertepi
+            // horizontal lurus di horizon. Sekarang
+            // profil lonceng alphaProfile438 shape 1
+            // (alpha nol di kedua ujung, puncak di tengah
+            // band 0,46-0,68h) dan diklip mask siluet
+            // gunung M0: haze hanya di badan gunung,
+            // langit di atas horizon tidak disentuh,
+            // crestHazeCap 0,22 tetap.
             p.setDither(true);
-            p.setShader(new LinearGradient(0,h*0.50f,0,h*0.66f,
-                new int[]{alpha(0xFFB9CBD2,(int)(255*crest)),
-                    alpha(0xFFB9CBD2,(int)(255*crest*0.45f)),
-                    alpha(0xFFB9CBD2,0)},
-                new float[]{0f,0.55f,1f},Shader.TileMode.CLAMP));
-            c.save(); c.clipRect(0,h*MTN_TOP443,w,MTN_BASE443*h);
-            c.drawRect(0,h*0.50f,w,h*0.66f,p);
+            p.setShader(new LinearGradient(0,h*0.46f,0,h*0.68f,
+                LiveLogic.alphaProfile438(0xFFB9CBD2,
+                    (int)(255*crest),33,1),
+                LiveLogic.evenStops438(33),
+                Shader.TileMode.CLAMP));
+            c.save();
+            if(mtnMask446!=null)c.clipPath(mtnMask446);
+            else c.clipRect(0,h*MTN_TOP443,w,MTN_BASE443*h);
+            c.drawRect(0,h*0.46f,w,h*0.68f,p);
             c.restore();
             p.setShader(null); p.setDither(false);
         }
@@ -11987,7 +11342,7 @@ if(starA>0.02f){
         c.restore();
     }
     /** Kabut pagi SANGAT tipis hanya di atas permukaan air (danau
-     *  Jepang/Korea, laut mercusuar) menjelang & sesudah matahari
+     *  Korea, laut mercusuar) menjelang & sesudah matahari
      *  terbit. v3.6.2: kabut lembah yang menyusuri bukit/hutan
      *  dibuang atas permintaan Wahyu. */
     private float morningFogF423=-1f;
@@ -12015,9 +11370,9 @@ if(starA>0.02f){
         }
         float strength=morningFogF423;
         if(strength<=0.03f)return;
-        // selalu tepat di atas air: JP danau 0,900; KR danau 0,950;
+        // selalu tepat di atas air: KR danau 0,950;
         // OTHER laut 0,845 — tidak naik ke lembah/bukit/hutan.
-        float baseY=key.equals("JP")?0.900f:key.equals("KR")?0.950f:0.845f;
+        float baseY=key.equals("KR")?0.950f:0.845f;
         float spanY=0.014f;
         float driftDir=windEast()>=0?1f:-1f;
         for(int i=0;i<5;i++){
@@ -12034,76 +11389,13 @@ if(starA>0.02f){
                      0xFFF4F8FA,(int)(a*0.7f));
         }
     }
-    /** v3.4.3 kasagumo: awan topi lentikular berlapis tepat di atas
-     *  puncak Fuji berkawah (rim y~0,694 layar), napas lembut sin(t*0,45), geser
-     *  mengikuti angin live, alpha dari riwayat hujan per jam
-     *  (Weather.kasagumoAlpha) / simulasi paksa / sentuhan puncak.
-     *  Badai & hujan deras: hilang diganti awan badai. */
-    private void drawKasagumo(Canvas c,int w,int h,long nowMs,float t,
-                              float cf,int weatherCode,String season){
-        // v3.4.4 + v3.8.0 audit: alpha efektif satu sumber di
-        // LiveLogic (semi/gugur penuh, panas tipis, dingin tidak
-        // ada, salju/badai/hujan deras hilang) — panel memakai
-        // fungsi yang sama persis.
-        float seasonF=season.equals("spring")||season.equals("autumn")?1f
-            :season.equals("summer")?0.35f:0f;
-        boolean snowCode=LiveLogic.isSnowCode(weatherCode);
-        float target=LiveLogic.kasagumoEffectiveAlpha(
-            simKasagumo?1f:Weather.kasagumoAlpha(ctx),season,weatherCode);
-        if(kasagumoF<0){ kasagumoF=target; kasagumoAt=nowMs; }
-        else{
-            double dt=Math.max(0,Math.min(4000,nowMs-kasagumoAt));
-            double k=1.0-Math.exp(-dt/2200.0); // memudar halus antar target
-            kasagumoF+=(target-kasagumoF)*(float)k; kasagumoAt=nowMs;
-        }
-        float boost=0f; // v4.0.23 sentuh dibuang
-        float a=Math.min(1f,kasagumoF+0.45f*boost*seasonF*(snowCode?0f:1f));
-        if(a<=0.02f)return;
-        double breath=Math.sin(nowMs/1000.0*0.45);
-        float cx=w*0.5f+windEast()*windFactor()*w*0.012f
-                +(float)Math.sin(nowMs/17000.0)*w*0.004f+boost*w*0.010f;
-        float cy=h*0.684f+(float)breath*h*0.0016f;
-        float scale=(float)(1.0+0.022*breath+0.05*boost);
-        int top=lerpColor(0xFF93A7BC,0xFFFFFFFF,t);
-        int mid=lerpColor(0xFF7E93A9,0xFFF2F6FA,t);
-        int under=lerpColor(0xFF54687E,0xFFB9C9D6,Math.min(1f,t+0.25f));
-        if(cf>0.5f){ top=lerpColor(top,0xFFC3CED6,0.4f);
-                     under=lerpColor(under,0xFF8A99A6,0.4f); }
-        // tiga lensa bertumpuk makin kecil ke atas (topi lentikular)
-        drawLens(c,cx,cy+h*0.004f,w*0.58f*scale,h*0.016f,under,(int)(120*a));
-        drawLens(c,cx-w*0.006f,cy-h*0.005f,w*0.52f*scale,h*0.018f,mid,(int)(185*a));
-        drawLens(c,cx+w*0.004f,cy-h*0.015f,w*0.40f*scale,h*0.015f,top,(int)(205*a));
-        drawLens(c,cx,cy-h*0.023f,w*0.20f*scale,h*0.011f,top,(int)(170*a));
-        if(boost>0.03f) // pendaran sentuh halus di tepi atas topi
-            drawWisp(c,cx,cy-h*0.034f,w*0.40f*scale,h*0.012f,
-                     0xFFFFE9C4,(int)(90*boost));
-    }
-    /** Lensa lentikular: ujung runcing kiri-kanan, tepi blur pudar. */
-    private void drawLens(Canvas c,float cx,float cy,float len,float thick,
-                          int col,int alphaV){
-        if(alphaV<=2)return;
-        p.setStyle(Paint.Style.FILL);
-        p.setMaskFilter(blurFilter(Math.max(5f,thick*0.42f)));
-        for(int i=0;i<3;i++){
-            float f=1f-i*0.22f;
-            lensPath.reset();
-            lensPath.moveTo(cx-len/2f*f,cy);
-            lensPath.quadTo(cx,cy-thick*f,cx+len/2f*f,cy);
-            lensPath.quadTo(cx,cy+thick*0.72f*f,cx-len/2f*f,cy);
-            lensPath.close();
-            p.setColor(alpha(col,(int)(alphaV*(0.45f+0.20f*i))));
-            c.drawPath(lensPath,p);
-        }
-        p.setMaskFilter(null);
-    }
-    // ===== v2.6: musim 4 negara, kabut lembah, asap kawah, beacon,
-    // kunang-kunang, kartu double-tap =====
+    // ===== v2.6: musim, kabut pagi, kunang-kunang =====
     private void drawV26Extras(Canvas c,int w,int h,long nowMs,double hour,
                                int weatherCode,String season,float nightF){
         String key=effCountry();
-        boolean fourSeason=key.equals("KR")||key.equals("JP");
-        // Musim semi: 14 kelopak sakura/bunga sangat pelan (JP & KR)
-        if(fourSeason&&season.equals("spring")&&(key.equals("JP")||key.equals("KR"))){
+        boolean fourSeason=key.equals("KR");
+        // Musim semi: kelopak bunga ceri sangat pelan (KR)
+        if(fourSeason&&season.equals("spring")){
             for(int i=0;i<6;i++){ // v3.4.9 sesekali 4 jam, jatuh pelan banget
                 float ph=leafFallPhase(nowMs,i);
                 if(ph<0)continue;
@@ -12116,7 +11408,7 @@ if(starA>0.02f){
                     (int)((110+(i%4)*26)*fd)));
                 c.save(); c.translate(x,y);
                 c.rotate((nowMs/160f+i*41)%360); // putaran sangat pelan
-                Path petal=new Path(); // oval/tetesan tipis kelopak sakura
+                Path petal=new Path(); // oval/tetesan tipis kelopak bunga ceri
                 petal.moveTo(0,-w*0.009f);
                 petal.quadTo(w*0.006f,-w*0.002f,0,w*0.010f);
                 petal.quadTo(-w*0.006f,-w*0.002f,0,-w*0.009f);
@@ -12142,18 +11434,7 @@ if(starA>0.02f){
                 c.restore();
             }
         }
-        // Musim dingin: salju tipis di puncak & atap tradisional, meski cerah
-        if(fourSeason&&season.equals("winter")){
-            float[][] caps;
-            if(key.equals("JP")){
-                // v2.9.0 tudung salju Fuji sudah menyatu di aset baru
-                caps=new float[][]{};
-            }
-            else if(key.equals("KR"))caps=new float[][]{{0.72f,0.40f,0.12f},{0.30f,0.64f,0.13f},{0.55f,0.68f,0.10f}};
-            else caps=new float[][]{{0.50f,0.34f,0.16f}};
-            // v2.7.11: kotak persegi salju dibuang total
-        }
-        // v3.4.6 kabut pagi khusus: danau Jepang / bukit Korea
+        // v3.4.6 kabut pagi khusus: danau/bukit Korea, laut Mercusuar
         drawMorningFog(c,w,h,nowMs,hour,weatherCode,key);
         // Asap kawah tipis: Merapi (Jateng), Bromo/Semeru (Jatim), Mayon (PH)
         float[] volcano=null;
@@ -12200,7 +11481,7 @@ if(starA>0.02f){
                 &&nightF>0.35f&&!wetNow&&ffWeather&&ffWindow
                 &&hour>=19.0&&hour<=23.5){
             float win=(float)Math.sin(Math.PI*(hour-19.0)/4.5);
-            float baseY=key.equals("JP")?0.885f:key.equals("KR")?0.860f:0.835f;
+            float baseY=key.equals("KR")?0.860f:0.835f;
             for(int i=0;i<9;i++){
                 double sd=i*2.399963; // sudut emas: sebaran merata
                 float fx=w*(0.08f+0.84f*(float)((i*0.61803)%1.0))
@@ -12322,34 +11603,6 @@ if(starA>0.02f){
                         w*0.036f,1f,nowMs,false,
                         (int)(255*blend),magpiePose432[2],
                         turnPerch,magpiePose432[4],Double.NaN);
-                }
-            }
-        }else if(key.equals("JP")){
-            // v3.0.7: bangau dibuang, diganti KAWANAN BLEKOK (kuntul)
-            // 7 ekor formasi longgar, kecepatan konstan linear,
-            // kepakan tiap burung beda fase.
-            double cycle=(nowMs%58000L)/1000.0;
-            if(cycle<20.0){
-                double u=cycle/20.0;                  // linear, tanpa easing
-                boolean ltr=((nowMs/58000L)%2L)==0L;
-                float dir=ltr?1f:-1f;
-                float cx=(float)(ltr?-0.16+1.32*u:1.16-1.32*u)*w;
-                float cy=h*(0.24f-0.045f*(float)Math.sin(Math.PI*u));
-                // v3.1: 7 ekor formasi V longgar (koreksi: 5-8 ekor)
-                float[][] flock={{0f,0f,1f},{-0.062f,0.020f,0.94f},
-                    {-0.070f,-0.024f,0.92f},{-0.130f,0.042f,0.88f},
-                    {-0.122f,-0.050f,0.90f},{-0.196f,0.016f,0.84f},
-                    {-0.188f,-0.030f,0.86f}};
-                for(int i=0;i<flock.length;i++){
-                    // v3.6.5 formasi blekok bernapas: skala formasi
-                    // mengembang-menyusut sangat pelan, tiap burung
-                    // bergeser fase sendiri (tidak kaku segaris).
-                    float breathe=1f+0.10f*(float)Math.sin(nowMs/9000.0);
-                    float bx=cx+dir*flock[i][0]*w*breathe
-                        +(float)Math.sin(nowMs/3400.0+i*2.1)*w*0.004f;
-                    float by=cy+flock[i][1]*h*breathe
-                        +(float)Math.sin(nowMs/2600.0+i*1.6)*h*0.0030f;
-                    drawBlekok(c,bx,by,w*0.030f*flock[i][2],dir,nowMs+i*190L);
                 }
             }
         }else if(key.equals("OTHER")){
@@ -12640,82 +11893,7 @@ if(starA>0.02f){
             c.restore();
         }
     }
-    /** v3.0.4: pohon sakura Jepang musiman — dingin ranting gundul
-     *  bersalju tanpa bunga, semi mekar, panas daun hijau, gugur
-     *  momiji. Bunga statis lama sudah dihapus dari JP.webp. */
-    private void drawJapanTrees(Canvas c,int w,int h,long nowMs,String season,float nightF){
-        // v3.9.4 pohon Jepang fenologi per bulan sama seperti
-        // ranting Korea: crossfade sprite berbobot tanggal
-        float[] ph=curPheno();
-        float[] pw=curPhenoWeights();
-        String[] names={"tree-winter","tree-spring","tree-summer",
-                        "tree-autumn"};
-        int top=0,second=-1;
-        for(int i=1;i<4;i++)if(pw[i]>pw[top])top=i;
-        for(int i=0;i<4;i++)if(i!=top&&(second<0||pw[i]>pw[second]))
-            second=i;
-        String name=names[top];
-        float wind=windFactor();
-        float sway=(float)Math.sin(nowMs/(3600.0-1200.0*wind))*(0.28f+0.7f*wind)*windEast(); // v3.2.2
-        int alpha=(int)(255*(1f-0.45f*nightF));
-        // v3.5.7 bayangan pohon di tanah/tepi danau mengikuti
-        // matahari: pagi memanjang ke kanan, siang pendek di bawah
-        // kanopi, sore memanjang ke kiri; mendung/hujan memudarkan.
-        drawTreeShadow(c,w,h,w*0.185f,h*0.908f,w*0.42f,season);
-        drawTreeShadow(c,w,h,w*1.015f,h*0.918f,w*0.24f,season);
-        // v3.9.5 tajuk membesar saat rimbun puncak panas,
-        // menyusut sedikit saat menguning September
-        float cs=LiveLogic.canopyScale(effDoy());
-        float lush=LiveLogic.lushFactor(effDoy());
-        float yel=LiveLogic.yellowingFactor(effDoy());
-        float peak=LiveLogic.autumnPeakFactor(effDoy());
-        // pohon kiri tepi danau + pohon kanan digeser ke tepi layar
-        // dan diperkecil agar tidak menutupi lentera onsen
-        drawSprite(c,name,w*0.185f+sway*w*0.004f,h*0.845f,w*0.42f*cs,false,sway*0.5f,alpha,0,1f);
-        drawSprite(c,name,w*1.015f+sway*w*0.003f,h*0.868f,w*0.24f*cs,true,sway*0.5f,alpha,0,1f);
-        if(second>=0&&pw[second]>0.04f){
-            int a2=(int)(alpha*Math.min(1f,pw[second]*1.25f));
-            drawSprite(c,names[second],w*0.185f+sway*w*0.004f,
-                h*0.845f,w*0.42f*cs,false,sway*0.5f,a2,0,1f);
-            drawSprite(c,names[second],w*1.015f+sway*w*0.003f,
-                h*0.868f,w*0.24f*cs,true,sway*0.5f,a2,0,1f);
-        }
-        // lapisan daun ekstra rimbun / menguning di tajuk
-        drawCanopyLeaves420(c,w,h,lush,yel,peak,0.005f,0.375f,
-            0.795f,0.890f,110,1f-0.45f*nightF,31,nowMs,0f,0f,0f);
-        drawCanopyLeaves420(c,w,h,lush,yel,peak,0.905f,1.0f,
-            0.835f,0.900f,40,1f-0.45f*nightF,77,nowMs,0f,0f,0f);
-        // kuncup di tajuk akhir dingin + bintik cahaya puncak panas
-        if(ph[0]>0.05f){
-            int nb=(int)(30*ph[0]);
-            for(int i=0;i<nb;i++){
-                double h1=Math.abs(Math.sin(i*173.1)*43758.5453)%1.0;
-                double h2=Math.abs(Math.sin(i*97.7)*12543.123)%1.0;
-                float x=w*(0.02f+0.34f*(float)h1);
-                float y=h*(0.755f+0.115f*(float)h2);
-                float r=w*(0.0038f+0.0032f*ph[0]);
-                p.setStyle(Paint.Style.FILL);
-                p.setColor(alpha(0xFFB85C70,
-                    (int)(210*(1f-0.45f*nightF)*Math.min(1f,ph[0]*1.5f))));
-                c.drawOval(new RectF(x-r*0.7f,y-r,x+r*0.7f,y+r),p);
-            }
-        }
-        if(ph[5]>0.05f&&nightF<0.4f){
-            for(int i=0;i<12;i++){
-                double h1=Math.abs(Math.sin(i*211.9)*43758.5453)%1.0;
-                double h2=Math.abs(Math.sin(i*131.3)*12543.123)%1.0;
-                float tw=0.5f+0.5f*(float)Math.sin(nowMs/1800.0+i*2.1);
-                drawSoftGlow(c,w*(0.03f+0.32f*(float)h1),
-                    h*(0.765f+0.105f*(float)h2),w*0.015f,0xFFFFE9A8,
-                    0.28f*ph[5]*tw*(1f-nightF));
-            }
-        }
-        // v3.0.7: lentera onsen foreground digambar ulang DI DEPAN
-        // pohon interaktif, jadi lampunya tidak ketutupan pohon.
-        drawSprite(c,"toro-foreground",w*0.884f,h*0.898f,w*0.287f,false,0f,
-                (int)(255*(1f-0.35f*nightF)),0,1f);
-    }
-    /** v4.0.28 DESAIN ULANG ranting sakura kiri atas dari
+    /** v4.0.28 DESAIN ULANG ranting bunga ceri kiri atas dari
      *  nol (Wahyu: terapkan desain ulang): sprite cabang
      *  lama diganti kerangka dahan vektor hidup — batang
      *  utama menirus melengkung masuk dari pojok, empat
@@ -12799,7 +11977,7 @@ if(starA>0.02f){
         float bloom=ph[1], young=ph[3], green=Math.max(ph[4],ph[5]);
         float aut=Math.max(ph[6],ph[7]*0.7f);
         float leafAmt=Math.max(young,Math.max(green,aut));
-        // v4.0.41 puncak musiman (Wahyu): semi sakura /
+        // v4.0.41 puncak musiman (Wahyu): semi bunga ceri /
         // panas daun hijau / gugur daun warna memenuhi
         // hampir seluruh percabangan, bukan menggumpal di
         // ujung/tengah. peak441 0 di luar puncak (tampilan
@@ -13013,7 +12191,7 @@ if(starA>0.02f){
     private float quad428(float a,float b,float cc,float u){
         float v=1f-u; return v*v*a+2f*v*u*b+u*u*cc;
     }
-    /** Satu gumpalan bunga sakura / daun di ranting 428. */
+    /** Satu gumpalan bunga ceri / daun di ranting 428. */
     private void branchCluster428(Canvas c,int w,int h,float fx,
             float fy,float ax,float ay,int seed,float bloom,
             float young,float green,float aut,float dim,float scale){
@@ -13027,7 +12205,7 @@ if(starA>0.02f){
         if(bloom>0.04f&&hv<bloom+0.25f){
             float r=w*(0.013f+0.009f*hv)*scale
                 *(0.55f+0.45f*bloom);
-            // v4.0.41 klaster sakura berkelompok: bunga
+            // v4.0.41 klaster bunga ceri berkelompok: bunga
             // utama + pendamping beda ukuran/tone/kedalaman
             // (plum lebih pekat di belakang, pucat di depan)
             drawBlossom(c,x-r*0.55f,y+r*0.30f,r*0.78f,
@@ -13095,16 +12273,16 @@ if(starA>0.02f){
         }finally{c.restoreToCount(sv);}
     }
     /** v2.7.12: ranting pohon pojok kiri atas Korea, interaktif musim:
-     *  semi sakura mekar + kelopak jatuh, panas daun hijau, gugur
+     *  semi bunga ceri mekar + kelopak jatuh, panas daun hijau, gugur
      *  maple/ginkgo, dingin ranting gundul bersalju. Goyang angin live. */
     private void drawKoreaBranch(Canvas c,int w,int h,long nowMs,String season,float nightF){
-        // v2.9.8: ranting sakura siluet SVG CC0 satu di pojok kiri atas,
+        // v2.9.8: ranting bunga ceri siluet SVG CC0 satu di pojok kiri atas,
         // warna mengikuti musim, goyang angin live; kelopak kuntum CC0.
         float wind=windFactor();
         float sway=branchSwayDeg(nowMs); // v3.5.8 halus, sama dgn magpie
         float dim=1f-0.45f*nightF;
         // v2.9.9: bentuk dahan benar per musim, bukan cuma ganti warna:
-        // semi bunga sakura, panas berdaun hijau, gugur maple/ginkgo
+        // semi bunga ceri, panas berdaun hijau, gugur maple/ginkgo
         // jarang sisa ranting, dingin ranting gundul bersalju.
         // v3.9.4 fenologi per bulan: crossfade dua sprite musim
         // berbobot tanggal (kuncup->mekar->daun muda->hijau pekat
@@ -13135,7 +12313,7 @@ if(starA>0.02f){
         drawKoreaBranch428(c,w,h,nowMs,ph,dim,sway);
         boolean drew=true;
         // v4.0.29: lapisan daun acak persegi + kuncup acak +
-        // sprite sakura acak DIBUANG (sumber kesan mengambang
+        // sprite bunga ceri acak DIBUANG (sumber kesan mengambang
         // tidak menempel, koreksi Wahyu); semua bunga/daun/
         // kuncup kini bertangkai ke dahan di drawKoreaBranch428
         if(drew){
@@ -13181,7 +12359,7 @@ if(starA>0.02f){
                     float rot=(nowMs/170f+i*47)%360; // pelan banget
                     float fd=(float)((1-fall*0.55)*dim);
                     if(petalFall){
-                        drawSprite(c,"sakura",x,y,w*0.030f,false,rot,
+                        drawSprite(c,"cherry",x,y,w*0.030f,false,rot,
                             (int)(215*fd),0,1f);
                     }else if(leafFall&&i%3==1){
                         // ginkgo kipas kuning jatuh berputar
@@ -13251,7 +12429,7 @@ if(starA>0.02f){
             float y=(t[1]+(t[3]-t[1])*u)*h+sway*0.35f*u+(float)(h1-0.5)*h*0.035f;
             float r=w*(0.013f+0.011f*(float)h2);
             if(season.equals("spring")){
-                // v2.9.5: kuntum sakura/plum 5 petal jelas, bukan gumpalan
+                // v2.9.5: kuntum bunga ceri/plum 5 petal jelas, bukan gumpalan
                 drawBlossom(c,x,y,r*1.25f,(float)(h1*360),dim,i%3==0);
             }else if(season.equals("autumn")&&i%3==1){ // ginkgo kipas kuning
                 p.setColor(alpha(cols[i%3],(int)((205+40*h1)*dim)));
@@ -13268,7 +12446,7 @@ if(starA>0.02f){
                 leaf.close(); c.drawPath(leaf,p); c.restore();
             }
         }
-        // kelopak/daun jatuh dari ranting: semi sakura, gugur maple/ginkgo
+        // kelopak/daun jatuh dari ranting: semi bunga ceri, gugur maple/ginkgo
         if(season.equals("spring")||season.equals("autumn")){
             int n=season.equals("spring")?16:12;
             for(int i=0;i<n;i++){
@@ -13280,7 +12458,7 @@ if(starA>0.02f){
                 float r=w*0.009f;
                 p.setColor(alpha(cols[i%3],(int)(190*(1-fall*0.55)*dim)));
                 c.save(); c.translate(x,y); c.rotate((nowMs/24f+i*47)%360);
-                Path petal=new Path(); // petal sakura berlekuk di ujung
+                Path petal=new Path(); // petal bunga ceri berlekuk di ujung
                 petal.moveTo(0,r);
                 petal.quadTo(r*0.95f,r*0.25f,r*0.62f,-r*0.72f);
                 petal.lineTo(0,-r*0.38f); petal.lineTo(-r*0.62f,-r*0.72f);
@@ -13290,8 +12468,8 @@ if(starA>0.02f){
             }
         }
     }
-    /** v2.9.5: kuntum sakura/plum realistis — 5 petal berlekuk
-     *  (sakura) / membulat (plum), gradasi merah muda ke putih,
+    /** v2.9.5: kuntum bunga ceri/plum realistis — 5 petal berlekuk
+     *  (bunga ceri) / membulat (plum), gradasi merah muda ke putih,
      *  benang sari kuning di tengah. */
     private void drawBlossom(Canvas c,float x,float y,float r,float rot,
                              float dim,boolean plum){
@@ -13337,16 +12515,6 @@ if(starA>0.02f){
         lf.close();
         p.setColor(alpha(col,(int)(232*dim))); c.drawPath(lf,p);
         c.restore();
-    }
-    private void drawBlekok(Canvas c,float x,float y,float s,float dir,long nowMs){
-        // v3.0.7: blekok/kuntul frame kepakan blekok-fly-0..5,
-        // siklus kepak-meluncur: kepakan kuat lalu meluncur sebentar.
-        double ph=(nowMs%1500L)/1500.0;
-        int fr;
-        if(ph<0.62)fr=(int)(ph/0.62*6)%6;             // mengepak
-        else fr=0;                                    // meluncur sayap datar
-        float bob=(float)Math.sin(nowMs/1500.0*Math.PI*2)*s*0.08f;
-        drawSprite(c,"blekok-fly-"+fr,x,y+bob,s*2.9f,dir<0,0f,248,0,1f);
     }
     /** Bahasa visual Sailfish OS: grain halus deterministik + vignette siluet,
      *  palet ambience Water/Earth/Air/Fire mengikuti elevasi matahari. */
@@ -13473,8 +12641,7 @@ if(starA>0.02f){
         if(simEventOverride!=null)
             return LiveLogic.eventOverridePreset(key,simEventOverride);
         if(simHoliday!=null){
-            if(simHoliday.startsWith("JP:"))
-                return key.equals("JP")?simHoliday.substring(3):null;
+            if(simHoliday.startsWith("JP:"))return null; // prefix lama ditolak
             if(simHoliday.startsWith("ID:"))
                 return key.equals("OTHER")
                     ?LiveLogic.indonesiaHolidayName431(
@@ -13517,7 +12684,7 @@ if(starA>0.02f){
         float holDim=LiveLogic.holidayWeatherDim(weatherCode,
             smoothFogF,smoothRainF,smoothStormF);
         if(name==null&&simHoliday==null&&simEventOverride==null
-                &&(key.equals("KR")||key.equals("JP"))
+                &&key.equals("KR")
                 &&sceneCalCache!=null){
             float approach=LiveLogic.holidayApproachFactor(key,
                 sceneCalCache.get(Calendar.MONTH)+1,
@@ -13525,14 +12692,13 @@ if(starA>0.02f){
             // v4.0.21 jendela crossfade perayaan lampion:
             // lampionnya menempel tiang jalur (LowerPierAndTrailLayer),
             // motif pendahulu melayang tidak digambar dobel
-            String winName=key.equals("KR")
-                ?LiveLogic.koreaHolidayWindowName(
-                    sceneCalCache.get(Calendar.YEAR),
-                    sceneCalCache.get(Calendar.MONTH)+1,
-                    sceneCalCache.get(Calendar.DAY_OF_MONTH)):null;
-            if(key.equals("KR")&&LiveLogic.lanternAttachMode(winName)){
+            String winName=LiveLogic.koreaHolidayWindowName(
+                sceneCalCache.get(Calendar.YEAR),
+                sceneCalCache.get(Calendar.MONTH)+1,
+                sceneCalCache.get(Calendar.DAY_OF_MONTH));
+            if(LiveLogic.lanternAttachMode(winName)){
                 // jendela H-1/H+1: lampion tiang jalur +
-                // lampion dahan sakura ikut crossfade, motif
+                // lampion dahan bunga ceri ikut crossfade, motif
                 // pendahulu melayang tidak digambar dobel
                 float wf2=LiveLogic.sceneEventCrossfade("KR",
                     sceneCalCache.get(Calendar.YEAR),
@@ -13558,10 +12724,10 @@ if(starA>0.02f){
                 if(holDim<0.98f){
                     int layer=c.saveLayer(null,holPaint415);
                     drawHolidayApproach406(c,w,h,nowMs,nightF,
-                        approach,key);
+                        approach);
                     c.restoreToCount(layer);
                 }else drawHolidayApproach406(c,w,h,nowMs,nightF,
-                    approach,key);
+                    approach);
             }
             return;
         }
@@ -13571,10 +12737,6 @@ if(starA>0.02f){
             // di drawMercusuarHalus432 (tiang setapak), bukan
             // untaian melayang lama di sini.
             return;
-        }
-        if(key.equals("JP")){
-            drawHolidayJapan(c,w,h,nowMs,name,nightF,
-                simHoliday!=null,weatherCode); return;
         }
         if(!key.equals("KR"))return;
         double sceneHour=curSceneHour;
@@ -13588,7 +12750,7 @@ if(starA>0.02f){
             case "Malam Tahun Baru":
                 // v4.0.36 lampion Tahun Baru DIBUANG (Wahyu)
                 // interval 23.00-01.00; 23.59.50 countdown
-                // drone 10..1 (hanabi biasa jeda), simulasi
+                // drone 10..1 (kembang api biasa jeda), simulasi
                 // siklus 20 detik urutan lengkap
                 if(!LiveLogic.newYearFireworksPaused(12,31,
                         sceneHour,sim,nowMs))
@@ -13599,7 +12761,7 @@ if(starA>0.02f){
             case "Tahun Baru":
                 // v4.0.36 lampion Tahun Baru DIBUANG (Wahyu)
                 // 00.00 drone 새해 복 많이 받으세요 [tahun]년, lalu
-                // hanabi raksasa meluncur meledak; sesudahnya
+                // kembang api raksasa meluncur meledak; sesudahnya
                 // interval mereda sampai 01.00 berhenti
                 if(nightF>0.35f
                         &&!LiveLogic.newYearFireworksPaused(1,1,
@@ -13718,7 +12880,7 @@ if(starA>0.02f){
         // tulisan Hangul besar di langit DIBUANG (mengganggu,
         // koreksi Wahyu): nama hari hanya kecil di bawah pesawat
     }
-    /** Tupai Chuseok/gugur di ranting sakura Korea. */
+    /** Tupai Chuseok/gugur di ranting bunga ceri Korea. */
     private boolean squirrelsActive421(long nowMs){
         if(!"KR".equals(effCountry()))return false;
         boolean autumn=vegMix423()[3]>0.45f;
@@ -13840,8 +13002,8 @@ if(starA>0.02f){
     }
     /** Urutan pergantian tahun Korea: countdown drone
      *  23.59.50 angka 10..1, 00.00 drone 새해 복 많이 받으세요
-     *  [tahun]년, lalu hanabi raksasa meluncur meledak.
-     *  Hanabi biasa jeda selama countdown + ucapan awal;
+     *  [tahun]년, lalu kembang api raksasa meluncur meledak.
+     *  Kembang api biasa jeda selama countdown + ucapan awal;
      *  interval 23.00-01.00 tetap. Simulasi siklus 20 detik. */
     private void drawNewYearSequence421(Canvas c,int w,int h,
             long nowMs,double sceneHour,boolean sim,boolean eve){
@@ -13870,7 +13032,7 @@ if(starA>0.02f){
             drawFireworks383(c,w,h,nowMs,1.0);
             grandU421=-1;
         }
-        if(happy>0.01){ // tulisan di atas hanabi
+        if(happy>0.01){ // tulisan di atas kembang api
             int year=(sceneCalCache!=null
                 ?sceneCalCache.get(Calendar.YEAR)
                 :Weather.sceneCalendar("KR").get(Calendar.YEAR))
@@ -14062,15 +13224,12 @@ if(starA>0.02f){
         }
     }
     private void drawHolidayApproach406(Canvas c,int w,int h,
-            long nowMs,float nightF,float approach,String key){
+            long nowMs,float nightF,float approach){
         int count=approach<0.5f?3:5;
         // v4.0.14 di tepi luar koridor jalan baru, tidak di
         // badan jalan / tiang lampu / dermaga
-        float[][] krPos={{0.462f,0.930f},{0.535f,0.888f},
+        float[][] pos={{0.462f,0.930f},{0.535f,0.888f},
             {0.508f,0.832f},{0.580f,0.812f},{0.662f,0.796f}};
-        float[][] jpPos={{0.16f,0.885f},{0.30f,0.905f},
-            {0.46f,0.918f},{0.62f,0.905f},{0.76f,0.885f}};
-        float[][] pos=key.equals("JP")?jpPos:krPos;
         for(int i=0;i<count;i++){
             float sway=(float)Math.sin(nowMs/1600.0+i*1.7)
                 *(0.4f+windFactor())*w*0.0035f;
@@ -14093,811 +13252,6 @@ if(starA>0.02f){
                 Math.max(1f,w*0.0016f));
         }
         p.setStyle(Paint.Style.FILL); p.setAlpha(255);
-    }
-    // ===== v3.9.0 hari libur nasional + tradisional Jepang =====
-    // Interaktif, bukan tempelan: satu motif kecil per hari di
-    // foreground tepi danau/lentera batu/sakura, tidak menyentuh
-    // Fuji, torii, kasagumo, aset sakura. Koinobori/Hinomaru/
-    // tanzaku mengikuti kecepatan+arah angin live (tenang
-    // menjuntai, berangin berkibar), chochin/toro nagashi
-    // berkelip tertiup angin dan hanya menyala senja-malam,
-    // hanabi Omisoka memakai mesin hanabi estetik yang sama,
-    // illumination Natal hanya malam. Tali lampion melintang
-    // langit lama (sama untuk semua hari) dibuang total.
-    // Tanggal kalender Asia/Tokyo, live Nager.Date didahulukan,
-    // tabel cadangan LiveLogic. Simulasi panel chip
-    // "Hari libur Jepang" hanya pratinjau aplikasi.
-    private void drawHolidayJapan(Canvas c,int w,int h,long nowMs,
-            String name,float nightF,boolean sim,int weatherCode){
-        float dim=1f-0.45f*nightF;
-        boolean wet=weatherCode>=51&&weatherCode<=67
-            ||weatherCode>=71&&weatherCode<=77
-            ||weatherCode>=80&&weatherCode<=82
-            ||weatherCode==85||weatherCode==86||weatherCode>=95;
-        if(LiveLogic.isJapanFlagDay(name))
-            drawHinomaru390(c,w,h,nowMs,nightF);
-        switch(name){
-            case "Omisoka":
-                drawChochinRow390(c,w,h,nowMs,nightF);
-                if(!wet)drawFireworks383(c,w,h,nowMs,
-                    sim?1.0:LiveLogic.fireworksIntensity(12,31,
-                        curSceneHour));
-                break;
-            case "Shogatsu":
-                drawKadomatsu390(c,w*0.335f,h*0.958f,w/540f,nowMs,dim);
-                drawKadomatsu390(c,w*0.665f,h*0.958f,w/540f,nowMs,dim);
-                // v3.9.1 hanabi tidak terpotong di puncak 00.00:
-                // paruh 00.00-01.00 1 Jan tetap digambar mereda.
-                if(!wet&&nightF>0.35f)drawFireworks383(c,w,h,nowMs,
-                    sim?0:LiveLogic.fireworksIntensity(1,1,
-                        curSceneHour));
-                break;
-            case "Seijin no Hi":
-                drawTemari390(c,w,h,nowMs,dim); break;
-            case "Setsubun":
-                drawHiiragi390(c,w,h,nowMs,dim); break;
-            case "Kenkoku Kinen":
-                drawChochin390(c,w*0.884f,h*0.862f,w/540f,0xFFF6F2E8,
-                    nowMs,nightF,3); break;
-            case "Tenno Tanjobi":
-                drawKikuPot390(c,w,h,nowMs,dim,0xFFF2C14E); break;
-            case "Shunbun no Hi":
-                drawSprout390(c,w,h,nowMs,dim);
-                drawChochin390(c,w*0.884f,h*0.862f,w/540f,0xFFF7C8DA,
-                    nowMs,nightF,5); break;
-            case "Hinamatsuri":
-                drawHina390(c,w,h,nowMs,dim); break;
-            case "Hanami":
-                drawHanami390(c,w,h,nowMs,nightF,dim); break;
-            case "Showa no Hi":
-                drawIris390(c,w,h,nowMs,dim); break;
-            case "Golden Week": case "Kenpo Kinenbi":
-            case "Midori no Hi": case "Kodomo no Hi":
-                drawKoinobori390(c,w,h,nowMs,dim); break;
-            case "Kokumin no Kyujitsu":
-                drawHiganbana390(c,w,h,nowMs,dim);
-                drawChochin390(c,w*0.884f,h*0.862f,w/540f,0xFFF6F2E8,
-                    nowMs,nightF,11); break;
-            case "Umi no Hi":
-                drawUmiGulls390(c,w,h,nowMs,dim); break;
-            case "Tanabata":
-                drawTanabata390(c,w,h,nowMs,nightF,dim,wet); break;
-            case "Yama no Hi":
-                drawPineSapling390(c,w,h,nowMs,dim); break;
-            case "Obon":
-                drawChochinRow390(c,w,h,nowMs,nightF);
-                drawToroNagashi390(c,w,h,nowMs,nightF,wet);
-                if(nightF>0.25f&&!wet)
-                    drawFireflies383(c,w,h,nowMs,nightF);
-                break;
-            case "Keiro no Hi":
-                drawKikuPot390(c,w,h,nowMs,dim,0xFF9A6FD0);
-                drawChochin390(c,w*0.884f,h*0.862f,w/540f,0xFFB79AE0,
-                    nowMs,nightF,7); break;
-            case "Shubun no Hi":
-                drawHiganbana390(c,w,h,nowMs,dim); break;
-            case "Tsukimi":
-                drawTsukimi390(c,w,h,nowMs,dim); break;
-            case "Supotsu no Hi":
-                drawPennants390(c,w,h,nowMs,dim); break;
-            case "Bunka no Hi":
-                drawKikuPot390(c,w,h,nowMs,dim,0xFFF6F2E8);
-                drawChochin390(c,w*0.884f,h*0.862f,w/540f,0xFFF28C28,
-                    nowMs,nightF,9); break;
-            case "Shichi-Go-San":
-                drawChitose390(c,w,h,nowMs,dim); break;
-            case "Kinro Kansha":
-                drawInaho390(c,w,h,nowMs,dim); break;
-            case "Natal":
-                drawIllumination390(c,w,h,nowMs,nightF,dim); break;
-            default: break;
-        }
-        p.setShader(null); p.setStyle(Paint.Style.FILL); p.setAlpha(255);
-        p.setMaskFilter(null);
-    }
-    /** Chochin kertas Jepang: badan oval berusuk mendatar, tutup
-     *  kayu, rumbai bawah, bergoyang + berkelip tertiup angin,
-     *  menyala mengikuti gelap (siang pucat tidak menyala). */
-    private void drawChochin390(Canvas c,float x,float y,float s,
-            int col,long nowMs,float nightF,int seed){
-        float sway=(float)(Math.sin(nowMs/1600.0+seed*1.7)
-            *(2.0+5.0*windFactor())*windEast()
-            +gustNoise(nowMs,seed)*2.0*windFactor())*s;
-        float cx=x+sway, r=13*s;
-        float flick=0.82f+0.18f*(float)Math.sin(nowMs/310.0+seed*2.9)
-            *(0.4f+0.6f*windFactor());
-        if(nightF>0.05f)glow383(c,cx,y,34*s,0xFFFFCD82,
-            (int)(58*nightF*flick));
-        line383(c,x,y-r*1.55f,cx,y-r*0.95f,0xFF342822,220,2*s);
-        p.setColor(alpha(col,(int)(150+105*nightF)));
-        c.drawOval(new RectF(cx-r*0.82f,y-r,cx+r*0.82f,y+r),p);
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(Math.max(0.8f,1.1f*s));
-        for(int i=-2;i<=2;i++){
-            float yy=y+i*r*0.36f;
-            float ww=r*0.82f*(float)Math.sqrt(Math.max(0.1,
-                1-Math.pow(i*0.36,2)));
-            p.setColor(alpha(0xFF8A5A3A,(int)(90+70*nightF)));
-            c.drawLine(cx-ww,yy,cx+ww,yy,p);
-        }
-        p.setStyle(Paint.Style.FILL);
-        p.setColor(alpha(0xFF3A2A20,255));
-        c.drawRect(cx-r*0.42f,y-r*1.18f,cx+r*0.42f,y-r*0.94f,p);
-        c.drawRect(cx-r*0.42f,y+r*0.94f,cx+r*0.42f,y+r*1.14f,p);
-        line383(c,cx,y+r*1.14f,cx+sway*0.4f,y+r*1.62f,
-            0xFFD64545,235,2.2f*s);
-    }
-    private void drawChochinRow390(Canvas c,int w,int h,long nowMs,
-            float nightF){
-        float s=w/540f;
-        int[] cols={0xFFF28C28,0xFFF6F2E8,0xFFD64545};
-        float[] fx={0.30f,0.50f,0.70f};
-        for(int i=0;i<3;i++)
-            drawChochin390(c,w*fx[i],h*0.892f,s,cols[i],nowMs,
-                nightF,i*2+1);
-    }
-    /** Kadomatsu Shogatsu: 3 bambu potong diagonal beda tinggi,
-     *  pinus, beri merah nanten, tali jerami; ujung pinus
-     *  bergoyang angin. Sepasang mengapit sumbu torii. */
-    private void drawKadomatsu390(Canvas c,float x,float baseY,
-            float s,long nowMs,float dim){
-        float sway=(float)Math.sin(nowMs/2100.0+x*0.01)
-            *(1.5f+4f*windFactor())*windEast()*s;
-        p.setColor(alpha(0xFF6B4A2E,(int)(255*dim)));
-        c.drawRect(x-17*s,baseY-16*s,x+17*s,baseY,p);
-        p.setColor(alpha(0xFF8A6238,(int)(255*dim)));
-        c.drawRect(x-17*s,baseY-16*s,x+17*s,baseY-11*s,p);
-        float[] bx={-9,0,9}, bh={52,66,46};
-        for(int i=0;i<3;i++){
-            float xx=x+bx[i]*s, top=baseY-(16+bh[i])*s;
-            p.setColor(alpha(i==1?0xFF7FA84E:0xFF6E9A44,
-                (int)(255*dim)));
-            c.drawRect(xx-4.5f*s,top,xx+4.5f*s,baseY-14*s,p);
-            poly383(c,new float[]{xx-4.5f*s,top+7*s,xx+4.5f*s,top,
-                xx+4.5f*s,top+7*s,xx-4.5f*s,top+14*s},
-                0xFFD8E8B0,(int)(255*dim));
-            line383(c,xx-4.5f*s,top+24*s,xx+4.5f*s,top+24*s,
-                0xFF4E7038,(int)(200*dim),1.6f*s);
-        }
-        for(int i=0;i<7;i++){
-            double a=i*2.4;
-            float px=x+(float)Math.cos(a)*20*s+sway;
-            float py=baseY-(float)(58+12*Math.sin(a*1.3))*s;
-            line383(c,x,baseY-52*s,px,py,0xFF2E6B42,
-                (int)(235*dim),3*s);
-            p.setColor(alpha(0xFF3E8A54,(int)(235*dim)));
-            c.drawCircle(px,py,6*s,p);
-        }
-        for(int i=0;i<6;i++){
-            float px=x+((i*37)%29-14)*s+sway*0.7f;
-            float py=baseY-(44+(i*23)%26)*s;
-            p.setColor(alpha(0xFFD64545,(int)(255*dim)));
-            c.drawCircle(px,py,2.8f*s,p);
-        }
-        line383(c,x-17*s,baseY-24*s,x+17*s,baseY-24*s,
-            0xFFD8B878,(int)(255*dim),3*s);
-    }
-    /** Hinomaru tiang kecil foreground: kain strip bergelombang
-     *  mengikuti angin live; tenang menjuntai rapat tiang,
-     *  sepoi terangkat, berangin berkibar penuh. Cakram merah
-     *  diklip siluet kain, tidak keluar bendera. */
-    private void drawHinomaru390(Canvas c,int w,int h,long nowMs,
-            float nightF){
-        float s=w/540f, px=w*0.20f, baseY=h*0.962f, topY=h*0.818f;
-        float wind=(float)LiveLogic.flagWindFactor(windKmh()
-            +Math.max(0,Weather.windGust(ctx)-windKmh())*0.35);
-        float dir=windEast()>=0?1f:-1f;
-        float fy=topY+4*s, fly=58*s, hoist=39*s;
-        int seg=14;
-        float[] top=new float[(seg+1)*2], bot=new float[(seg+1)*2];
-        double phase=nowMs/(460.0-240*wind);
-        for(int i=0;i<=seg;i++){
-            double u=i/(double)seg;
-            double reach=0.16+0.84*wind;
-            double droop=(1-wind)*(1-wind)*46*s*Math.pow(u,1.4);
-            double wave=Math.sin(u*5.2-phase)*3.2f*s*wind*u;
-            float xx=px+dir*(float)(fly*reach*u
-                +(1-wind)*4*s*Math.sin(u*9.0)*u);
-            top[i*2]=xx;
-            top[i*2+1]=fy+(float)(droop+wave);
-            bot[i*2]=xx-dir*(float)((1-wind)*7*s*u);
-            bot[i*2+1]=fy+hoist*(float)(1-0.25*(1-wind)*u)
-                +(float)(droop*1.12+wave*1.15);
-        }
-        Path cloth=new Path();
-        cloth.moveTo(top[0],top[1]);
-        for(int i=1;i<=seg;i++)cloth.lineTo(top[i*2],top[i*2+1]);
-        for(int i=seg;i>=0;i--)cloth.lineTo(bot[i*2],bot[i*2+1]);
-        cloth.close();
-        int shade=(int)(235-55*nightF);
-        p.setColor(alpha(0xFFF6F4EE,shade)); c.drawPath(cloth,p);
-        c.save(); c.clipPath(cloth);
-        float cx=(top[seg]+bot[seg])/2f, cy=(top[seg+1]+bot[seg+1])/2f;
-        float rr=hoist*0.30f*(0.45f+0.55f*wind);
-        p.setColor(alpha(0xFFBC002D,shade));
-        c.drawCircle(cx,cy,rr,p);
-        for(int i=1;i<seg;i+=3){
-            line383(c,top[i*2],top[i*2+1],bot[i*2],bot[i*2+1],
-                0xFFB8C0C8,(int)(70+60*(1-wind)),1.2f*s);
-        }
-        c.restore();
-        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1.2f*s);
-        p.setColor(alpha(0xFF8492A0,190)); c.drawPath(cloth,p);
-        p.setStyle(Paint.Style.FILL);
-        poly383(c,new float[]{px-2.4f*s,baseY,px+2.4f*s,baseY,
-            px+1.2f*s,topY,px-1.2f*s,topY},0xFFD8DEE4,255);
-        p.setColor(alpha(0xFFF2B740,255));
-        c.drawCircle(px,topY-4*s,4*s,p);
-        poly383(c,new float[]{px-13*s,baseY+5*s,px+13*s,baseY+5*s,
-            px+9*s,baseY-3*s,px-9*s,baseY-3*s},0xFF949CA4,255);
-    }
-    /** Koinobori Golden Week: tiang + 3 karper bersegmen
-     *  gelombang berjalan; tenang menjuntai ke bawah, berangin
-     *  mendatar berkibar mengikuti arah+kecepatan angin. */
-    private void drawKoinobori390(Canvas c,int w,int h,long nowMs,
-            float dim){
-        float s=w/540f, px=w*0.72f, baseY=h*0.962f, topY=h*0.700f;
-        float wind=(float)LiveLogic.flagWindFactor(windKmh()
-            +Math.max(0,Weather.windGust(ctx)-windKmh())*0.35);
-        float dir=windEast()>=0?1f:-1f;
-        int[] cols={0xFF2E3440,0xFFD64545,0xFF1F6FD6};
-        float[] lens={92,76,60}, ys={0,34,64};
-        for(int f=0;f<3;f++){
-            float len=lens[f]*s, mouthY=topY+(8+ys[f])*s;
-            int seg=12;
-            float[] up=new float[(seg+1)*2], dn=new float[(seg+1)*2];
-            double phase=nowMs/(380.0-180*wind)+f*1.4;
-            for(int i=0;i<=seg;i++){
-                double u=i/(double)seg;
-                double reach=0.14+0.86*wind;
-                double droop=(1-wind)*(1-wind)*len*0.78*Math.pow(u,1.5);
-                double wave=Math.sin(u*6.0-phase)*5*s*(0.25+wind)*u;
-                float xx=px+dir*(float)(len*reach*u);
-                float yy=mouthY+(float)(droop+wave);
-                float thick=(13-7*(float)u)*s*(f==0?1f:0.88f);
-                up[i*2]=xx; up[i*2+1]=yy-thick;
-                dn[i*2]=xx; dn[i*2+1]=yy+thick;
-            }
-            Path body=new Path();
-            body.moveTo(up[0],up[1]);
-            for(int i=1;i<=seg;i++)body.lineTo(up[i*2],up[i*2+1]);
-            // ekor bercabang
-            body.lineTo(up[seg*2]+dir*12*s,up[seg*2+1]-5*s);
-            body.lineTo(up[seg*2]+dir*6*s,(up[seg*2+1]+dn[seg*2+1])/2f);
-            body.lineTo(dn[seg*2]+dir*12*s,dn[seg*2+1]+5*s);
-            for(int i=seg;i>=0;i--)body.lineTo(dn[i*2],dn[i*2+1]);
-            body.close();
-            p.setColor(alpha(cols[f],(int)(242*dim)));
-            c.drawPath(body,p);
-            c.save(); c.clipPath(body);
-            for(int i=2;i<seg;i+=2){
-                p.setStyle(Paint.Style.STROKE);
-                p.setStrokeWidth(1.6f*s);
-                p.setColor(alpha(0xFFFFFFFF,(int)(72*dim)));
-                float mx=(up[i*2]+dn[i*2])/2f;
-                c.drawArc(new RectF(mx-7*s,up[i*2+1],mx+7*s,
-                    dn[i*2+1]),90,180,false,p);
-            }
-            p.setStyle(Paint.Style.FILL);
-            p.setColor(alpha(0xFFFFFFFF,(int)(200*dim)));
-            c.drawRect(px+dir*2*s,mouthY-13*s,px+dir*8*s,
-                mouthY+13*s,p);
-            c.restore();
-            p.setColor(alpha(0xFFFFFFFF,(int)(255*dim)));
-            c.drawCircle(px+dir*13*s,mouthY-4*s,3.6f*s,p);
-            p.setColor(alpha(0xFF1E2228,(int)(255*dim)));
-            c.drawCircle(px+dir*13*s,mouthY-4*s,1.8f*s,p);
-        }
-        poly383(c,new float[]{px-2.6f*s,baseY,px+2.6f*s,baseY,
-            px+1.3f*s,topY,px-1.3f*s,topY},0xFFC8D0D8,255);
-        p.setColor(alpha(0xFFF2B740,255));
-        c.drawCircle(px,topY-5*s,4.5f*s,p);
-        // kabuto mungil + iris di kaki tiang
-        float kx=px-24*s, ky=baseY-6*s;
-        p.setColor(alpha(0xFF8A4A2E,(int)(255*dim)));
-        c.drawArc(new RectF(kx-13*s,ky-15*s,kx+13*s,ky+9*s),
-            180,180,true,p);
-        line383(c,kx-13*s,ky-8*s,kx-20*s,ky-20*s,0xFFF2B740,
-            (int)(255*dim),3*s);
-        line383(c,kx+13*s,ky-8*s,kx+20*s,ky-20*s,0xFFF2B740,
-            (int)(255*dim),3*s);
-        drawIrisAt390(c,px+22*s,baseY,s,dim,nowMs);
-    }
-    private void drawIrisAt390(Canvas c,float x,float baseY,float s,
-            float dim,long nowMs){
-        for(int k=-2;k<=2;k++){
-            float lean=k*6*s+(float)Math.sin(nowMs/1900.0+k)
-                *(2+5*windFactor())*windEast()*s;
-            line383(c,x,baseY,x+lean,baseY-(34-Math.abs(k)*4)*s,
-                0xFF3E7A4E,(int)(240*dim),2.6f*s);
-            if(k%2==0){
-                float bx=x+lean, by=baseY-(38-Math.abs(k)*4)*s;
-                for(int q=-1;q<=1;q++)
-                    poly383(c,new float[]{bx,by,bx+q*7*s,by-11*s,
-                        bx+q*3*s,by+3*s},0xFF7A5FD0,(int)(245*dim));
-                p.setColor(alpha(0xFFF2C14E,(int)(245*dim)));
-                c.drawCircle(bx,by-3*s,2.2f*s,p);
-            }
-        }
-    }
-    private void drawIris390(Canvas c,int w,int h,long nowMs,float dim){
-        float s=w/540f;
-        drawIrisAt390(c,w*0.30f,h*0.962f,s,dim,nowMs);
-        drawIrisAt390(c,w*0.68f,h*0.962f,s*0.9f,dim,nowMs+900);
-    }
-    /** Tanabata: sasa bambu foreground + 5 tanzaku berkibar
-     *  angin; malam Milky Way + Vega/Altair berseberangan. */
-    private void drawTanabata390(Canvas c,int w,int h,long nowMs,
-            float nightF,float dim,boolean wet){
-        if(nightF>0.30f&&!wet)drawMilkyWay383(c,w,h,nowMs,nightF);
-        float s=w/540f, x=w*0.78f, baseY=h*0.962f, topY=h*0.760f;
-        float sway=(float)Math.sin(nowMs/2300.0)
-            *(2+6*windFactor())*windEast()*s;
-        line383(c,x,baseY,x+sway,topY,0xFF4E8A4E,
-            (int)(250*dim),4*s);
-        int[] cols={0xFFD64545,0xFFF2C14E,0xFF1F6FD6,0xFFF7C8DA,
-            0xFF2E9E8B};
-        for(int i=0;i<5;i++){
-            float u=0.18f+i*0.17f;
-            float bx=x+sway*u, by=baseY+(topY-baseY)*u;
-            float dir=(i%2==0?1:-1);
-            float ex=bx+dir*(22+8*windFactor())*s
-                +(float)Math.sin(nowMs/900.0+i*1.8)*3*s*windFactor();
-            float ey=by-12*s;
-            line383(c,bx,by,ex,ey,0xFF4E8A4E,(int)(235*dim),2.2f*s);
-            for(int q=0;q<3;q++)
-                line383(c,ex,ey,ex+dir*(8+q*4)*s,ey-(6-q*5)*s,
-                    0xFF5CA85C,(int)(220*dim),2*s);
-            float tw=(float)Math.sin(nowMs/620.0+i*2.1)
-                *(3+7*windFactor())*windEast()*s;
-            poly383(c,new float[]{ex-4*s,ey,ex+4*s,ey,
-                ex+4*s+tw,ey+26*s,ex-4*s+tw,ey+26*s},
-                cols[i],(int)((wet?170:245)*dim));
-            line383(c,ex-2*s+tw*0.5f,ey+7*s,ex+2*s+tw*0.5f,ey+7*s,
-                0xFF342822,(int)(150*dim),1.2f*s);
-            line383(c,ex-2*s+tw*0.8f,ey+14*s,ex+2*s+tw*0.8f,ey+14*s,
-                0xFF342822,(int)(130*dim),1.2f*s);
-        }
-        if(nightF>0.35f&&!wet){
-            glow383(c,w*0.30f,h*0.20f,16*s,0xFFDCE9FF,
-                (int)(90*nightF));
-            glow383(c,w*0.72f,h*0.30f,16*s,0xFFFFE9B0,
-                (int)(90*nightF));
-            p.setColor(alpha(0xFFFFFFFF,(int)(235*nightF)));
-            c.drawCircle(w*0.30f,h*0.20f,2.6f*s,p);
-            c.drawCircle(w*0.72f,h*0.30f,2.6f*s,p);
-        }
-    }
-    /** Obon toro nagashi: lentera kertas mengapung di danau,
-     *  hanyut angin, bob riak, pantulan cahaya; malam menyala. */
-    private void drawToroNagashi390(Canvas c,int w,int h,long nowMs,
-            float nightF,boolean wet){
-        float s=w/540f;
-        float[] fx={0.18f,0.34f,0.52f,0.66f,0.82f};
-        for(int i=0;i<fx.length;i++){
-            double drift=((nowMs/90000.0*(0.4+windFactor())
-                *windEast()+i*0.37)%1.0+1.0)%1.0;
-            float x=w*(0.06f+0.88f*(float)((fx[i]+drift*0.12)%1.0));
-            float y=h*(0.932f+(i%3)*0.018f)
-                +(float)Math.sin(nowMs/1400.0+i*1.9)*2.2f*s;
-            float flick=0.8f+0.2f*(float)Math.sin(nowMs/360.0+i*2.7);
-            if(nightF>0.05f&&!wet){
-                glow383(c,x,y,26*s,0xFFFFCD82,
-                    (int)(64*nightF*flick));
-                line383(c,x-12*s,y+12*s,x+12*s,y+12*s,0xFFFFCD82,
-                    (int)(90*nightF*flick),2*s);
-                line383(c,x-7*s,y+17*s,x+7*s,y+17*s,0xFFFFCD82,
-                    (int)(55*nightF*flick),1.6f*s);
-            }
-            poly383(c,new float[]{x-11*s,y+8*s,x+11*s,y+8*s,
-                x+8*s,y+13*s,x-8*s,y+13*s},0xFF6B4A2E,240);
-            p.setColor(alpha(0xFFF6E8C8,(int)(150+105*nightF)));
-            c.drawRect(x-8*s,y-9*s,x+8*s,y+8*s,p);
-            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1.3f*s);
-            p.setColor(alpha(0xFF8A5A3A,220));
-            c.drawRect(x-8*s,y-9*s,x+8*s,y+8*s,p);
-            c.drawLine(x,y-9*s,x,y+8*s,p);
-            p.setStyle(Paint.Style.FILL);
-            if(nightF>0.05f){
-                p.setColor(alpha(0xFFFFB84E,(int)(230*nightF*flick)));
-                c.drawCircle(x,y,2.6f*s,p);
-            }
-        }
-    }
-    /** Hinamatsuri: platform kain merah, dua figur hina stilasi
-     *  tanpa wajah, hishimochi, ranting persik bergoyang. */
-    private void drawHina390(Canvas c,int w,int h,long nowMs,float dim){
-        float s=w/540f, x=w*0.30f, baseY=h*0.962f;
-        poly383(c,new float[]{x-52*s,baseY,x+52*s,baseY,
-            x+42*s,baseY-14*s,x-42*s,baseY-14*s},0xFFB2222C,
-            (int)(250*dim));
-        poly383(c,new float[]{x-42*s,baseY-14*s,x+42*s,baseY-14*s,
-            x+34*s,baseY-26*s,x-34*s,baseY-26*s},0xFFD64545,
-            (int)(250*dim));
-        int[] robe={0xFF2E4A7A,0xFFD6456B};
-        for(int i=0;i<2;i++){
-            float fx=x+(i==0?-22:22)*s, fy=baseY-26*s;
-            poly383(c,new float[]{fx-15*s,fy,fx+15*s,fy,
-                fx+8*s,fy-34*s,fx-8*s,fy-34*s},robe[i],
-                (int)(255*dim));
-            poly383(c,new float[]{fx-15*s,fy,fx+15*s,fy,
-                fx,fy-12*s},0xFFF6F2E8,(int)(200*dim));
-            p.setColor(alpha(0xFFF2D8C0,(int)(255*dim)));
-            c.drawCircle(fx,fy-41*s,7.5f*s,p);
-            p.setColor(alpha(0xFF1E2228,(int)(255*dim)));
-            c.drawArc(new RectF(fx-8*s,fy-50*s,fx+8*s,fy-34*s),
-                180,180,true,p);
-            if(i==0)poly383(c,new float[]{fx-3*s,fy-50*s,fx+3*s,
-                fy-50*s,fx+2*s,fy-58*s,fx-2*s,fy-58*s},
-                0xFF1E2228,(int)(255*dim));
-            else for(int q=-1;q<=1;q++){
-                p.setColor(alpha(0xFFF2B740,(int)(255*dim)));
-                c.drawCircle(fx+q*6*s,fy-52*s,2.4f*s,p);
-            }
-        }
-        float mx=x, my=baseY-26*s;
-        int[] mochi={0xFFF7C8DA,0xFFF6F2E8,0xFF9ACD8A};
-        for(int i=0;i<3;i++)
-            poly383(c,new float[]{mx-11*s,my-i*7*s,mx,my-(i*7+8)*s,
-                mx+11*s,my-i*7*s,mx,my-(i*7-4)*s},mochi[i],
-                (int)(255*dim));
-        float sway=(float)Math.sin(nowMs/2000.0)
-            *(2+5*windFactor())*windEast()*s;
-        line383(c,x+58*s,baseY,x+44*s+sway,baseY-64*s,0xFF5A3A28,
-            (int)(240*dim),3*s);
-        for(int i=0;i<6;i++){
-            float u=i/5f;
-            drawBlossom(c,x+(58-14*u)*s+sway*u
-                +((i*29)%13-6)*s,baseY-(18+46*u)*s,6*s,
-                i*47f,dim,true);
-        }
-    }
-    /** Hanami: kelopak ekstra jatuh dari sakura kiri hanyut
-     *  angin + kelopak mengapung danau; malam chochin pink. */
-    private void drawHanami390(Canvas c,int w,int h,long nowMs,
-            float nightF,float dim){
-        float s=w/540f;
-        for(int i=0;i<16;i++){
-            double ph=((nowMs/(26000.0+i*1700)+i*0.618)%1.0+1)%1;
-            float x=w*(0.05f+0.34f*((i*37)%10)/10f)
-                +(float)Math.sin(nowMs/2400.0+i*2.0)*w*0.02f
-                +windEast()*windFactor()*(float)ph*w*0.16f;
-            float y=h*(0.72f+0.20f*(float)ph);
-            drawBlossom(c,x,y,5.5f*s,(float)(nowMs/90.0+i*53)%360,
-                dim*(1f-(float)ph*0.4f),false);
-        }
-        for(int i=0;i<12;i++){
-            float x=w*(0.08f+0.84f*((i*53)%12)/12f)
-                +(float)Math.sin(nowMs/5200.0+i*1.7)*w*0.008f
-                +windEast()*windFactor()*w*0.01f;
-            float y=h*(0.925f+((i*29)%5)*0.013f);
-            p.setColor(alpha(0xFFF7C8DA,(int)(190*dim)));
-            c.drawOval(new RectF(x-6*s,y-2*s,x+6*s,y+2*s),p);
-        }
-        if(nightF>0.15f){
-            drawChochin390(c,w*0.30f,h*0.892f,s,0xFFF7C8DA,nowMs,
-                nightF,11);
-            drawChochin390(c,w*0.70f,h*0.892f,s,0xFFF7C8DA,nowMs,
-                nightF,13);
-        }
-    }
-    /** Seijin: temari + pita pastel di ranting sakura kiri. */
-    private void drawTemari390(Canvas c,int w,int h,long nowMs,float dim){
-        float s=w/540f, x=w*0.20f, y=h*0.760f;
-        float sway=(float)Math.sin(nowMs/1500.0)
-            *(3+7*windFactor())*windEast()*s;
-        line383(c,x,y-46*s,x+sway,y-14*s,0xFF8A5A3A,
-            (int)(220*dim),2*s);
-        p.setColor(alpha(0xFFD6456B,(int)(250*dim)));
-        c.drawCircle(x+sway,y,15*s,p);
-        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2*s);
-        int[] cols={0xFFF6F2E8,0xFFF2C14E,0xFF1F6FD6};
-        for(int i=0;i<3;i++){
-            p.setColor(alpha(cols[i],(int)(235*dim)));
-            c.drawArc(new RectF(x+sway-15*s,y-15*s,x+sway+15*s,
-                y+15*s),i*60,180,false,p);
-            c.drawArc(new RectF(x+sway-15*s,y-15*s,x+sway+15*s,
-                y+15*s),i*60+180,180,false,p);
-        }
-        p.setStyle(Paint.Style.FILL);
-        for(int i=0;i<2;i++){
-            float tw=(float)Math.sin(nowMs/700.0+i*2.4)
-                *(4+8*windFactor())*windEast()*s;
-            poly383(c,new float[]{x+sway,y+14*s,
-                x+sway+(i==0?-10:10)*s+tw,y+44*s,
-                x+sway+(i==0?-2:2)*s+tw,y+40*s},
-                i==0?0xFFF7C8DA:0xFFBFE3F2,(int)(240*dim));
-        }
-    }
-    /** Setsubun: hiiragi berduri + beri merah di lentera batu,
-     *  kacang kedelai sesekali terlempar lengkung kecil. */
-    private void drawHiiragi390(Canvas c,int w,int h,long nowMs,float dim){
-        float s=w/540f, x=w*0.884f, y=h*0.845f;
-        float sway=(float)Math.sin(nowMs/1900.0)
-            *(2+5*windFactor())*windEast()*s;
-        line383(c,x,y+22*s,x+sway,y-24*s,0xFF3E6B34,
-            (int)(245*dim),3*s);
-        for(int i=0;i<7;i++){
-            float u=i/6f, lx=x+sway*u, ly=y+18*s-42*u*s;
-            float dir=i%2==0?1:-1;
-            poly383(c,new float[]{lx,ly,lx+dir*16*s,ly-7*s,
-                lx+dir*11*s,ly+2*s,lx+dir*17*s,ly+6*s,lx,ly+8*s},
-                0xFF2E6B42,(int)(245*dim));
-        }
-        for(int i=0;i<5;i++){
-            p.setColor(alpha(0xFFD64545,(int)(255*dim)));
-            c.drawCircle(x+sway*0.7f+((i*23)%17-8)*s,
-                y-8*s+((i*31)%19-9)*s,3*s,p);
-        }
-        double ph=((nowMs%9000L)/9000.0);
-        if(ph<0.22){
-            double t=ph/0.22;
-            for(int i=0;i<4;i++){
-                double tt=Math.max(0,Math.min(1,t-i*0.06));
-                float bx=w*0.62f+(float)(tt*w*0.20f)
-                    +windEast()*windFactor()*(float)tt*w*0.03f;
-                float by=h*0.985f-(float)(Math.sin(tt*Math.PI)
-                    *h*0.075f);
-                p.setColor(alpha(0xFFE8D8A8,(int)(240*dim)));
-                c.drawOval(new RectF(bx-4*s,by-3*s,bx+4*s,by+3*s),p);
-            }
-        }
-    }
-    private void drawSprout390(Canvas c,int w,int h,long nowMs,float dim){
-        float s=w/540f;
-        for(int i=0;i<5;i++){
-            float x=w*(0.24f+i*0.13f), baseY=h*0.962f;
-            float lean=(float)Math.sin(nowMs/1800.0+i*1.6)
-                *(2+5*windFactor())*windEast()*s;
-            line383(c,x,baseY,x+lean,baseY-22*s,0xFF5CA85C,
-                (int)(245*dim),2.6f*s);
-            poly383(c,new float[]{x+lean,baseY-22*s,
-                x+lean-11*s,baseY-32*s,x+lean-2*s,baseY-26*s},
-                0xFF8AD08A,(int)(245*dim));
-            poly383(c,new float[]{x+lean,baseY-22*s,
-                x+lean+11*s,baseY-32*s,x+lean+2*s,baseY-26*s},
-                0xFF6EBE6E,(int)(245*dim));
-        }
-    }
-    private void drawKikuPot390(Canvas c,int w,int h,long nowMs,
-            float dim,int col){
-        float s=w/540f, x=w*0.80f, baseY=h*0.962f;
-        poly383(c,new float[]{x-16*s,baseY,x+16*s,baseY,
-            x+12*s,baseY-20*s,x-12*s,baseY-20*s},0xFF8A5A3A,
-            (int)(255*dim));
-        p.setColor(alpha(0xFF3E7A4E,(int)(245*dim)));
-        c.drawOval(new RectF(x-22*s,baseY-44*s,x+22*s,baseY-14*s),p);
-        float sway=(float)Math.sin(nowMs/2200.0)
-            *(1.5f+3.5f*windFactor())*windEast()*s;
-        float[][] fl={{-12,-38},{0,-48},{12,-38},{-6,-30},{7,-30}};
-        for(float[] f:fl){
-            float fx=x+f[0]*s+sway, fy=baseY+f[1]*s;
-            for(int k=0;k<10;k++){
-                double a=k*Math.PI/5;
-                p.setColor(alpha(col,(int)(250*dim)));
-                c.drawCircle(fx+(float)Math.cos(a)*6*s,
-                    fy+(float)Math.sin(a)*6*s,4*s,p);
-            }
-            p.setColor(alpha(0xFFC87828,(int)(255*dim)));
-            c.drawCircle(fx,fy,3*s,p);
-        }
-    }
-    private void drawUmiGulls390(Canvas c,int w,int h,long nowMs,float dim){
-        float s=w/540f;
-        for(int i=0;i<3;i++){
-            double a=nowMs/(9000.0+i*2600)+i*2.1;
-            float x=w*0.50f+(float)Math.cos(a)*w*(0.16f+i*0.05f)
-                +windEast()*windFactor()*w*0.02f;
-            float y=h*(0.34f+i*0.045f)+(float)Math.sin(a)*h*0.018f;
-            float flap=(float)Math.sin(nowMs/420.0+i*1.7)*7*s;
-            p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND);
-            p.setStrokeWidth(Math.max(1.4f,2.4f*s));
-            p.setColor(alpha(0xFFF6FAFF,(int)(235*dim)));
-            Path g=new Path();
-            g.moveTo(x-16*s,y-flap);
-            g.quadTo(x-7*s,y+5*s,x,y);
-            g.quadTo(x+7*s,y+5*s,x+16*s,y-flap);
-            c.drawPath(g,p);
-            p.setStyle(Paint.Style.FILL);
-            p.setColor(alpha(0xFFF2B740,(int)(240*dim)));
-            c.drawCircle(x+3*s,y+1*s,1.8f*s,p);
-        }
-    }
-    private void drawPineSapling390(Canvas c,int w,int h,long nowMs,
-            float dim){
-        float s=w/540f, x=w*0.30f, baseY=h*0.962f;
-        float sway=(float)Math.sin(nowMs/2100.0)
-            *(2+5*windFactor())*windEast()*s;
-        line383(c,x,baseY,x+sway,baseY-52*s,0xFF5A3A28,
-            (int)(250*dim),4*s);
-        float[][] cl={{-16,-46,20},{16,-52,22},{0,-68,24}};
-        for(float[] q:cl){
-            p.setColor(alpha(0xFF2E6B42,(int)(240*dim)));
-            c.drawOval(new RectF(x+(q[0]-q[2])*s+sway,
-                baseY+(q[1]-9)*s,x+(q[0]+q[2])*s+sway,
-                baseY+(q[1]+9)*s),p);
-            p.setColor(alpha(0xFF3E8A54,(int)(200*dim)));
-            c.drawOval(new RectF(x+(q[0]-q[2]*0.7f)*s+sway,
-                baseY+(q[1]-11)*s,x+(q[0]+q[2]*0.7f)*s+sway,
-                baseY+(q[1]+2)*s),p);
-        }
-    }
-    private void drawHiganbana390(Canvas c,int w,int h,long nowMs,
-            float dim){
-        float s=w/540f;
-        for(int i=0;i<6;i++){
-            float x=w*(0.16f+i*0.13f), baseY=h*0.962f;
-            float lean=(float)Math.sin(nowMs/1900.0+i*1.4)
-                *(2+6*windFactor())*windEast()*s;
-            float topY=baseY-(34+(i%3)*7)*s;
-            line383(c,x,baseY,x+lean,topY,0xFF3E7A4E,
-                (int)(240*dim),2.4f*s);
-            float fx=x+lean;
-            for(int k=0;k<6;k++){
-                double a=k*Math.PI/3+0.4;
-                float ex=fx+(float)Math.cos(a)*13*s;
-                float ey=topY+(float)Math.sin(a)*7*s-4*s;
-                line383(c,fx,topY,ex,ey,0xFFD64545,
-                    (int)(250*dim),2.2f*s);
-                p.setColor(alpha(0xFFF28C28,(int)(250*dim)));
-                c.drawCircle(ex,ey,2*s,p);
-            }
-        }
-    }
-    /** Tsukimi: susuki bergoyang angin + dango di stand. */
-    private void drawTsukimi390(Canvas c,int w,int h,long nowMs,float dim){
-        float s=w/540f, x=w*0.16f, baseY=h*0.962f;
-        for(int i=-3;i<=3;i++){
-            float lean=i*7*s+(float)Math.sin(nowMs/1700.0+i)
-                *(3+8*windFactor())*windEast()*s;
-            float topY=baseY-(64-Math.abs(i)*6)*s;
-            Path q=new Path();
-            q.moveTo(x+i*4*s,baseY);
-            q.quadTo(x+i*4*s+lean*0.3f,(baseY+topY)/2,
-                x+i*4*s+lean,topY);
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(Math.max(1.2f,2.2f*s));
-            p.setColor(alpha(0xFF8A9A5A,(int)(240*dim)));
-            c.drawPath(q,p); p.setStyle(Paint.Style.FILL);
-            p.setColor(alpha(0xFFF2E4C8,(int)(235*dim)));
-            c.save(); c.translate(x+i*4*s+lean,topY-8*s);
-            c.rotate(lean*0.6f);
-            c.drawOval(new RectF(-4*s,-14*s,4*s,14*s),p);
-            c.restore();
-        }
-        float dx=w*0.80f, dy=h*0.962f;
-        poly383(c,new float[]{dx-20*s,dy,dx+20*s,dy,dx+14*s,dy-8*s,
-            dx-14*s,dy-8*s},0xFF6B4A2E,(int)(255*dim));
-        line383(c,dx,dy-8*s,dx,dy-18*s,0xFF6B4A2E,
-            (int)(255*dim),4*s);
-        float[][] dg={{-11,-24},{0,-27},{11,-24},{-6,-36},{6,-36},
-            {0,-46}};
-        for(float[] q:dg){
-            p.setColor(alpha(0xFFF6F2E8,(int)(255*dim)));
-            c.drawCircle(dx+q[0]*s,dy+q[1]*s,7*s,p);
-            p.setColor(alpha(0xFFE8DCC8,(int)(160*dim)));
-            c.drawCircle(dx+q[0]*s+2*s,dy+q[1]*s+2*s,4*s,p);
-        }
-    }
-    private void drawPennants390(Canvas c,int w,int h,long nowMs,
-            float dim){
-        float s=w/540f;
-        int[] cols={0xFFD64545,0xFFF6F2E8,0xFF1F6FD6};
-        float wind=(float)LiveLogic.flagWindFactor(windKmh());
-        float dir=windEast()>=0?1f:-1f;
-        for(int i=0;i<3;i++){
-            float px=w*(0.34f+i*0.16f), baseY=h*0.962f,
-                topY=h*0.862f;
-            line383(c,px,baseY,px,topY,0xFFC8D0D8,240,2.6f*s);
-            float len=(16+22*wind)*s;
-            float droop=(1-wind)*16*s;
-            float wave=(float)Math.sin(nowMs/520.0+i*1.9)
-                *4*s*wind;
-            poly383(c,new float[]{px,topY+3*s,
-                px+dir*len,topY+10*s+droop+wave,
-                px,topY+19*s},cols[i],(int)(245*dim));
-        }
-    }
-    /** Shichi-Go-San: chitose-ame + kincir kertas berputar
-     *  sebanding kecepatan angin di lentera batu. */
-    private void drawChitose390(Canvas c,int w,int h,long nowMs,float dim){
-        float s=w/540f, x=w*0.80f, baseY=h*0.962f;
-        float sway=(float)Math.sin(nowMs/1800.0)
-            *(2+5*windFactor())*windEast()*s;
-        poly383(c,new float[]{x-9*s+sway,baseY-72*s,x+9*s+sway,
-            baseY-72*s,x+7*s,baseY,x-7*s,baseY},0xFFF6F2E8,
-            (int)(250*dim));
-        poly383(c,new float[]{x-9*s+sway,baseY-72*s,x+9*s+sway,
-            baseY-72*s,x+8*s+sway*0.8f,baseY-54*s,
-            x-8*s+sway*0.8f,baseY-54*s},0xFFD64545,(int)(250*dim));
-        drawBlossom(c,x+sway,baseY-63*s,6*s,20f,dim,false);
-        float kx=w*0.884f, ky=h*0.838f;
-        line383(c,kx,ky+30*s,kx,ky,0xFF8A5A3A,(int)(240*dim),2.4f*s);
-        double rot=nowMs/(900.0-650*windFactor());
-        int[] cols={0xFFD64545,0xFFF2C14E,0xFF1F6FD6,0xFF2E9E8B};
-        for(int i=0;i<4;i++){
-            double a=rot+i*Math.PI/2;
-            float ex=kx+(float)Math.cos(a)*15*s;
-            float ey=ky+(float)Math.sin(a)*15*s;
-            poly383(c,new float[]{kx,ky,ex,ey,
-                kx+(float)Math.cos(a+0.7)*9*s,
-                ky+(float)Math.sin(a+0.7)*9*s},cols[i],
-                (int)(245*dim));
-        }
-        p.setColor(alpha(0xFFF6F2E8,(int)(255*dim)));
-        c.drawCircle(kx,ky,3*s,p);
-    }
-    private void drawInaho390(Canvas c,int w,int h,long nowMs,float dim){
-        float s=w/540f, x=w*0.30f, baseY=h*0.962f;
-        for(int i=-3;i<=3;i++){
-            float lean=i*8*s+(float)Math.sin(nowMs/2000.0+i*1.2)
-                *(2+6*windFactor())*windEast()*s;
-            float topY=baseY-(52-Math.abs(i)*5)*s;
-            Path q=new Path();
-            q.moveTo(x+i*3*s,baseY);
-            q.quadTo(x+i*3*s+lean*0.2f,(baseY+topY)/2,
-                x+i*3*s+lean,topY);
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(Math.max(1.2f,2.2f*s));
-            p.setColor(alpha(0xFFC8A84E,(int)(245*dim)));
-            c.drawPath(q,p); p.setStyle(Paint.Style.FILL);
-            for(int k=0;k<5;k++){
-                float u=k/4f;
-                float gx=x+i*3*s+lean*(0.75f+0.25f*u)
-                    +(k%2==0?-4:4)*s;
-                float gy=topY+u*20*s;
-                p.setColor(alpha(0xFFF2C14E,(int)(250*dim)));
-                c.save(); c.translate(gx,gy); c.rotate(lean*0.5f);
-                c.drawOval(new RectF(-3*s,-6*s,3*s,6*s),p);
-                c.restore();
-            }
-        }
-        line383(c,x-12*s,baseY-18*s,x+12*s,baseY-18*s,0xFF8A5A3A,
-            (int)(250*dim),4*s);
-    }
-    /** Natal Jepang: illumination lampu mungil di sakura gundul
-     *  kiri + wreath lentera batu; kelap-kelip hanya malam,
-     *  tanpa pohon Natal/Sinterklas (beda dari Korea). */
-    private void drawIllumination390(Canvas c,int w,int h,long nowMs,
-            float nightF,float dim){
-        float s=w/540f;
-        int[] cols={0xFFFFE9B0,0xFFBFE3F2,0xFFFFE9B0,0xFFF7C8DA};
-        for(int i=0;i<34;i++){
-            double h1=Math.abs(Math.sin(i*127.1)*43758.5453)%1.0;
-            double h2=Math.abs(Math.sin(i*311.7)*12543.123)%1.0;
-            float x=w*(0.02f+0.34f*(float)h1);
-            float y=h*(0.745f+0.15f*(float)h2);
-            float tw=0.55f+0.45f*(float)Math.sin(nowMs/640.0+i*2.3);
-            if(nightF>0.08f){
-                glow383(c,x,y,11*s,cols[i%4],
-                    (int)(70*nightF*tw));
-                p.setColor(alpha(cols[i%4],
-                    (int)(255*nightF*tw)));
-                c.drawCircle(x,y,2.4f*s,p);
-            }else{
-                p.setColor(alpha(cols[i%4],(int)(120*dim)));
-                c.drawCircle(x,y,1.8f*s,p);
-            }
-        }
-        float x=w*0.884f, y=h*0.852f;
-        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(7*s);
-        p.setColor(alpha(0xFF2E6B42,(int)(250*dim)));
-        c.drawCircle(x,y,17*s,p); p.setStyle(Paint.Style.FILL);
-        for(int i=0;i<8;i++){
-            double a=i*Math.PI/4;
-            float bx=x+(float)Math.cos(a)*17*s;
-            float by=y+(float)Math.sin(a)*17*s;
-            float tw=0.6f+0.4f*(float)Math.sin(nowMs/580.0+i*1.9);
-            if(nightF>0.08f)glow383(c,bx,by,9*s,0xFFFFE9B0,
-                (int)(60*nightF*tw));
-            p.setColor(alpha(i%2==0?0xFFD64545:0xFFF2B740,
-                (int)((nightF>0.08f?255*tw:200)*dim)));
-            c.drawCircle(bx,by,2.8f*s,p);
-        }
-        poly383(c,new float[]{x,y+17*s,x-9*s,y+28*s,x-2*s,y+24*s},
-            0xFFD64545,(int)(250*dim));
-        poly383(c,new float[]{x,y+17*s,x+9*s,y+28*s,x+2*s,y+24*s},
-            0xFFD64545,(int)(250*dim));
     }
     private void glow383(Canvas c,float x,float y,float r,int col,int a){
         if(a<=2)return;
@@ -14962,19 +13316,19 @@ if(starA>0.02f){
     /** v3.9.9 Modul 5: tumpukan salju di permukaan mengikuti
      *  snowAccum 0..1 (intensitas + lama turun + suhu). Korea:
      *  atap apartemen, pelataran kaki Namsan, tepi jalur
-     *  berkelok, pucuk hutan pinus, tanah foreground. Jepang:
-     *  kasagi torii + tanah tepi danau. Ranting Korea TIDAK
+     *  berkelok, pucuk hutan pinus, tanah foreground.
+     *  Ranting Korea TIDAK
      *  diberi salju (koreksi Wahyu v3.8.4 tetap). Ketebalan dan
      *  alpha sebanding akumulasi: baru turun tipis samar,
      *  lama deras tebal jelas, mencair menipis lagi. */
     private void drawSnowAccumulation399(Canvas c,int w,int h,
-            String key,float nightF){
+            float nightF){
         float a=snowAccum;
         if(a<=0.02f)return;
         int col=nightF>0.5f?0xFFC2D2DC:0xFFDCE7EC; // v4.0.15 muted snow-slate
         float s=w/540f;
         p.setStyle(Paint.Style.FILL); p.setShader(null);
-        if(key.equals("KR")){
+        {
             // atap apartemen (segmen atap aset KR)
             float[][] roofs={{0.016f,0.152f,0.6335f},{0.170f,0.308f,0.6135f},
                 {0.326f,0.430f,0.6475f},{0.448f,0.578f,0.6215f},
@@ -15010,11 +13364,6 @@ if(starA>0.02f){
                 tmpRect.set(x-rr,y-rr*0.45f,x+rr,y+rr*0.45f);
                 c.drawOval(tmpRect,p);
             }
-        }else{ // JP: kasagi torii + tanah tepi danau
-            p.setColor(alpha(col,(int)(70+150*a)));
-            float th=(2f+5f*a)*s;
-            tmpRect.set(w*0.36f,h*0.585f-th,w*0.64f,h*0.585f+th*0.3f);
-            c.drawRoundRect(tmpRect,th*0.6f,th*0.6f,p);
         }
         // tanah foreground memutih sebanding tumpukan
         p.setDither(true);
@@ -15160,7 +13509,7 @@ if(starA>0.02f){
                 (int)(64*nightF*flick));
         p.setShader(null); p.setStyle(Paint.Style.FILL); p.setAlpha(255);
     }
-    /** v4.0.21 lampion gantung di dahan sakura kiri atas
+    /** v4.0.21 lampion gantung di dahan bunga ceri kiri atas
      *  dikembalikan (Wahyu: "lampion di dahan ilang kah?"):
      *  dulu hanya Seollal yang punya lampion dahan (kotak
      *  Cheongwadae), event lampion lain cuma di tiang jalur
@@ -16076,15 +14425,15 @@ if(starA>0.02f){
      *  ledakan partikel jatuh gravitasi + ekor memudar, asap helai
      *  tertiup angin, pantulan warna di danau. Intensitas 0..1
      *  dari jam (23.00 pertama -> 23.59 puncak sebelum jam 12). */
-    /** Satu cangkang hanabi ESTETIK (v3.8.6, koreksi Wahyu:
+    /** Satu cangkang kembang api ESTETIK (v3.8.6, koreksi Wahyu:
      *  jangan begitu, dibuat estetik): peony bola bersih
-     *  jari-jari hampir seragam seperti hanabi asli, jejak
+     *  jari-jari hampir seragam seperti kembang api asli, jejak
      *  garis HALUS bergradasi (ekor tipis memudar, ujung
      *  terang kecil sewarna — bukan titik putih besar),
      *  menjuntai gravitasi lembut, tertiup angin halus,
      *  glow sangat tipis, berkelip halus saat tua. Lapisan
      *  dalam lebih kecil + pucat memberi kedalaman bola. */
-    private void hanabiShell386(Canvas c,int w,float cx,float cy,
+    private void fireworksShell386(Canvas c,int w,float cx,float cy,
             float R,double age,int[] cols,int n,int seed,
             float wf,double droop,double trail){
         if(age<=0||age>=1.08)return;
@@ -16148,11 +14497,11 @@ if(starA>0.02f){
     }
     private void drawFireworks383(Canvas c,int w,int h,long nowMs,double inten){
         if(inten<=0.01)return;
-        // v3.8.4 hanabi BESAR jam 00.00: satu ledakan raksasa di
+        // v3.8.4 kembang api BESAR jam 00.00: satu ledakan raksasa di
         // tengah langit, dua cincin + willow emas menjuntai lama,
         // di atas ledakan biasa. Hanya saat intensitas puncak.
         if(inten>0.92){
-            // v3.8.5 hanabi BESAR jam 00.00 seperti referensi
+            // v3.8.5 kembang api BESAR jam 00.00 seperti referensi
             // Wahyu, v3.8.6 dibuat ESTETIK: peony MERAH besar
             // bola bersih berjejak halus menjuntai di kiri-atas,
             // senrin kecil hijau/biru rapi di bagian bawahnya,
@@ -16183,7 +14532,7 @@ if(starA>0.02f){
             }else{
                 double age=(u0-0.14)/0.86;
                 // peony merah besar bola bersih
-                hanabiShell386(c,w,cx0,cy0,w*0.315f,age,
+                fireworksShell386(c,w,cx0,cy0,w*0.315f,age,
                     new int[]{0xFFFF3355,0xFFFF3355,0xFFFF5C6E,
                               0xFFE8112D,0xFFFF7A8F},140,777,
                     wf0,0.5,0.55);
@@ -16197,14 +14546,14 @@ if(starA>0.02f){
                 for(int i=0;i<sen.length;i++){
                     double sa=Math.max(0,Math.min(1,age*1.15-0.10));
                     if(sa<=0)continue;
-                    hanabiShell386(c,w,cx0+w*sen[i][0],
+                    fireworksShell386(c,w,cx0+w*sen[i][0],
                         cy0+h*sen[i][1],w*0.048f,sa,
                         new int[]{senCols[i],senCols[i]},30,
                         900+i*37,wf0,0.35,0.4);
                 }
                 // willow emas besar di bawah peony merah
                 double ga=Math.max(0,Math.min(1,age*1.25-0.12));
-                if(ga>0)hanabiShell386(c,w,grandU421>=0?w*0.74f:w*0.44f,grandU421>=0?h*0.56f:h*0.44f,
+                if(ga>0)fireworksShell386(c,w,grandU421>=0?w*0.74f:w*0.44f,grandU421>=0?h*0.56f:h*0.44f,
                     w*0.225f,ga,new int[]{0xFFFFC97A,0xFFFFE3A3,
                     0xFFFFC97A,0xFFF5B85C},120,555,wf0,0.8,0.5);
                 // ledakan warna-warni kanan + kolom peluncuran
@@ -16221,7 +14570,7 @@ if(starA>0.02f){
                             Math.max(1.2f,w*0.006f*(1-tt*0.5f)),p);
                     }
                     glow383(c,rx,ry2+h*0.11f,w*0.06f,0xFFFFE9B0,130);
-                    hanabiShell386(c,w,rx,ry2,w*0.14f,ra,
+                    fireworksShell386(c,w,rx,ry2,w*0.14f,ra,
                         new int[]{0xFFFF7A8F,0xFF7FE6B8,0xFFFFD68A,
                                   0xFF8FC7FF,0xFFFFB3D9},88,333,
                         wf0,0.75,0.42);
@@ -16257,7 +14606,7 @@ if(starA>0.02f){
             double age=(u-0.22)/0.78; // 0 baru meledak, 1 tua
             float R=w*(0.125f+0.045f*(float)inten);
             int[] pal={col,col,0xFFFFE9C9};
-            hanabiShell386(c,w,cx,cy,R,age,pal,68,
+            fireworksShell386(c,w,cx,cy,R,age,pal,68,
                 100+b*17+(int)(nowMs/(long)cyc)*31,wf,0.8,0.42);
             // asap helai patah-patah tertiup angin (bukan oval)
             if(age>0.35){
@@ -16470,7 +14819,7 @@ if(starA>0.02f){
         float s=w/540f, wf=windFactor();
         float sway=(float)Math.sin(nowMs/1800.0)*2.5f*s*(0.4f+wf)
             +windEast()*wf*3f*s;
-        // ranting plum menjalar dari dahan sakura kiri atas
+        // ranting plum menjalar dari dahan bunga ceri kiri atas
         float[][] twigs={{0.01f,0.030f,0.20f,0.085f},
             {0.03f,0.075f,0.26f,0.125f},{0.08f,0.020f,0.30f,0.060f},
             {0.14f,0.100f,0.33f,0.155f}};

@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- v4.0.29 ikon Living Geographic Ambience (depan):
      Namsan gemuk di tengah (kepala berdek, tiang putih,
-     antena merah-krem), dahan sakura + magpie kiri atas,
+     antena merah-krem), dahan bunga ceri + magpie kiri atas,
      bendera kecil di teras. Semua di zona aman adaptif. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <!-- dahan sakura kiri atas -->
+    <!-- dahan bunga ceri kiri atas -->
     <path android:strokeColor="#3A2A22" android:strokeWidth="2.2"
         android:strokeLineCap="round" android:fillColor="#00000000"
         android:pathData="M14,20 Q28,26 42,24 M24,23 Q30,30 38,32 M30,25 Q34,20 40,18"/>

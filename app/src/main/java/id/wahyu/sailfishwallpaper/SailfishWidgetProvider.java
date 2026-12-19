@@ -24,7 +24,7 @@ import java.util.Calendar;
  *     progres terbit->tenggelam.
  *   - Tombol ⟳ refresh paksa data live (keadaan
  *     "memperbarui" terlihat, bukan diam saja).
- *   - Chip scene GPS/Korea/Jepang/Mercusuar di Klasik,
+ *   - Chip scene GPS/Korea/Mercusuar di Klasik,
  *     Hari Besar, Dashboard: ketuk langsung mengunci
  *     lanskap WALLPAPER (Weather.setLockedLandscape),
  *     chip terpilih menyala teal.
@@ -140,9 +140,10 @@ public class SailfishWidgetProvider
             }
             if(ACTION_SCENE.equals(a)){
                 String key=intent.getStringExtra("scene");
-                Weather.setLockedLandscape(ctx,
-                    key==null||key.isEmpty()?null:key);
-                Toast.makeText(ctx,key==null||key.isEmpty()
+                if(!"KR".equals(key)&&!"OTHER".equals(key))
+                    key=null; // kunci lama/asing -> GPS asli
+                Weather.setLockedLandscape(ctx,key);
+                Toast.makeText(ctx,key==null
                     ?"Lanskap mengikuti GPS asli"
                     :"Lanskap dikunci: "
                         +Weather.landscapeLabel(key),
@@ -287,7 +288,7 @@ public class SailfishWidgetProvider
             int code=Weather.code(ctx);
             String cond=LiveLogic.weatherLabelId(code);
             String holiday=null;
-            if("KR".equals(key)||"JP".equals(key)){
+            if("KR".equals(key)){
                 holiday=LiveLogic.resolveHolidayName(key,
                     sceneCal.get(Calendar.YEAR),month,
                     sceneCal.get(Calendar.DAY_OF_MONTH),
@@ -343,9 +344,8 @@ public class SailfishWidgetProvider
             if(variant==0||variant==8||variant==9){
                 String lock=Weather.lockedLandscape(ctx);
                 int[] chipIds={R.id.widget_chip_gps,
-                    R.id.widget_chip_kr,R.id.widget_chip_jp,
-                    R.id.widget_chip_other};
-                String[] chipKeys={"","KR","JP","OTHER"};
+                    R.id.widget_chip_kr,R.id.widget_chip_other};
+                String[] chipKeys={"","KR","OTHER"};
                 for(int i=0;i<chipIds.length;i++){
                     boolean sel=LiveLogic.sceneChipSelected429(
                         lock,chipKeys[i]);

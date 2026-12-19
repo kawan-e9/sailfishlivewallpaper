@@ -1,4 +1,4 @@
-# Sumber data & fallback — Sailfish Live Wallpaper v3.5.9
+# Sumber data & fallback — Living Geographic Ambience v4.0.49
 
 Implementasi Prompt Implementasi 203 (benchmark Windy, Heavens-Above,
 Timeanddate, Stellarium, ADS-B Exchange/Flightradar24). Visual
@@ -9,14 +9,10 @@ JobScheduler (tanpa exact alarm boros).
 ## Urutan fallback berlapis
 
 Cuaca: Open-Meteo → MET Norway → NOAA/NWS `api.weather.gov`
-(wilayah AS saja, tanpa key) → Visual Crossing → Tomorrow.io →
-WeatherAPI.com → AccuWeather → cache terakhir-bagus + astronomi
-offline. Empat provider ber-key hanya dicoba bila provider tanpa key
-gagal **dan** key/proxy pengguna terisi, paling sering 60 menit
-sekali per provider (hemat kuota free tier).
+(wilayah AS saja) → cache terakhir-bagus + astronomi offline.
+Semua sumber gratis tanpa key.
 
-Pesawat: OpenSky → adsb.fi → AirLabs → AviationStack → cache
-pesawat segar terakhir. Provider ber-key paling sering 30 menit.
+Pesawat: OpenSky → adsb.fi → cache pesawat segar terakhir.
 
 Langit: ISS dari `api.wheretheiss.at` (tanpa key, TTL 5 menit) +
 alt/az dihitung lokal; twilight civil/nautical/astronomical,
@@ -32,29 +28,17 @@ embun, visibilitas, UV, AQI (Open-Meteo).
 
 ## Cache TTL
 
-Cuaca 10 menit, pesawat 5 menit, ISS 5 menit, kasagumo/AQI
-Seoul/JMA/METAR 30 menit, Kp 3 jam, hari libur 7 hari. Data statis
+Cuaca 10 menit, pesawat 5 menit, ISS 5 menit, AQI
+Seoul/METAR 30 menit, Kp 3 jam, hari libur 7 hari. Data statis
 dan astronomi dasar selalu lokal. Gagal beruntun: backoff
 15→30→60→120 menit; layar mati: jaringan dilewati bila data segar.
 
-## API key & keamanan
+## Tanpa API key
 
-Tidak ada API key rahasia di source, APK, atau GitHub. Key opsional
-milik pengguna diisi di panel aplikasi ("API key opsional"), disimpan
-di SharedPreferences `MODE_PRIVATE` HP itu saja, tidak ditampilkan
-lagi sesudah disimpan, tidak ikut cadangan pengaturan/GitHub, dan
-hanya dikirim ke providernya sendiri lewat HTTPS.
-
-Alternatif proxy (disarankan untuk key berbayar): isi URL proxy
-HTTPS milik sendiri di panel. Aplikasi lalu memanggil
-`PROXY?provider=visualCrossing|tomorrow|weatherApi|accuWeather|airLabs|aviationStack&lat=..&lon=..`
-**tanpa key**; proxy/backend ringan menyimpan key di environment
-variable server (mis. `VISUAL_CROSSING_API_KEY=...`) dan meneruskan
-ke provider, mengembalikan JSON provider apa adanya. Android native
-tidak terkena CORS; bila proxy juga dipakai web/PWA, aktifkan CORS di
-proxy untuk origin web tersebut saja. AviationStack free tier yang
-HTTP-saja akan ditolak cleartext Android — proxy HTTPS menyelesaikan
-itu.
+v4.0.49 perintah Wahyu: fitur API key opsional dihapus total
+(panel, adapter provider ber-key, dan URL proxy). Tidak ada
+key yang diminta, disimpan, atau dikirim; key/proxy lama di
+prefs HP dibersihkan sekali saat panel dibuka.
 
 ## Performa
 

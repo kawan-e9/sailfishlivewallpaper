@@ -119,11 +119,14 @@ public final class Weather {
      *  null = otomatis mengikuti lokasi asli. */
     public static String lockedLandscape(Context c){
         String v=prefs(c).getString("lockedLandscape","");
-        return ("KR".equals(v)||"JP".equals(v)||"OTHER".equals(v))?v:null; }
+        return ("KR".equals(v)||"OTHER".equals(v))?v:null; }
     public static void setLockedLandscape(Context c,String key){
+        // v4.0.48 hanya Korea/Mercusuar; kunci lama/asing
+        // disaring jadi GPS asli, tidak menghidupkan scene lain.
+        String safe="KR".equals(key)||"OTHER".equals(key)?key:"";
         // v3.8.7 ganti scene: pesawat negara lama jangan menahan
         // fetch negara baru sampai gerbang 5/25 menit lewat
-        prefs(c).edit().putString("lockedLandscape",key==null?"":key)
+        prefs(c).edit().putString("lockedLandscape",safe)
             .putLong("flightTryAt",0).putLong("flightRetryAfter",0)
             .apply();
         LiveEngine.backupSettings(c);
@@ -141,13 +144,12 @@ public final class Weather {
      *  yang diminta pengguna; wilayah lain lanskap gunung berapi + kelapa. */
     public static String detectedCountryKey(Context c){
         // v3.8.0 audit: logika murni teruji di LiveLogic (kotak
-        // wilayah diperketat; Fukuoka bukan Korea, Vladivostok/
-        // Taipei/Shanghai bukan Jepang, kode negara tetap utama).
+        // wilayah diperketat, kode negara tetap utama; di luar
+        // Korea jatuh ke Mercusuar/GPS).
         return LiveLogic.detectedCountryKey(countryCode(c),lat(c),lon(c));
     }
     public static String landscapeLabel(String key){
         if("KR".equals(key))return "Namsan Korea";
-        if("JP".equals(key))return "Torii & Fuji Jepang";
         return "Pesisir Mercusuar";
     }
     public static int code(Context c){ return prefs(c).getInt("code",3); }
@@ -211,12 +213,6 @@ public final class Weather {
                 System.currentTimeMillis(),6*60*60*1000L))return -1;
         return prefs(c).getFloat("seoulPm25",-1f); }
     public static double rainNextHour(Context c){ return prefs(c).getFloat("rainNextHour",0f); } // mm
-    /** v3.4.3 kasagumo: target alpha awan topi Fuji dari riwayat hujan
-     *  per jam (0..1) + kelembapan terakhir (%). */
-    public static float kasagumoAlpha(Context c){
-        if(!LiveLogic.ttlFresh(prefs(c).getLong("kasagumoAt",0),
-                System.currentTimeMillis(),3*60*60*1000L))return 0f;
-        return prefs(c).getFloat("kasagumoAlpha",0f); }
     public static int humidity(Context c){ return prefs(c).getInt("humidity",-1); }
     /** v3.4.9 mesin cuaca kompleks: lapisan awan rendah/sedang/tinggi
      *  (Open-Meteo cloud_cover_low/mid/high), visibilitas km, titik
@@ -350,7 +346,7 @@ public final class Weather {
             return Double.NaN;
         return prefs(c).getFloat("tempMean406",Float.NaN); }
     /** v4.0.6 METAR jadi visual: visibilitas km, cover, wx,
-     *  stasiun (RKSI/RJTT), umur. -1/kosong = belum ada. */
+     *  stasiun RKSI Seoul, umur. -1/kosong = belum ada. */
     public static double metarVisKm406(Context c){
         return prefs(c).getFloat("metarVisKm406",-1f); }
     public static String metarCover406(Context c){
@@ -423,7 +419,7 @@ public final class Weather {
     public static String seasonKey(double lat,int month){ // month 1-12
         return LiveLogic.seasonKey(lat,month); // v3.5.4 logika murni teruji
     }
-    /** v3.6.1 musim per scene (KR/JP 4 musim negaranya, Mercusuar
+    /** v3.6.1 musim per scene (KR 4 musim, Mercusuar
      *  lokasi asli) + labelnya, untuk renderer dan panel. */
     public static String sceneSeasonKey(String key,double lat,int month){
         return LiveLogic.sceneSeasonKey(key,lat,month);
@@ -438,7 +434,7 @@ public final class Weather {
             default: return "Musim kemarau";
         }
     }
-    /** Kalender scene: KR Asia/Seoul, JP Asia/Tokyo, Mercusuar zona
+    /** Kalender scene: KR Asia/Seoul, Mercusuar zona
      *  perangkat. Tanggal hari besar & bulan musim mengikuti ini,
      *  bukan zona HP bila lanskap dikunci dari negara lain. */
     public static java.util.Calendar sceneCalendar(String key){
@@ -481,8 +477,7 @@ public final class Weather {
             e.remove("forecastCsv406").putLong("forecastAt406",0)
              .remove("tempMean406").remove("pm10").remove("pm25")
              .remove("aqi").remove("uvIndex").remove("sunriseMin")
-             .remove("sunsetMin").remove("kasagumoAlpha")
-             .remove("kasagumoAt").remove("metarText")
+             .remove("sunsetMin").remove("metarText")
              .remove("metarVisKm406").remove("metarCover406")
              .remove("metarWx406").remove("metarStation406")
              .remove("metarAt")
@@ -628,11 +623,12 @@ public final class Weather {
         return prefs(c).getString("flightCountry",""); }
     public static String flightSource(Context c){
         return prefs(c).getString("flightSource","OpenSky"); }
-    /** v3.5.7 hari libur live Nager.Date (KR/JP): nama hari ini
+    /** v3.5.7 hari libur live Nager.Date Korea: nama hari ini
      *  atau null. Tabel bawaan renderer tetap cadangan. */
     /** v3.8.4 string mentah hari libur live (kunci cache renderer). */
     public static String holidaysRaw(Context c,String key){
-        return prefs(c).getString("holidays"+key,"");
+        return "KR".equals(key)
+            ?prefs(c).getString("holidaysKR",""):"";
     }
     public static String holidayLiveName(Context c,String key){
         java.util.Calendar cal=sceneCalendar(key);
@@ -643,7 +639,7 @@ public final class Weather {
      *  (scrub/pratinjau), bukan selalu hari ini. */
     public static String holidayLiveNameForDate(Context c,String key,
             int year,int month,int day){
-        if(!"KR".equals(key)&&!"JP".equals(key))return null;
+        if(!"KR".equals(key))return null;
         String data=prefs(c).getString("holidays"+key,"");
         if(data.isEmpty())return null;
         String today=String.format(Locale.ROOT,"%04d-%02d-%02d",
@@ -662,9 +658,7 @@ public final class Weather {
                         &&LiveLogic.isKoreaHolidayName(visual)){
                     int pri=LiveLogic.koreaHolidayPriority(visual);
                     if(pri>bestPri){ bestPri=pri; best=visual; }
-                }else if("JP".equals(key)
-                        &&LiveLogic.isJapanHolidayName(visual)
-                        &&best==null)best=visual;
+                }
             }
         }
         return best!=null?best:first;
@@ -704,7 +698,7 @@ public final class Weather {
      *  kanal cuaca (rantai fallback berurutan) jalan PARALEL
      *  dengan kanal aux + pesawat di executor berbatas 3
      *  thread — dulu semuanya berurutan satu thread, satu
-     *  aux lambat (kasagumo/JMA blackhole) menahan pesawat
+     *  aux lambat (blackhole) menahan pesawat
      *  dan cuaca sampai anggaran 75 dtk habis. Tulis prefs
      *  generasi lama tetap dibuang GenGuardPrefs (ThreadLocal
      *  generasi dipasang di tiap worker), anggaran deadline
@@ -757,14 +751,8 @@ public final class Weather {
                         if((plan&LiveLogic.CH_AUX)!=0
                                 &&budget.getAsBoolean()){
                             if(budget.getAsBoolean())
-                            try{ fetchKasagumoJapan(ctx); }
-                            catch(Throwable t){ auxRetry(ctx,"kasagumoTryAt",30); }
-                            if(budget.getAsBoolean())
                             try{ fetchSeoulAqi(ctx); }
                             catch(Throwable t){ auxRetry(ctx,"seoulAqiTryAt",30); }
-                            if(budget.getAsBoolean())
-                            try{ fetchJmaFuji(ctx); }
-                            catch(Throwable t){ auxRetry(ctx,"jmaTryAt",30); }
                             if(budget.getAsBoolean())
                             try{ fetchMetar(ctx); }
                             catch(Throwable t){ auxRetry(ctx,"metarTryAt",30); }
@@ -803,10 +791,6 @@ public final class Weather {
                             if(flightAt(ctx)==flightAtBefore
                                     &&budget.getAsBoolean()){
                                 try{ fetchFlightAdsbFi(ctx); }catch(Throwable ignored){}
-                                if(flightAt(ctx)==flightAtBefore)
-                                    try{ fetchFlightAirLabs(ctx); }catch(Throwable ignored){}
-                                if(flightAt(ctx)==flightAtBefore)
-                                    try{ fetchFlightAviationStack(ctx); }catch(Throwable ignored){}
                             }
                         }
                     }finally{ side.countDown();
@@ -820,9 +804,7 @@ public final class Weather {
                         ()->fetchOpenMeteo(ctx));
                     if(!ok){
                         java.util.List<String> fb=new java.util.ArrayList<>(
-                            java.util.Arrays.asList("metNorway","noaa",
-                                "visualCrossing","tomorrow",
-                                "weatherApi","accuWeather"));
+                            java.util.Arrays.asList("metNorway","noaa"));
                         fb.sort((a,b)->Double.compare(
                             DataProviders.healthScore429(ctx,b),
                             DataProviders.healthScore429(ctx,a)));
@@ -870,16 +852,12 @@ public final class Weather {
         switch(id){
             case "metNorway": fetchMetNorway(ctx); return true;
             case "noaa": return fetchNoaa(ctx);
-            case "visualCrossing": return fetchVisualCrossing(ctx);
-            case "tomorrow": return fetchTomorrow(ctx);
-            case "weatherApi": return fetchWeatherApi(ctx);
-            case "accuWeather": return fetchAccuWeather(ctx);
             default: return false;
         }
     }
 
     /** v4.0.25 Starlink train DATA ASLI: TLE grup starlink
-     *  CelesTrak (gratis, tanpa API key), cache 12 jam
+     *  CelesTrak (gratis, tanpa key), cache 12 jam
      *  (hemat data; file ~1-2 MB sekali), dipilih satu
      *  peluncuran yang masih berderet, hanya elemen train
      *  itu yang disimpan. Gagal = train lama tetap dipakai
@@ -934,14 +912,14 @@ public final class Weather {
     /** OpenSky Network states/all dalam kotak ±0,38° (~40 km) dari lokasi.
      *  Koordinat kotak dibulatkan 2 desimal. Ambil pesawat mengudara
      *  terdekat (>1.500 m, ada callsign); gagal/429 = diam + jeda panjang,
-     *  wallpaper tetap jalan. Tanpa API key. */
+     *  wallpaper tetap jalan. Tanpa key. */
     private static void fetchFlight(Context ctx)throws Exception{
         prefs(ctx).edit().putLong("flightTryAt",System.currentTimeMillis()).apply();
-        // Pesawat mengikuti negara lanskap: KR=langit Seoul, JP=langit Tokyo,
+        // Pesawat mengikuti negara lanskap: KR=langit Seoul,
         // Mercusuar=langit lokasi asli pengguna.
         String fc=countryKey(ctx);
-        double la="KR".equals(fc)?37.5665:"JP".equals(fc)?35.6762:lat(ctx);
-        double lo="KR".equals(fc)?126.9780:"JP".equals(fc)?139.6503:lon(ctx);
+        double la="KR".equals(fc)?37.5665:lat(ctx);
+        double lo="KR".equals(fc)?126.9780:lon(ctx);
         double d=0.38;
         String u=String.format(Locale.US,
             "https://opensky-network.org/api/states/all?lamin=%.2f&lomin=%.2f&lamax=%.2f&lomax=%.2f",
@@ -1034,12 +1012,12 @@ public final class Weather {
             .apply();
     }
     /** v3.5.7 cadangan pesawat adsb.fi (opendata.adsb.fi, tanpa
-     *  API key): pesawat mengudara terdekat dalam 50 nm dari langit
+     *  key): pesawat mengudara terdekat dalam 50 nm dari langit
      *  negara lanskap, sama seperti OpenSky. alt_baro kaki -> m. */
     private static void fetchFlightAdsbFi(Context ctx)throws Exception{
         String fc=countryKey(ctx);
-        double la="KR".equals(fc)?37.57:"JP".equals(fc)?35.68:round2(lat(ctx));
-        double lo="KR".equals(fc)?126.98:"JP".equals(fc)?139.65:round2(lon(ctx));
+        double la="KR".equals(fc)?37.57:round2(lat(ctx));
+        double lo="KR".equals(fc)?126.98:round2(lon(ctx));
         String u=String.format(Locale.US,
             "https://opendata.adsb.fi/api/v2/lat/%.2f/lon/%.2f/dist/50",la,lo);
         JSONArray ac=new JSONObject(httpGet(u,"LivingGeographicAmbience/3.5.7"))
@@ -1139,36 +1117,14 @@ public final class Weather {
             .putBoolean("flight3Military",best3Mil)
             .apply();
     }
-    /** v3.5.7 JMA (Japan Meteorological Agency, bosai, tanpa key):
-     *  ramalan Shizuoka kawasan Fuji silang-periksa kasagumo —
-     *  JMA bilang hujan/salju sekarang = kasagumo diredam. */
-    private static void fetchJmaFuji(Context ctx)throws Exception{
-        long now=System.currentTimeMillis();
-        if(!LiveLogic.throttleDue(prefs(ctx).getLong("jmaTryAt",0),now,30*60*1000L))return;
-        prefs(ctx).edit().putLong("jmaTryAt",now).apply();
-        JSONArray root=new JSONArray(httpGetCached429(ctx,
-            "https://www.jma.go.jp/bosai/forecast/data/forecast/220000.json",
-            "LivingGeographicAmbience/3.5.7"));
-        int code=root.getJSONObject(0).getJSONArray("timeSeries")
-            .getJSONObject(0).getJSONArray("areas").getJSONObject(0)
-            .getJSONArray("weatherCodes").optInt(0,0);
-        if(code<=0)return;
-        SharedPreferences.Editor e=prefs(ctx).edit()
-            .putInt("jmaFujiCode",code).putLong("jmaFujiAt",now);
-        if(code>=300) // hujan/salju menurut JMA: topi awan tidak wajar
-            e.putFloat("kasagumoAlpha",
-                prefs(ctx).getFloat("kasagumoAlpha",0f)*0.25f);
-        e.apply();
-    }
     /** v3.5.7 METAR aviationweather.gov (tanpa key): observasi
-     *  bandara Seoul Incheon / Tokyo Haneda sebagai silang-periksa
-     *  cuaca panel, tidak menimpa cuaca utama. */
+     *  bandara Seoul Incheon sebagai silang-periksa cuaca panel
+     *  Korea, tidak menimpa cuaca utama. */
     private static void fetchMetar(Context ctx)throws Exception{
         long now=System.currentTimeMillis();
         if(!LiveLogic.throttleDue(prefs(ctx).getLong("metarTryAt",0),now,30*60*1000L))return;
-        String fc=countryKey(ctx);
-        String station="KR".equals(fc)?"RKSI":"JP".equals(fc)?"RJTT":null;
-        if(station==null)return;
+        if(!"KR".equals(countryKey(ctx)))return;
+        String station="RKSI";
         prefs(ctx).edit().putLong("metarTryAt",now).apply();
         JSONArray arr=new JSONArray(httpGetCached429(ctx,
             "https://aviationweather.gov/api/data/metar?ids="+station
@@ -1228,7 +1184,7 @@ public final class Weather {
         prefs(ctx).edit().putFloat("kpIndex",(float)kp)
             .putLong("kpAt",kpAt).apply();
     }
-    /** v3.5.7 hari libur live Nager.Date (tanpa key) KR + JP tahun
+    /** v3.5.7 hari libur live Nager.Date (tanpa key) Korea tahun
      *  berjalan (dan tahun depan di November-Desember), cache
      *  7 hari; Seollal/Chuseok bergerak tidak lagi hanya tabel. */
     private static void fetchHolidays(Context ctx)throws Exception{
@@ -1239,16 +1195,14 @@ public final class Weather {
         // akhir menulis tryAt=now penuh.
         prefs(ctx).edit().putLong("holidayTryAt",
             now-7L*24*60*60*1000L+30L*60*1000L).apply();
-        // v4.0.22 tahun diambil PER kalender (perangkat/Seoul/
-        // Tokyo), bukan year/month maksimum terpisah: di batas
-        // tahun (perangkat 31 Des 2026, Tokyo 1 Jan 2027) cara
-        // lama mengambil 2027+2028 dan libur 2026 yang masih
-        // berlaku di perangkat hilang dari cache. November-
-        // Desember kalender mana pun ikut mengambil tahun
-        // berikutnya kalender itu.
+        // v4.0.22 tahun diambil PER kalender (perangkat/Seoul),
+        // bukan year/month maksimum terpisah: di batas tahun
+        // cara lama bisa melewatkan libur tahun berjalan yang
+        // masih berlaku di perangkat. November-Desember
+        // kalender mana pun ikut mengambil tahun berikutnya.
         java.util.TreeSet<Integer> yearSet=new java.util.TreeSet<>();
         Calendar[] cals={Calendar.getInstance(),
-            sceneCalendar("KR"),sceneCalendar("JP")};
+            sceneCalendar("KR")};
         for(Calendar cal:cals){
             int y=cal.get(Calendar.YEAR);
             yearSet.add(y);
@@ -1257,7 +1211,7 @@ public final class Weather {
         int[] years=new int[yearSet.size()];
         int yi=0; for(int y:yearSet)years[yi++]=y;
         boolean anyHoliday=false;
-        for(String key:new String[]{"KR","JP"}){
+        for(String key:new String[]{"KR"}){
             StringBuilder sb=new StringBuilder();
             for(int y:years){
                 JSONArray arr=new JSONArray(httpGetCached429(ctx,
@@ -1324,7 +1278,7 @@ public final class Weather {
         return httpGetRaw429(u,userAgent,maxBytes,null,null)[0];
     }
     /** v4.0.29 cache HTTP bersyarat untuk data aux kecil
-     *  (JMA/METAR/Kp/hari libur/terbit-terbenam): ETag +
+     *  (METAR/Kp/hari libur/terbit-terbenam): ETag +
      *  Last-Modified disimpan, permintaan berikut mengirim
      *  If-None-Match/If-Modified-Since, 304 = badan cache
      *  dipakai tanpa unduh ulang (hemat data Wahyu). Cuaca
@@ -1406,7 +1360,7 @@ public final class Weather {
                 con.getHeaderField("Last-Modified")};
         }finally{ con.disconnect(); }
     }
-    /** Utama: Open-Meteo (tanpa API key) incl. cloud_cover + terbit/terbenam
+    /** Utama: Open-Meteo (tanpa key) incl. cloud_cover + terbit/terbenam
      *  setempat persis endpoint spesifikasi. */
     private static boolean fetchOpenMeteo(Context ctx)throws Exception{
         String u="https://api.open-meteo.com/v1/forecast?latitude="+round2(lat(ctx))
@@ -1460,7 +1414,7 @@ public final class Weather {
             }
             e.putFloat("rainNextHour",(float)sum);
         }catch(Throwable ignored){}
-        try{ // v3.4.3 kasagumo dari riwayat hujan hourly (Master Prompt 193)
+        try{ // riwayat hujan hourly lokal (tanah basah sesudah hujan)
             JSONObject hourly=root.getJSONObject("hourly");
             JSONArray times=hourly.getJSONArray("time");
             JSONArray prec=hourly.optJSONArray("precipitation");
@@ -1481,10 +1435,8 @@ public final class Weather {
                 if(wet){ long d=curMs-parseIsoMin(t);
                     minutes=(int)Math.max(0,d-60); break; } // jam hujan berakhir ~60 mnt sesudah cap waktu
             }
-            // v3.8.4 audit: kasagumoAlpha HANYA ditulis
-            // fetchKasagumoJapan/JMA (ramalan Fuji); cuaca lokasi
-            // pengguna tiap 10 mnt dulu menimpa data Fuji yang
-            // ter-throttle 30 mnt. minutesSinceRainEnd lokal tetap.
+            // minutesSinceRainEnd lokal: menit sejak hujan
+            // terakhir reda di lokasi pengguna (tanah basah).
             e.putInt("minutesSinceRainEnd",minutes);
         }catch(Throwable ignored){}
         try{ // v3.4.9 visibilitas + peluang hujan jam berjalan
@@ -1547,83 +1499,6 @@ public final class Weather {
         return true;
     }
 
-    /** v3.4.4 kasagumo interaktif dari RAMALAN cuaca Jepang kawasan
-     *  Fuji (35,36/138,73): Open-Meteo hourly masa lalu 6 jam +
-     *  ramalan 12 jam (hujan, peluang hujan, kelembapan, awan, kode).
-     *  Alpha penuh 0-120 mnt sesudah hujan reda di Fuji, memudar
-     *  121-180 mnt; ramalan lembap berawan sesudah hujan menahan
-     *  alpha; hujan deras/badai/salju di Fuji = hilang. */
-    private static void fetchKasagumoJapan(Context ctx)throws Exception{
-        long now=System.currentTimeMillis();
-        if(!LiveLogic.throttleDue(prefs(ctx).getLong("kasagumoTryAt",0),now,30*60*1000L))return;
-        prefs(ctx).edit().putLong("kasagumoTryAt",now).apply();
-        String u="https://api.open-meteo.com/v1/forecast?latitude=35.36&longitude=138.73"
-            +"&current=relative_humidity_2m,weather_code,cloud_cover"
-            +"&hourly=precipitation,rain,precipitation_probability,weather_code,relative_humidity_2m,cloud_cover"
-            +"&past_hours=6&forecast_hours=12&timezone=Asia%2FTokyo";
-        JSONObject root=new JSONObject(httpGet(u,null));
-        JSONObject cur=root.getJSONObject("current");
-        JSONObject hourly=root.getJSONObject("hourly");
-        JSONArray times=hourly.getJSONArray("time");
-        if(cur.optString("time","").isEmpty()||!cur.has("weather_code")
-                ||times.length()<4)
-            throw new IOException("kasagumo kosong");
-        JSONArray prec=hourly.optJSONArray("precipitation");
-        JSONArray rain=hourly.optJSONArray("rain");
-        JSONArray prob=hourly.optJSONArray("precipitation_probability");
-        JSONArray codes=hourly.optJSONArray("weather_code");
-        JSONArray hums=hourly.optJSONArray("relative_humidity_2m");
-        JSONArray clouds=hourly.optJSONArray("cloud_cover");
-        String curTime=cur.optString("time","");
-        int codeNow=cur.optInt("weather_code",3);
-        boolean snowNow=codeNow==71||codeNow==73||codeNow==75||codeNow==77
-            ||codeNow==85||codeNow==86;
-        boolean rainingNow=(codeNow>=51&&codeNow<=67)||(codeNow>=80&&codeNow<=82)||codeNow>=95;
-        long curMs=parseIsoMin(curTime); int minutes=-1; int idxNow=-1;
-        for(int i=times.length()-1;i>=0;i--){
-            String t=times.getString(i);
-            if(t.compareTo(curTime)>0)continue;
-            if(idxNow<0)idxNow=i;
-            double pr=prec!=null?prec.optDouble(i,0):0;
-            double rn=rain!=null?rain.optDouble(i,0):0;
-            int cd=codes!=null?codes.optInt(i,0):0;
-            boolean wet=pr>0.05||rn>0.05||(cd>=51&&cd<=67)||(cd>=80&&cd<=82);
-            if(wet){ minutes=(int)Math.max(0,curMs-parseIsoMin(t)-60); break; }
-        }
-        float alpha=0f;
-        if(!rainingNow&&minutes>=0){
-            if(minutes<=120)alpha=1f;
-            else if(minutes<=180)alpha=1f-(minutes-120)/60f*0.65f;
-        }
-        // ramalan 3 jam ke depan di Fuji: lembap + berawan sedang +
-        // peluang hujan menurun = kasagumo bertahan/terbentuk tipis
-        if(idxNow>=0&&!rainingNow){
-            double humF=0,cloudF=0,probF=0; int n=0;
-            for(int i=idxNow+1;i<Math.min(times.length(),idxNow+4);i++){
-                humF+=hums!=null?hums.optDouble(i,0):0;
-                cloudF+=clouds!=null?clouds.optDouble(i,0):0;
-                probF+=prob!=null?prob.optDouble(i,0):0; n++;
-            }
-            if(n>0){ humF/=n; cloudF/=n; probF/=n;
-                if(humF>=80&&cloudF>=40&&cloudF<=92&&probF<=60)
-                    alpha=Math.max(alpha,minutes>=0&&minutes<=360?0.8f:0.55f);
-                else if(humF>=75&&cloudF>=50&&cloudF<=92)
-                    alpha=Math.max(alpha,0.45f);
-            }
-        }
-        int hum=cur.optInt("relative_humidity_2m",-1);
-        int cloud=cur.optInt("cloud_cover",-1);
-        if(!rainingNow&&hum>=78&&cloud>=45&&cloud<=92)
-            alpha=Math.max(alpha,0.65f);
-        if(snowNow||codeNow>=95||codeNow==65||codeNow==67||codeNow==82)alpha=0f;
-        // v4.0.22 minutesSinceRainEnd adalah data LOKAL
-        // pengguna (tanah basah scene); data Fuji disimpan di
-        // kunci sendiri, tidak menimpanya.
-        prefs(ctx).edit().putFloat("kasagumoAlpha",alpha)
-            .putInt("kasagumoMinutesSinceRainEnd",minutes)
-            .putString("kasagumoSource","Ramalan Fuji, Jepang")
-            .putLong("kasagumoAt",now).apply();
-    }
     /** v3.4.6 AQI Seoul (37,57/126,98) dari Open-Meteo Air Quality,
      *  throttle 30 menit; warna lampu dek Namsan mengikuti ini,
      *  bukan kualitas udara lokasi pengguna. */
@@ -1651,7 +1526,7 @@ public final class Weather {
                 ?(float)cur.optDouble("pm10",-1):-1f);
         e.apply();
     }
-    /** UV + PM2.5/AQI dari Open-Meteo Air Quality (tanpa API key). */
+    /** UV + PM2.5/AQI dari Open-Meteo Air Quality (tanpa key). */
     private static void fetchAirQuality(Context ctx)throws Exception{
         String u="https://air-quality-api.open-meteo.com/v1/air-quality?latitude="
             +round2(lat(ctx))+"&longitude="+round2(lon(ctx))
@@ -1742,18 +1617,6 @@ public final class Weather {
             return false;
         }
     }
-    // ===== v3.5.9 adapter provider alternatif (Prompt 203) =====
-    /** Gerbang provider ber-key: hanya jalan bila key/proxy pengguna
-     *  terisi dan throttle TTL-nya lewat (hemat kuota free tier). */
-    private static boolean keyProviderDue(Context ctx,String id,long ttlMs){
-        if(!DataProviders.hasKey(ctx,id))return false;
-        long now=System.currentTimeMillis();
-        String k="try_"+id;
-        if(!LiveLogic.throttleDue(prefs(ctx).getLong(k,0),now,ttlMs))
-            return false; // v3.8.4: jam mundur tidak mengunci provider
-        prefs(ctx).edit().putLong(k,now).apply();
-        return true;
-    }
     private static void saveWeather(Context ctx,String source,int code,double temp,
             int isDay,int cloud,int humidity,double wind,double windDir,double gust){
         prefs(ctx).edit().putInt("code",code).putFloat("temp",(float)temp)
@@ -1821,167 +1684,6 @@ public final class Weather {
     }
     private static double compassDeg(String s){
         return LiveLogic.compassPointDeg(s);
-    }
-    /** Visual Crossing Timeline (key pengguna / proxy). */
-    private static boolean fetchVisualCrossing(Context ctx)throws Exception{
-        if(!keyProviderDue(ctx,"visualCrossing",DataProviders.TTL_KEY_WEATHER_TRY_MS))return false;
-        String proxy=DataProviders.proxyUrl(ctx,"visualCrossing",lat(ctx),lon(ctx));
-        String u=proxy!=null?proxy:String.format(Locale.US,
-            "https://weather.visualcrossing.com/VisualCrossingWebServices/rest/services/timeline/%.2f,%.2f/today?unitGroup=metric&include=current,days&key=%s&contentType=json",
-            round2(lat(ctx)),round2(lon(ctx)),
-            DataProviders.enc(DataProviders.apiKey(ctx,"visualCrossing")));
-        JSONObject root=new JSONObject(httpGet(u,"LivingGeographicAmbience/3.5.9"));
-        JSONObject cur=root.getJSONObject("currentConditions");
-        if(!cur.has("temp")||cur.isNull("temp"))
-            throw new IOException("Visual Crossing kosong");
-        int code=LiveLogic.visualCrossingIconToWmo(cur.optString("icon",""));
-        saveWeather(ctx,"Visual Crossing",code,cur.optDouble("temp",5),
-            cur.optDouble("solarradiation",0)>0?1:0,
-            (int)Math.round(cur.optDouble("cloudcover",-1)),
-            (int)Math.round(cur.optDouble("humidity",-1)),
-            cur.optDouble("windspeed",0),cur.optDouble("winddir",270),
-            cur.optDouble("windgust",0));
-        SharedPreferences.Editor e=prefs(ctx).edit()
-            .putFloat("dewPoint",(float)cur.optDouble("dew",-99))
-            .putFloat("visibilityKm",(float)cur.optDouble("visibility",-1))
-            .putFloat("pressureHpa",(float)cur.optDouble("pressure",-1));
-        try{
-            JSONObject day=root.getJSONArray("days").getJSONObject(0);
-            int sr=parseClock(day.optString("sunrise",""));
-            int ss=parseClock(day.optString("sunset",""));
-            if(sr>=0)e.putInt("sunriseMin",sr);
-            if(ss>=0)e.putInt("sunsetMin",ss);
-            e.putFloat("moonPhaseProvider",(float)day.optDouble("moonphase",-1));
-        }catch(Throwable ignored){}
-        e.apply(); return true;
-    }
-    private static int parseClock(String hhmmss){
-        try{ return Integer.parseInt(hhmmss.substring(0,2))*60
-                +Integer.parseInt(hhmmss.substring(3,5)); }
-        catch(Throwable e){ return -1; }
-    }
-    /** Tomorrow.io realtime (key pengguna / proxy); angin m/s -> km/jam. */
-    private static boolean fetchTomorrow(Context ctx)throws Exception{
-        if(!keyProviderDue(ctx,"tomorrow",DataProviders.TTL_KEY_WEATHER_TRY_MS))return false;
-        String proxy=DataProviders.proxyUrl(ctx,"tomorrow",lat(ctx),lon(ctx));
-        String u=proxy!=null?proxy:String.format(Locale.US,
-            "https://api.tomorrow.io/v4/weather/realtime?location=%.2f,%.2f&units=metric&apikey=%s",
-            round2(lat(ctx)),round2(lon(ctx)),
-            DataProviders.enc(DataProviders.apiKey(ctx,"tomorrow")));
-        JSONObject v=new JSONObject(httpGet(u,"LivingGeographicAmbience/3.5.9"))
-            .getJSONObject("data").getJSONObject("values");
-        if(!v.has("temperature")||v.isNull("temperature"))
-            throw new IOException("Tomorrow.io kosong");
-        int code=LiveLogic.tomorrowCodeToWmo(v.optInt("weatherCode",1001));
-        int hour=Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-        saveWeather(ctx,"Tomorrow.io",code,v.optDouble("temperature",5),
-            hour>=6&&hour<18?1:0,(int)Math.round(v.optDouble("cloudCover",-1)),
-            (int)Math.round(v.optDouble("humidity",-1)),
-            v.optDouble("windSpeed",0)*3.6,v.optDouble("windDirection",270),
-            v.optDouble("windGust",0)*3.6);
-        prefs(ctx).edit()
-            .putFloat("dewPoint",(float)v.optDouble("dewPoint",-99))
-            .putFloat("visibilityKm",(float)v.optDouble("visibility",-1))
-            .putFloat("pressureHpa",(float)v.optDouble("pressureSurfaceLevel",-1))
-            .putFloat("uvIndex",(float)v.optDouble("uvIndex",-1))
-            .putInt("precipProb",(int)Math.round(v.optDouble("precipitationProbability",-1)))
-            .apply();
-        return true;
-    }
-    /** WeatherAPI.com forecast 1 hari (key pengguna / proxy):
-     *  current + astro terbit/terbenam/bulan dalam satu panggilan. */
-    private static boolean fetchWeatherApi(Context ctx)throws Exception{
-        if(!keyProviderDue(ctx,"weatherApi",DataProviders.TTL_KEY_WEATHER_TRY_MS))return false;
-        String proxy=DataProviders.proxyUrl(ctx,"weatherApi",lat(ctx),lon(ctx));
-        String u=proxy!=null?proxy:String.format(Locale.US,
-            "https://api.weatherapi.com/v1/forecast.json?key=%s&q=%.2f,%.2f&days=1&aqi=yes",
-            DataProviders.enc(DataProviders.apiKey(ctx,"weatherApi")),
-            round2(lat(ctx)),round2(lon(ctx)));
-        JSONObject root=new JSONObject(httpGet(u,"LivingGeographicAmbience/3.5.9"));
-        JSONObject cur=root.getJSONObject("current");
-        if(!cur.has("temp_c")||cur.isNull("temp_c"))
-            throw new IOException("WeatherAPI kosong");
-        int code=LiveLogic.weatherApiCodeToWmo(
-            cur.getJSONObject("condition").optInt("code",1006));
-        saveWeather(ctx,"WeatherAPI.com",code,cur.optDouble("temp_c",5),
-            cur.optInt("is_day",1),cur.optInt("cloud",-1),cur.optInt("humidity",-1),
-            cur.optDouble("wind_kph",0),cur.optDouble("wind_degree",270),
-            cur.optDouble("gust_kph",0));
-        SharedPreferences.Editor e=prefs(ctx).edit()
-            .putFloat("dewPoint",(float)cur.optDouble("dewpoint_c",-99))
-            .putFloat("visibilityKm",(float)cur.optDouble("vis_km",-1))
-            .putFloat("pressureHpa",(float)cur.optDouble("pressure_mb",-1))
-            .putFloat("uvIndex",(float)cur.optDouble("uv",-1));
-        try{
-            JSONObject astro=root.getJSONObject("forecast")
-                .getJSONArray("forecastday").getJSONObject(0)
-                .getJSONObject("astro");
-            int sr=parseAmPm(astro.optString("sunrise",""));
-            int ss=parseAmPm(astro.optString("sunset",""));
-            if(sr>=0)e.putInt("sunriseMin",sr);
-            if(ss>=0)e.putInt("sunsetMin",ss);
-            e.putString("moonPhaseProviderName",astro.optString("moon_phase",""));
-        }catch(Throwable ignored){}
-        e.apply(); return true;
-    }
-    private static int parseAmPm(String s){
-        try{
-            String[] f=s.trim().split("[: ]");
-            int h=Integer.parseInt(f[0])%12, m=Integer.parseInt(f[1]);
-            if(s.toUpperCase(Locale.ROOT).contains("PM"))h+=12;
-            return h*60+m;
-        }catch(Throwable e){ return -1; }
-    }
-    /** AccuWeather (key pengguna / proxy): geoposition -> current. */
-    private static boolean fetchAccuWeather(Context ctx)throws Exception{
-        if(!keyProviderDue(ctx,"accuWeather",DataProviders.TTL_KEY_WEATHER_TRY_MS))return false;
-        String proxy=DataProviders.proxyUrl(ctx,"accuWeather",lat(ctx),lon(ctx));
-        JSONObject cur;
-        if(proxy!=null){
-            cur=new JSONObject(httpGet(proxy,"LivingGeographicAmbience/3.5.9"));
-        }else{
-            String key=DataProviders.enc(DataProviders.apiKey(ctx,"accuWeather"));
-            String locU=String.format(Locale.US,
-                "https://dataservice.accuweather.com/locations/v1/cities/geoposition/search?apikey=%s&q=%.2f,%.2f",
-                key,round2(lat(ctx)),round2(lon(ctx)));
-            String locKey=new JSONObject(httpGet(locU,"LivingGeographicAmbience/3.5.9"))
-                .optString("Key","");
-            if(locKey.isEmpty())return false;
-            JSONArray arr=new JSONArray(httpGet(
-                "https://dataservice.accuweather.com/currentconditions/v1/"
-                +DataProviders.enc(locKey)+"?apikey="+key+"&details=true",
-                "LivingGeographicAmbience/3.5.9"));
-            if(arr.length()==0)return false;
-            cur=arr.getJSONObject(0);
-        }
-        // v4.0.22 respons kosong/sebagian (proxy mengembalikan
-        // {}) bukan sukses: dulu menulis temp 5/code cerah
-        // sebagai data kini dan memblokir fallback.
-        if(!cur.has("WeatherIcon")||cur.isNull("WeatherIcon")
-                ||!cur.has("Temperature")
-                ||cur.optJSONObject("Temperature")==null
-                ||cur.optJSONObject("Temperature")
-                    .optJSONObject("Metric")==null
-                ||!cur.optJSONObject("Temperature")
-                    .optJSONObject("Metric").has("Value"))
-            throw new IOException("AccuWeather kosong");
-        int code=LiveLogic.accuWeatherIconToWmo(cur.optInt("WeatherIcon",7));
-        double temp=5,wind=0,windDir=270,gust=0,pressure=-1,vis=-1;
-        int hum=-1;
-        try{ temp=cur.getJSONObject("Temperature").getJSONObject("Metric").optDouble("Value",5); }catch(Throwable ignored){}
-        try{ JSONObject w=cur.getJSONObject("Wind");
-             wind=w.getJSONObject("Speed").getJSONObject("Metric").optDouble("Value",0);
-             windDir=w.getJSONObject("Direction").optDouble("Degrees",270); }catch(Throwable ignored){}
-        try{ gust=cur.getJSONObject("WindGust").getJSONObject("Speed")
-                .getJSONObject("Metric").optDouble("Value",0); }catch(Throwable ignored){}
-        try{ pressure=cur.getJSONObject("Pressure").getJSONObject("Metric").optDouble("Value",-1); }catch(Throwable ignored){}
-        try{ vis=cur.getJSONObject("Visibility").getJSONObject("Metric").optDouble("Value",-1); }catch(Throwable ignored){}
-        hum=cur.optInt("RelativeHumidity",-1);
-        saveWeather(ctx,"AccuWeather",code,temp,cur.optBoolean("IsDayTime",true)?1:0,
-            code==0?5:code==1?25:code==3?85:55,hum,wind,windDir,gust);
-        prefs(ctx).edit().putFloat("pressureHpa",(float)pressure)
-            .putFloat("visibilityKm",(float)vis).apply();
-        return true;
     }
     /** ISS wheretheiss.at (tanpa key, TTL 5 mnt): posisi sub-satelit
      *  untuk panel alt/az AstroOffline. */
@@ -2065,7 +1767,7 @@ public final class Weather {
             p.getFloat("sat"+noradId+"Heading",90f),
             p.getFloat("sat"+noradId+"VelKmh",0),
             Math.min(ageSec,600));
-        // pengamat = langit scene (Seoul/Tokyo/lokasi asli),
+        // pengamat = langit scene (Seoul/lokasi asli),
         // sama seperti pesawat radar per negara lanskap
         String fc=countryKey(ctx);
         return AstroOffline.satelliteAltAz(
@@ -2095,75 +1797,6 @@ public final class Weather {
             dr[0],dr[1],p.getFloat("issAltKm",0),p.getFloat("issVelKmh",0))
             +" \u00b7 "+p.getString("issVisibility","")
             +" \u00b7 "+LiveLogic.ageLabel(at,System.currentTimeMillis());
-    }
-    /** AirLabs flights bbox (key pengguna / proxy). */
-    private static void fetchFlightAirLabs(Context ctx)throws Exception{
-        if(!keyProviderDue(ctx,"airLabs",DataProviders.TTL_KEY_FLIGHT_TRY_MS))return;
-        String fc=countryKey(ctx);
-        double la="KR".equals(fc)?37.57:"JP".equals(fc)?35.68:round2(lat(ctx));
-        double lo="KR".equals(fc)?126.98:"JP".equals(fc)?139.65:round2(lon(ctx));
-        String proxy=DataProviders.proxyUrl(ctx,"airLabs",la,lo);
-        String u=proxy!=null?proxy:String.format(Locale.US,
-            "https://airlabs.co/api/v9/flights?bbox=%.2f,%.2f,%.2f,%.2f&_fields=flight_iata,flight_icao,lat,lng,alt,dir&api_key=%s",
-            la-0.38,lo-0.38,la+0.38,lo+0.38,
-            DataProviders.enc(DataProviders.apiKey(ctx,"airLabs")));
-        JSONArray arr=new JSONObject(httpGet(u,"LivingGeographicAmbience/3.5.9"))
-            .optJSONArray("response");
-        saveNearestFlight(ctx,fc,la,lo,arr,"flight_icao","flight_iata",
-            "lat","lng","alt","dir","AirLabs");
-    }
-    /** AviationStack flights live (key pengguna / proxy; free tier
-     *  HTTP saja mungkin ditolak Android cleartext = diam, cache
-     *  tetap dipakai; proxy https menyelesaikan ini). */
-    private static void fetchFlightAviationStack(Context ctx)throws Exception{
-        if(!keyProviderDue(ctx,"aviationStack",DataProviders.TTL_KEY_FLIGHT_TRY_MS))return;
-        String fc=countryKey(ctx);
-        double la="KR".equals(fc)?37.57:"JP".equals(fc)?35.68:round2(lat(ctx));
-        double lo="KR".equals(fc)?126.98:"JP".equals(fc)?139.65:round2(lon(ctx));
-        String proxy=DataProviders.proxyUrl(ctx,"aviationStack",la,lo);
-        String u=proxy!=null?proxy:
-            "https://api.aviationstack.com/v1/flights?access_key="
-            +DataProviders.enc(DataProviders.apiKey(ctx,"aviationStack"))
-            +"&flight_status=active&limit=100";
-        JSONArray arr=new JSONObject(httpGet(u,"LivingGeographicAmbience/3.5.9"))
-            .optJSONArray("data");
-        if(arr==null)return;
-        String bestCall=""; float bestHeading=90f,bestAlt=10000f;
-        double bestDist=Double.MAX_VALUE;
-        for(int i=0;i<arr.length();i++){
-            JSONObject f=arr.optJSONObject(i); if(f==null)continue;
-            JSONObject live=f.optJSONObject("live"); if(live==null)continue;
-            if(live.optBoolean("is_ground",true))continue;
-            String call="";
-            try{ call=f.getJSONObject("flight").optString("icao",""); }catch(Throwable ignored){}
-            if(call.isEmpty())try{ call=f.getJSONObject("flight").optString("iata",""); }catch(Throwable ignored){}
-            double fLat=live.optDouble("latitude",Double.NaN);
-            double fLon=live.optDouble("longitude",Double.NaN);
-            double alt=live.optDouble("altitude",-1);
-            if(call.isEmpty()||!(alt>1500&&alt<=20000)||Double.isNaN(fLat)||Double.isNaN(fLon))continue;
-            double dx=(fLon-lo)*Math.cos(Math.toRadians(la)),dy=fLat-la;
-            double dist=dx*dx+dy*dy;
-            if(dist<0.38*0.38&&dist<bestDist){
-                bestDist=dist;bestCall=call;
-                bestHeading=(float)LiveLogic.sanitizeWindDir(live.optDouble("direction",90));bestAlt=(float)alt;
-            }
-        }
-        if(bestCall.isEmpty())return;
-        // v4.0.22 provider satu pesawat: flight2 lama dari
-        // provider lain dibersihkan, bukan tampil basi
-        // berdampingan pesawat baru ini.
-        prefs(ctx).edit().putString("flightCallsign",cleanCallsign(bestCall))
-            .putFloat("flightHeading",bestHeading).putFloat("flightAltitude",bestAlt)
-            .putString("flight2Callsign","").putString("flight3Callsign","")
-            // tipe/kategori provider sebelumnya jangan menempel
-            .putString("flightType","").putString("flightCategory","")
-            .putBoolean("flightMilitary",false)
-            .putString("flight2Type","").putString("flight2Category","")
-            .putBoolean("flight2Military",false)
-            .putString("flight3Type","").putString("flight3Category","")
-            .putBoolean("flight3Military",false)
-            .putString("flightCountry",fc).putString("flightSource","AviationStack")
-            .putLong("flightAt",System.currentTimeMillis()).apply();
     }
     private static void saveNearestFlight(Context ctx,String fc,double la,double lo,
             JSONArray arr,String callKey,String callKey2,String latKey,String lonKey,

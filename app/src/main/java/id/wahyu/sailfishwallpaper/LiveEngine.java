@@ -177,7 +177,7 @@ public final class LiveEngine {
             Weather.windSpeed(ctx),Weather.windDir(ctx),Weather.windGust(ctx),
             Weather.humidity(ctx),Weather.dewPoint(ctx),Weather.visibilityKm(ctx),
             Weather.uvIndex(ctx),Weather.aqi(ctx),Weather.seoulAqi(ctx),
-            Weather.rainNextHour(ctx),Weather.kasagumoAlpha(ctx),
+            Weather.rainNextHour(ctx),
             Weather.minutesSinceRainEnd(ctx),
             Weather.sunriseMin(ctx),Weather.sunsetMin(ctx),Weather.isDay(ctx),
             Weather.lat(ctx),Weather.lon(ctx),Weather.place(ctx),
@@ -215,7 +215,6 @@ public final class LiveEngine {
         float dew=p.getFloat("dewPoint",-99f);
         e.putFloat("dewPoint",dew<=-90f?-99f
             :(float)LiveLogic.clamp(dew,-80,60,-99));
-        e.putFloat("kasagumoAlpha",(float)LiveLogic.clamp(p.getFloat("kasagumoAlpha",0f),0,1,0));
         e.putFloat("pressureHpa",(float)LiveLogic.clamp(p.getFloat("pressureHpa",-1f),-1,1200,-1));
         e.putFloat("rainNextHour",(float)LiveLogic.clamp(p.getFloat("rainNextHour",0f),0,500,0));
         e.putInt("precipProb",LiveLogic.sanitizePercent(p.getInt("precipProb",-1)));
@@ -301,7 +300,6 @@ public final class LiveEngine {
                 .putFloat("uvIndex",(float)s.uvIndex)
                 .putInt("aqi",s.aqi).putInt("seoulAqi",s.seoulAqi)
                 .putFloat("rainNextHour",(float)s.rainNextHour)
-                .putFloat("kasagumoAlpha",s.kasagumoAlpha)
                 .putInt("minutesSinceRainEnd",s.minutesSinceRainEnd)
                 .putInt("sunriseMin",s.sunriseMin).putInt("sunsetMin",s.sunsetMin)
                 .putInt("isDay",s.isDay?1:0)
@@ -332,9 +330,10 @@ public final class LiveEngine {
             backupPending.set(false);
             try{
                 SharedPreferences p=prefs(app);
+                String lock=Weather.lockedLandscape(app);
                 String text="mode="+p.getString("mode","auto")+"\n"
                     +"dimPercent="+p.getInt("dimPercent",0)+"\n"
-                    +"lockedLandscape="+p.getString("lockedLandscape","")+"\n";
+                    +"lockedLandscape="+(lock==null?"":lock)+"\n";
                 // v3.8.7 tulis atomik temp+rename: proses terbunuh
                 // di tengah tulis tidak memotong cadangan lama
                 File tmp=new File(app.getFilesDir(),"settings-backup.tmp");
@@ -376,7 +375,9 @@ public final class LiveEngine {
                         LiveLogic.clampInt(Integer.parseInt(v),0,25)); }
                     catch(NumberFormatException ignored){}
                 }
-                else if(k.equals("lockedLandscape"))e.putString("lockedLandscape",v);
+                else if(k.equals("lockedLandscape"))
+                    e.putString("lockedLandscape",
+                        "KR".equals(v)||"OTHER".equals(v)?v:"");
             }
             e.apply();
         }catch(Throwable ignored){}
@@ -433,23 +434,6 @@ public final class LiveEngine {
                 .append(Math.round(Weather.wind120(ctx))).append(" km/jam");
         }
         b.append("\n\nScene");
-        // v3.8.0 audit: kasagumo panel = alpha efektif musim JP +
-        // salju/badai yang benar-benar digambar renderer, bukan
-        // alpha mentah ramalan (musim dingin/salju = tidak tampil).
-        float kasaEff=LiveLogic.kasagumoEffectiveAlpha(s.kasagumoAlpha,
-            LiveLogic.sceneSeasonKey("JP",35.36,
-                Weather.sceneCalendar("JP").get(java.util.Calendar.MONTH)+1),
-            s.code);
-        b.append("\n\u2022 Kasagumo Fuji: ")
-         .append(kasaEff>0.05f
-            ?Math.round(kasaEff*100)+"% \u00b7 ramalan "
-                +LiveLogic.ageLabel(p.getLong("kasagumoAt",0),now)
-            :"tidak tampil");
-        int jma=p.getInt("jmaFujiCode",0);
-        if(jma>0&&LiveLogic.ttlFresh(p.getLong("jmaFujiAt",0),now,
-                3*60*60*1000L))
-            b.append(" \u00b7 JMA Fuji ").append(LiveLogic.jmaClass(jma))
-            .append(" (").append(jma).append(")");
         {
             String sceneKey=Weather.countryKey(ctx);
             java.util.Calendar sc=Weather.sceneCalendar(sceneKey);
@@ -491,13 +475,12 @@ public final class LiveEngine {
             b.append("\n\u2022 Indeks Kp NOAA ")
             .append(String.format(Locale.ROOT,"%.1f",kp))
             .append(kp>=5?" \u00b7 badai geomagnetik":" \u00b7 tenang");
-        if(p.getLong("holidayAt",0)>0)b.append("\n\u2022 Hari libur KR/JP: Nager.Date \u00b7 ")
+        if(p.getLong("holidayAt",0)>0)b.append("\n\u2022 Hari libur Korea: Nager.Date \u00b7 ")
             .append(LiveLogic.ageLabel(p.getLong("holidayAt",0),now));
         b.append("\n\u2022 Cadangan cuaca: ").append(DataProviders.weatherChainLabel());
         b.append("\n\u2022 Cadangan pesawat: ").append(DataProviders.flightChainLabel());
-        b.append("\n\u2022 Provider ber-key: ")
-         .append(DataProviders.configuredKeyProviders(ctx))
-         .append(" \u00b7 TTL cuaca 10 mnt, pesawat/ISS 5 mnt");
+        b.append("\n\u2022 Semua sumber gratis tanpa key"
+         +" \u00b7 TTL cuaca 10 mnt, pesawat/ISS 5 mnt");
         b.append("\n\u2022 Kesehatan provider: ")
          .append(DataProviders.healthPanel429(ctx));
         if(p.getLong("lastRefreshAt429",0)>0)

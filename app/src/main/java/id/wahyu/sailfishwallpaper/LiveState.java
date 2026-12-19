@@ -17,7 +17,7 @@ public final class LiveState {
     public final double windSpeed, windDir, windGust;
     public final int humidity; public final double dewPoint, visibilityKm;
     public final double uvIndex; public final int aqi, seoulAqi;
-    public final double rainNextHour; public final float kasagumoAlpha;
+    public final double rainNextHour;
     public final int minutesSinceRainEnd;
     public final int sunriseMin, sunsetMin; public final boolean isDay;
     public final double lat, lon; public final String place, countryKey;
@@ -27,7 +27,7 @@ public final class LiveState {
     public LiveState(int code,double temp,int cloudCover,int cloudLow,int cloudMid,
             int cloudHigh,double windSpeed,double windDir,double windGust,
             int humidity,double dewPoint,double visibilityKm,double uvIndex,
-            int aqi,int seoulAqi,double rainNextHour,float kasagumoAlpha,
+            int aqi,int seoulAqi,double rainNextHour,
             int minutesSinceRainEnd,int sunriseMin,int sunsetMin,boolean isDay,
             double lat,double lon,String place,String countryKey,
             String flightCallsign,float flightHeading,float flightAltitude,
@@ -38,12 +38,12 @@ public final class LiveState {
         this.humidity=humidity; this.dewPoint=dewPoint;
         this.visibilityKm=visibilityKm; this.uvIndex=uvIndex;
         this.aqi=aqi; this.seoulAqi=seoulAqi; this.rainNextHour=rainNextHour;
-        this.kasagumoAlpha=kasagumoAlpha;
         this.minutesSinceRainEnd=minutesSinceRainEnd;
         this.sunriseMin=sunriseMin; this.sunsetMin=sunsetMin; this.isDay=isDay;
         this.lat=lat; this.lon=lon;
         this.place=place==null?"":place;
-        this.countryKey=countryKey==null?"OTHER":countryKey;
+        // hanya KR/OTHER valid; kunci lama/asing = Mercusuar
+        this.countryKey="KR".equals(countryKey)?"KR":"OTHER";
         this.flightCallsign=flightCallsign==null?"":flightCallsign;
         this.flightHeading=flightHeading; this.flightAltitude=flightAltitude;
         this.flightAt=flightAt; this.weatherAt=weatherAt;
@@ -87,7 +87,6 @@ public final class LiveState {
         b.append("aqi=").append(aqi).append('\n');
         b.append("seoulAqi=").append(seoulAqi).append('\n');
         b.append("rainNext=").append(rainNextHour).append('\n');
-        b.append("kasagumo=").append(kasagumoAlpha).append('\n');
         b.append("minRain=").append(minutesSinceRainEnd).append('\n');
         b.append("sunrise=").append(sunriseMin).append('\n');
         b.append("sunset=").append(sunsetMin).append('\n');
@@ -133,8 +132,11 @@ public final class LiveState {
             if(flightAt<0||flightAt>System.currentTimeMillis()
                     +5*60_000L)flightAt=0;
             double dew=Double.parseDouble(m.get("dew"));
+            // snapshot lama: kunci negara lama/asing dibaca
+            // Mercusuar; baris lama yang tak dikenal diabaikan
+            // saja, tidak menggagalkan decode.
             String ck=dec(m.get("countryKey"));
-            if(!"KR".equals(ck)&&!"JP".equals(ck))ck="OTHER";
+            if(!"KR".equals(ck))ck="OTHER";
             return new LiveState(
                 LiveLogic.clampInt(Integer.parseInt(m.get("code")),0,99),
                 LiveLogic.sanitizeTemp(temp),
@@ -152,8 +154,6 @@ public final class LiveState {
                 LiveLogic.clampInt(Integer.parseInt(m.get("aqi")),-1,500),
                 LiveLogic.clampInt(Integer.parseInt(m.get("seoulAqi")),-1,500),
                 LiveLogic.clamp(Double.parseDouble(m.get("rainNext")),0,500,0),
-                (float)LiveLogic.clamp(
-                    Float.parseFloat(m.get("kasagumo")),0,1,0),
                 LiveLogic.clampInt(Integer.parseInt(m.get("minRain")),-1,10080),
                 LiveLogic.sanitizeMinuteOfDay(Integer.parseInt(m.get("sunrise"))),
                 LiveLogic.sanitizeMinuteOfDay(Integer.parseInt(m.get("sunset"))),

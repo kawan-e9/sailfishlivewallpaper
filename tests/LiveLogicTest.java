@@ -28,9 +28,9 @@ public final class LiveLogicTest {
     }
 
     public static void main(String[] args){
-        // Musim: Korea/Jepang 4 musim, sakura semi bukan salju
+        // Musim: Korea 4 musim, bunga ceri semi bukan salju
         eq("spring",LiveLogic.seasonKey(37.5,4),"semi Korea April");
-        eq("summer",LiveLogic.seasonKey(35.6,7),"panas Jepang Juli");
+        eq("summer",LiveLogic.seasonKey(37.5,7),"panas Korea Juli");
         eq("autumn",LiveLogic.seasonKey(37.5,10),"gugur Oktober");
         eq("winter",LiveLogic.seasonKey(37.5,12),"dingin Desember");
         eq("winter",LiveLogic.seasonKey(37.5,1),"dingin Januari");
@@ -164,16 +164,6 @@ public final class LiveLogicTest {
         eq(3,LiveLogic.metSymbolToWmo(null),"MET null");
         eq(3,LiveLogic.metSymbolToWmo("aneh"),"MET tak dikenal");
 
-        // Kasagumo: tidak saat hujan/badai, penuh sesudah reda, memudar
-        near(1.0,LiveLogic.kasagumoAlpha(30,false,60,40,1),0.001,"kasagumo penuh");
-        near(1.0,LiveLogic.kasagumoAlpha(120,false,60,40,1),0.001,"kasagumo 120");
-        near(0.675,LiveLogic.kasagumoAlpha(150,false,60,40,1),0.001,"kasagumo memudar");
-        near(0.0,LiveLogic.kasagumoAlpha(240,false,60,40,1),0.001,"kasagumo hilang");
-        near(0.0,LiveLogic.kasagumoAlpha(30,true,90,90,63),0.001,"kasagumo saat hujan");
-        near(0.0,LiveLogic.kasagumoAlpha(30,false,90,90,95),0.001,"kasagumo badai");
-        near(0.65,LiveLogic.kasagumoAlpha(-1,false,80,70,2),0.001,"kasagumo lembap");
-        near(0.0,LiveLogic.kasagumoAlpha(-1,false,80,100,3),0.001,"kasagumo mendung pekat");
-
         isTrue(LiveLogic.isRainingCode(63)&&LiveLogic.isRainingCode(95)
             &&!LiveLogic.isRainingCode(71),"kode hujan");
         isTrue(LiveLogic.isSnowCode(73)&&!LiveLogic.isSnowCode(63),"kode salju");
@@ -252,7 +242,7 @@ public final class LiveLogicTest {
 
         // Snapshot encode/decode bolak-balik (cache cadangan)
         LiveState s=new LiveState(2,12.5,40,10,20,30,8.0,270.0,14.0,
-            65,4.0,18.0,3.0,42,55,0.0,0.8f,45,425,1010,true,
+            65,4.0,18.0,3.0,42,55,0.0,45,425,1010,true,
             36.97,127.54,"Daeso · Eumseong","KR",
             "KAL901",90f,10000f,now-5*60000L,now-10*60000L,"Open-Meteo");
         LiveState d=LiveState.decode(s.encode());
@@ -289,37 +279,32 @@ public final class LiveLogicTest {
         eq("-",LiveLogic.minuteLabel(-1),"menit label kosong");
 
         // v3.5.7 sumber tambahan + merek
-        eq("cerah",LiveLogic.jmaClass(100),"jma cerah");
-        eq("mendung",LiveLogic.jmaClass(201),"jma mendung");
-        eq("hujan",LiveLogic.jmaClass(313),"jma hujan");
-        eq("salju",LiveLogic.jmaClass(402),"jma salju");
-        eq("tidak tahu",LiveLogic.jmaClass(0),"jma kosong");
         near(2438.4,LiveLogic.feetToMeters(8000),0.1,"kaki ke meter");
         near(-1,LiveLogic.feetToMeters(0),0.001,"kaki kosong");
         eq("Seollal",LiveLogic.holidayVisualName("Lunar New Year"),"libur seollal");
         eq("Natal",LiveLogic.holidayVisualName("Christmas Day"),"libur natal");
         eq("Tahun Baru",LiveLogic.holidayVisualName("New Year's Day"),"libur tahun baru");
-        // v3.6.1 kalender per scene Korea/Jepang/Mercusuar
-        eq("spring",LiveLogic.sceneSeasonKey("JP",-7.0,4),"scene JP semi walau HP tropis");
+        // v3.6.1 kalender per scene Korea/Mercusuar
+        eq("rainy",LiveLogic.sceneSeasonKey("JP",-7.0,4),"kunci lama JP jatuh Mercusuar hujan April");
         eq("winter",LiveLogic.sceneSeasonKey("KR",-33.8,12),"scene KR dingin Desember walau HP selatan");
-        eq("summer",LiveLogic.sceneSeasonKey("JP",37.5,7),"scene JP panas Juli");
+        eq("dry",LiveLogic.sceneSeasonKey("JP",37.5,7),"kunci lama JP kemarau Juli");
         eq("autumn",LiveLogic.sceneSeasonKey("KR",37.5,10),"scene KR gugur Oktober");
         eq("rainy",LiveLogic.sceneSeasonKey("OTHER",-7.0,1),"mercusuar hujan lokasi asli");
         eq("rainy",LiveLogic.sceneSeasonKey("OTHER",36.97,12),"mercusuar hujan walau HP di Korea");
         eq("dry",LiveLogic.sceneSeasonKey("OTHER",36.97,7),"mercusuar kemarau walau HP di Korea");
         eq("Asia/Seoul",LiveLogic.sceneTimeZoneId("KR"),"zona KR");
-        eq("Asia/Tokyo",LiveLogic.sceneTimeZoneId("JP"),"zona JP");
+        eq(null,LiveLogic.sceneTimeZoneId("JP"),"kunci lama JP zona perangkat");
         eq(null,LiveLogic.sceneTimeZoneId("OTHER"),"zona mercusuar perangkat");
         eq("Seollal",LiveLogic.holidayTableName("KR",2026,2,17),"tabel Seollal");
         eq("Chuseok",LiveLogic.holidayTableName("KR",2026,9,25),"tabel Chuseok");
         eq("Hari Anak",LiveLogic.holidayTableName("KR",2026,5,5),"tabel Hari Anak KR");
-        eq("Kodomo no Hi",LiveLogic.holidayTableName("JP",2026,5,5),"tabel Kodomo JP");
-        eq("Setsubun",LiveLogic.holidayTableName("JP",2026,2,3),"tabel Setsubun");
-        eq("Obon",LiveLogic.holidayTableName("JP",2026,8,15),"tabel Obon");
-        eq(null,LiveLogic.holidayTableName("KR",2026,2,3),"Setsubun bukan KR");
-        eq(null,LiveLogic.holidayTableName("JP",2026,8,17),"Obon selesai 16");
+        eq(null,LiveLogic.holidayTableName("JP",2026,5,5),"tanggalan lama JP tidak aktif");
+        eq(null,LiveLogic.holidayTableName("JP",2026,2,3),"event lama JP tidak aktif");
+        eq(null,LiveLogic.holidayTableName("JP",2026,8,15),"event lama JP Agustus tidak aktif");
+        eq(null,LiveLogic.holidayTableName("KR",2026,2,3),"3 Feb bukan hari besar KR");
+        eq(null,LiveLogic.holidayTableName("JP",2026,8,17),"kunci lama JP tanpa tanggalan");
         eq("Tahun Baru Masehi",LiveLogic.holidayTableName("OTHER",2026,1,1),"Mercusuar hari besar Indonesia");
-        eq("Kodomo no Hi",LiveLogic.holidayVisualNameFor("JP","Children's Day"),"live Children JP Kodomo");
+        eq(null,LiveLogic.holidayVisualNameFor("JP","Children's Day"),"live lama JP tidak dipetakan");
         eq("Hari Anak",LiveLogic.holidayVisualNameFor("KR","Children's Day"),"live Children KR Hari Anak");
         eq("Gwangbokjeol",LiveLogic.holidayVisualNameFor("KR","Liberation Day"),"live Liberation KR");
         eq("Seollal",LiveLogic.holidayVisualNameFor("KR","Lunar New Year"),"live Seollal KR");
@@ -328,19 +313,7 @@ public final class LiveLogicTest {
         eq("lain",LiveLogic.brandFamily("Google","Pixel"),"merek lain");
 
 
-        // v3.5.9 adapter provider alternatif + TTL + NOAA area
-        eq(0,LiveLogic.visualCrossingIconToWmo("clear-day"),"vc cerah");
-        eq(95,LiveLogic.visualCrossingIconToWmo("thunder-rain"),"vc petir");
-        eq(73,LiveLogic.visualCrossingIconToWmo("snow"),"vc salju");
-        eq(0,LiveLogic.tomorrowCodeToWmo(1000),"tomorrow cerah");
-        eq(65,LiveLogic.tomorrowCodeToWmo(4201),"tomorrow hujan lebat");
-        eq(95,LiveLogic.tomorrowCodeToWmo(8000),"tomorrow badai");
-        eq(0,LiveLogic.weatherApiCodeToWmo(1000),"wapi cerah");
-        eq(63,LiveLogic.weatherApiCodeToWmo(1189),"wapi hujan");
-        eq(95,LiveLogic.weatherApiCodeToWmo(1276),"wapi badai");
-        eq(0,LiveLogic.accuWeatherIconToWmo(1),"accu cerah");
-        eq(45,LiveLogic.accuWeatherIconToWmo(11),"accu kabut");
-        eq(95,LiveLogic.accuWeatherIconToWmo(15),"accu badai");
+        // provider gratis tanpa key + TTL + NOAA area
         eq(63,LiveLogic.noaaTextToWmo("Rain Showers"),"noaa hujan");
         eq(0,LiveLogic.noaaTextToWmo("Sunny"),"noaa cerah");
         eq(3,LiveLogic.noaaTextToWmo("Mostly Cloudy"),"noaa mendung");
@@ -473,21 +446,7 @@ public final class LiveLogicTest {
         near(0.0,LiveLogic.koreaFogFactor(0,-1),0.001,
             "visibilitas tidak diketahui cerah tanpa kabut");
 
-        // v3.8.0 audit perbaikan KR/JP/Mercusuar/live/panel/latar
-        near(0.0,LiveLogic.kasagumoAlpha(30,false,80,70,73),0.001,
-            "kasagumo lokal hilang saat salju");
-        near(1.0,LiveLogic.kasagumoEffectiveAlpha(1f,"spring",2),0.001,
-            "kasagumo efektif semi penuh");
-        near(0.35,LiveLogic.kasagumoEffectiveAlpha(1f,"summer",2),0.001,
-            "kasagumo efektif panas tipis");
-        near(0.0,LiveLogic.kasagumoEffectiveAlpha(1f,"winter",2),0.001,
-            "kasagumo efektif dingin tidak tampil");
-        near(0.0,LiveLogic.kasagumoEffectiveAlpha(1f,"spring",75),0.001,
-            "kasagumo efektif salju hilang");
-        near(0.0,LiveLogic.kasagumoEffectiveAlpha(1f,"autumn",82),0.001,
-            "kasagumo efektif hujan deras hilang");
-        near(0.0,LiveLogic.kasagumoEffectiveAlpha(Float.NaN,"spring",2),
-            0.001,"kasagumo efektif NaN aman");
+        // v3.8.0 audit perbaikan KR/Mercusuar/live/panel/latar
         isTrue(LiveLogic.throttleDue(0,now,1800000L),
             "throttle belum pernah jatuh tempo");
         isTrue(!LiveLogic.throttleDue(now,now+60000L,1800000L),
@@ -500,25 +459,25 @@ public final class LiveLogicTest {
         isTrue(!LiveLogic.throttleDue(now+2*60000L,now,1800000L),
             "throttle skew kecil ditoleransi");
         eq("KR",LiveLogic.detectedCountryKey("KR",35.68,139.69),
-            "kode KR utama walau koordinat Tokyo");
-        eq("JP",LiveLogic.detectedCountryKey("JP",37.57,126.98),
-            "kode JP utama walau koordinat Seoul");
+            "kode KR utama walau koordinat luar Korea");
+        eq("OTHER",LiveLogic.detectedCountryKey("JP",37.57,126.98),
+            "kode lama JP jatuh Mercusuar");
         eq("OTHER",LiveLogic.detectedCountryKey("ID",37.57,126.98),
             "kode negara lain mercusuar");
         eq("KR",LiveLogic.detectedCountryKey("",36.97,127.54),
             "koordinat Eumseong Korea");
         eq("KR",LiveLogic.detectedCountryKey("",35.18,129.08),
             "koordinat Busan Korea bukan Kyushu");
-        eq("JP",LiveLogic.detectedCountryKey("",33.59,130.40),
-            "koordinat Fukuoka Jepang bukan Korea");
-        eq("JP",LiveLogic.detectedCountryKey("",35.68,139.69),
-            "koordinat Tokyo Jepang");
-        eq("JP",LiveLogic.detectedCountryKey("",43.06,141.35),
-            "koordinat Sapporo Jepang");
-        eq("JP",LiveLogic.detectedCountryKey("",26.21,127.68),
-            "koordinat Naha Jepang");
-        eq("JP",LiveLogic.detectedCountryKey("",35.47,133.05),
-            "koordinat Matsue Jepang");
+        eq("OTHER",LiveLogic.detectedCountryKey("",33.59,130.40),
+            "koordinat Fukuoka jatuh Mercusuar");
+        eq("OTHER",LiveLogic.detectedCountryKey("",35.68,139.69),
+            "koordinat Tokyo jatuh Mercusuar");
+        eq("OTHER",LiveLogic.detectedCountryKey("",43.06,141.35),
+            "koordinat Sapporo jatuh Mercusuar");
+        eq("OTHER",LiveLogic.detectedCountryKey("",26.21,127.68),
+            "koordinat Naha jatuh Mercusuar");
+        eq("OTHER",LiveLogic.detectedCountryKey("",35.47,133.05),
+            "koordinat Matsue jatuh Mercusuar");
         eq("OTHER",LiveLogic.detectedCountryKey("",43.12,131.89),
             "koordinat Vladivostok mercusuar");
         eq("OTHER",LiveLogic.detectedCountryKey("",25.03,121.56),
@@ -657,7 +616,7 @@ public final class LiveLogicTest {
                 <LiveLogic.fireworksIntensity(12,31,23.99),
             "kembang api makin ramai menjelang 00.00");
         near(1.0,LiveLogic.fireworksIntensity(1,1,0.0),0.001,
-            "hanabi besar puncak tepat 00.00");
+            "kembang api besar puncak tepat 00.00");
         isTrue(LiveLogic.fireworksIntensity(1,1,0.5)>0.5
             &&LiveLogic.fireworksIntensity(1,1,0.5)<1.0,
             "kembang api mereda sesudah 00.00");
@@ -701,12 +660,12 @@ public final class LiveLogicTest {
             &&LiveLogic.newYearGrandProgress(1,1,3/3600.0,false,0)==0
             &&LiveLogic.newYearGrandProgress(1,1,6.5/3600.0,false,0)>0.4
             &&LiveLogic.newYearGrandProgress(1,1,10/3600.0,false,0)==-1,
-            "hanabi raksasa meluncur sesudah ucapan drone");
+            "kembang api raksasa meluncur sesudah ucapan drone");
         isTrue(LiveLogic.newYearFireworksPaused(12,31,86395/3600.0,false,0)
             &&LiveLogic.newYearFireworksPaused(1,1,1/3600.0,false,0)
             &&!LiveLogic.newYearFireworksPaused(1,1,5/3600.0,false,0)
             &&!LiveLogic.newYearFireworksPaused(12,31,23.5,false,0),
-            "hanabi biasa jeda selama countdown dan ucapan");
+            "kembang api biasa jeda selama countdown dan ucapan");
         isTrue(LiveLogic.koreanGreeting("Chuseok")!=null
             &&LiveLogic.koreanGreeting("Natal")!=null
             &&LiveLogic.koreanGreeting("BukanHari")==null
@@ -783,79 +742,21 @@ public final class LiveLogicTest {
         isTrue(shortAll,
             "semua nama hari libur pendek tanpa kalimat panjang");
 
-        // ===== v3.9.0 hari libur Jepang =====
-        isTrue("Shogatsu".equals(LiveLogic.holidayTableName("JP",2026,1,1))
-            &&"Shogatsu".equals(LiveLogic.holidayTableName("JP",2027,1,3))
-            &&"Omisoka".equals(LiveLogic.holidayTableName("JP",2026,12,31)),
-            "Shogatsu + Omisoka Jepang");
-        isTrue("Seijin no Hi".equals(LiveLogic.holidayTableName("JP",2026,1,12))
-            &&"Seijin no Hi".equals(LiveLogic.holidayTableName("JP",2027,1,11))
-            &&"Umi no Hi".equals(LiveLogic.holidayTableName("JP",2026,7,20))
-            &&"Keiro no Hi".equals(LiveLogic.holidayTableName("JP",2026,9,21))
-            &&"Supotsu no Hi".equals(LiveLogic.holidayTableName("JP",2026,10,12))
-            &&LiveLogic.holidayTableName("JP",2026,1,13)==null,
-            "hari Senin-bergerak Jepang");
-        isTrue("Shunbun no Hi".equals(LiveLogic.holidayTableName("JP",2026,3,20))
-            &&"Shubun no Hi".equals(LiveLogic.holidayTableName("JP",2026,9,23))
-            &&"Tsukimi".equals(LiveLogic.holidayTableName("JP",2026,9,25))
-            &&"Tsukimi".equals(LiveLogic.holidayTableName("JP",2028,10,3)),
-            "ekuinoks + Tsukimi Jepang");
-        isTrue("Setsubun".equals(LiveLogic.holidayTableName("JP",2026,2,3))
-            &&"Hinamatsuri".equals(LiveLogic.holidayTableName("JP",2026,3,3))
-            &&"Hanami".equals(LiveLogic.holidayTableName("JP",2026,4,1))
-            &&"Tanabata".equals(LiveLogic.holidayTableName("JP",2026,7,7))
-            &&"Obon".equals(LiveLogic.holidayTableName("JP",2026,8,15))
-            &&"Shichi-Go-San".equals(LiveLogic.holidayTableName("JP",2026,11,15)),
-            "tradisional Jepang");
-        isTrue("Kodomo no Hi".equals(LiveLogic.holidayTableName("JP",2026,5,5))
-            &&"Kenkoku Kinen".equals(LiveLogic.holidayTableName("JP",2026,2,11))
-            &&"Tenno Tanjobi".equals(LiveLogic.holidayTableName("JP",2026,2,23))
-            &&"Natal".equals(LiveLogic.holidayTableName("JP",2026,12,25)),
-            "nasional tetap Jepang");
-        String[] jpNames={"Shogatsu","Seijin no Hi","Kenkoku Kinen",
-            "Tenno Tanjobi","Shunbun no Hi","Showa no Hi","Kenpo Kinenbi",
-            "Midori no Hi","Kodomo no Hi","Kokumin no Kyujitsu",
-            "Umi no Hi","Yama no Hi","Keiro no Hi","Shubun no Hi",
-            "Supotsu no Hi","Bunka no Hi","Kinro Kansha","Omisoka",
-            "Setsubun","Hinamatsuri","Hanami","Tanabata","Obon",
-            "Tsukimi","Shichi-Go-San","Natal"};
-        boolean jpAll=true, jpShort=true;
-        for(String jn:jpNames){
-            String g=LiveLogic.japaneseGreeting(jn);
-            if(g==null||!LiveLogic.isJapanHolidayName(jn))jpAll=false;
-            if(g==null||g.length()>6||g.indexOf(' ')>=0)jpShort=false; // v3.9.1 nama penuh maks 6 aksara
-        }
-        isTrue(jpAll,"nama Jepang semua hari libur nasional+tradisional");
-        isTrue(jpShort,"nama Jepang pendek tanpa kalimat panjang");
-        isTrue("\u3053\u3069\u3082\u306e\u65e5".equals(
-                LiveLogic.japaneseGreeting("Kodomo no Hi"))
-            &&"\u304a\u76c6".equals(LiveLogic.japaneseGreeting("Obon"))
-            &&"\u4e03\u5915".equals(LiveLogic.japaneseGreeting("Tanabata"))
-            &&LiveLogic.japaneseGreeting("BukanHari")==null
-            &&LiveLogic.japaneseGreeting(null)==null,
-            "nama pendek kanji/kana Jepang");
-        isTrue(LiveLogic.isJapanFlagDay("Kenkoku Kinen")
-            &&LiveLogic.isJapanFlagDay("Kodomo no Hi")
-            &&LiveLogic.isJapanFlagDay("Kokumin no Kyujitsu")
-            &&!LiveLogic.isJapanFlagDay("Obon")
-            &&!LiveLogic.isJapanFlagDay("Tanabata")
-            &&!LiveLogic.isJapanFlagDay("Natal"),
-            "Hinomaru hanya hari libur nasional Jepang");
-        isTrue("Shogatsu".equals(LiveLogic.holidayVisualNameFor(
-                "JP","New Year's Day"))
-            &&"Kodomo no Hi".equals(LiveLogic.holidayVisualNameFor(
-                "JP","Children's Day"))
-            &&"Kenpo Kinenbi".equals(LiveLogic.holidayVisualNameFor(
-                "JP","Constitution Memorial Day"))
-            &&"Midori no Hi".equals(LiveLogic.holidayVisualNameFor(
-                "JP","Greenery Day"))
-            &&"Hari Anak".equals(LiveLogic.holidayVisualNameFor(
-                "KR","Children's Day")),
-            "nama live JP/KR tidak tertukar");
-        isTrue(!LiveLogic.isJapanHolidayName("Substitute Holiday")
-            &&!LiveLogic.isJapanHolidayName(null),
-            "substitute tidak menutupi tradisional Jepang");
-
+        // ===== v4.0.48 tanggalan lama dihapus =====
+        isTrue(LiveLogic.holidayTableName("JP",2026,1,1)==null
+            &&LiveLogic.holidayTableName("JP",2026,7,7)==null
+            &&LiveLogic.holidayTableName("JP",2026,8,15)==null
+            &&LiveLogic.holidayTableName("JP",2026,12,25)==null,
+            "tanggalan lama tidak menghasilkan event");
+        isTrue(LiveLogic.holidayVisualNameFor("JP","New Year's Day")==null
+            &&LiveLogic.resolveHolidayName("JP",2026,5,6,
+                "Substitute Holiday")==null,
+            "nama live lama tidak dihidupkan lagi");
+        isTrue("Hari Anak".equals(LiveLogic.holidayVisualNameFor(
+                "KR","Children's Day"))
+            &&"Seollal".equals(LiveLogic.holidayTableName(
+                "KR",2026,2,17)),
+            "kalender Korea tetap utuh sesudah penghapusan");
 
         // v3.9.1 audit memori aset maksimal
         eq(1080,LiveLogic.decodeNeedW(1080),"decodeNeedW 1080");
@@ -868,36 +769,19 @@ public final class LiveLogicTest {
             "cap staging prewarm terbatas");
         isTrue(LiveLogic.spriteNeedW("sprites/branch.png",1440)>1200
             &&LiveLogic.spriteNeedW("sprites/magpie-fly-0.png",1440)<400
-            &&LiveLogic.spriteNeedW("sprites/blekok-fly-0.png",1440)<260
-            &&LiveLogic.spriteNeedW("sprites/sakura.png",1440)<180,
+            &&LiveLogic.spriteNeedW("sprites/cherry.png",1440)<180,
             "needW sprite sesuai lebar tampil");
         isTrue(LiveLogic.decodeBucket(1080,2400)
             !=LiveLogic.decodeBucket(1080,1200),
             "bucket decode ikut tinggi surface");
 
 
-        // v3.9.1 substitute/citizen + resolusi bersama Jepang
-        eq("Kenpo Kinenbi",LiveLogic.holidayTableName("JP",2026,5,6),
-            "furikae 6 Mei 2026 rantai Golden Week");
-        eq("Kokumin no Kyujitsu",
-            LiveLogic.holidayTableName("JP",2026,9,22),
-            "kokumin 22 Sep 2026 Silver Week");
-        eq("Shunbun no Hi",LiveLogic.holidayTableName("JP",2027,3,22),
-            "furikae Shunbun 22 Mar 2027");
-        eq("Kenpo Kinenbi",LiveLogic.holidayTableName("JP",2026,5,3),
-            "3 Mei Kenpo bukan Kodomo");
-        eq("Midori no Hi",LiveLogic.holidayTableName("JP",2026,5,4),
-            "4 Mei Midori bukan Kodomo");
-        eq("Kenpo Kinenbi",LiveLogic.resolveHolidayName(
-                "JP",2026,5,6,"Substitute Holiday"),
-            "resolve substitute mentah ke tabel");
-        eq("Kokumin no Kyujitsu",LiveLogic.resolveHolidayName(
-                "JP",2026,9,22,"Citizen's Holiday"),
-            "resolve citizen mentah ke tabel");
-        eq("Setsubun",LiveLogic.holidayTableName("JP",2029,2,2),
-            "Setsubun 2029 2 Feb");
-        isTrue(LiveLogic.holidayTableName("JP",2029,2,3)==null,
-            "Setsubun 2029 bukan 3 Feb");
+        // v4.0.48 substitute/citizen lama tidak aktif
+        isTrue(LiveLogic.holidayTableName("JP",2026,5,6)==null
+            &&LiveLogic.holidayTableName("JP",2026,9,22)==null
+            &&LiveLogic.resolveHolidayName("JP",2026,9,22,
+                "Citizen's Holiday")==null,
+            "pengganti/warga lama tidak menghasilkan event");
 
         // v4.0.25 train simulasi/heli bergantian (panel saja)
         isTrue(LiveLogic.starlinkSimProgress(0,true)==0
@@ -1473,8 +1357,8 @@ public final class LiveLogicTest {
             &&LiveLogic.holidayApproachFactor("KR",8,14)==0.65f
             &&LiveLogic.holidayApproachFactor("KR",8,15)==0f
             &&LiveLogic.holidayApproachFactor("KR",8,16)==0.45f
-            &&LiveLogic.holidayApproachFactor("JP",12,31)==0.65f
-            &&LiveLogic.holidayApproachFactor("JP",1,2)==0.45f
+            &&LiveLogic.holidayApproachFactor("JP",12,31)==0f
+            &&LiveLogic.holidayApproachFactor("JP",1,2)==0f
             &&LiveLogic.holidayApproachFactor("OTHER",8,14)==0f,
             "hari libur bertahap pasang 2 hari, bongkar sesudah");
         isTrue(LiveLogic.animalActivity("dragonfly",7,15)==0f
@@ -1524,7 +1408,7 @@ public final class LiveLogicTest {
             &&LiveLogic.touchPulse(2000)==0f
             &&"magpie".equals(LiveLogic.touchZone("KR",0.2,0.08))
             &&"namsan".equals(LiveLogic.touchZone("KR",0.83,0.47))
-            &&"lantern".equals(LiveLogic.touchZone("JP",0.82,0.82))
+            &&!"lantern".equals(LiveLogic.touchZone("JP",0.82,0.82))
             &&"water".equals(LiveLogic.touchZone("KR",0.5,0.97))
             &&"lighthouse".equals(LiveLogic.touchZone("OTHER",0.8,0.57)),
             "sentuhan halus denyut + zona per scene");
@@ -1820,14 +1704,14 @@ public final class LiveLogicTest {
             "Chuseok 2031 sesudah bulan kabisat ke-3");
         eq("Seollal",LiveLogic.holidayTableName("KR",2035,2,8),
             "Seollal 2035 astronomi jauh");
-        eq("Shunbun no Hi",LiveLogic.holidayTableName("JP",2029,3,20),
-            "ekuinoks semi 2029 astronomi");
-        eq("Shubun no Hi",LiveLogic.holidayTableName("JP",2032,9,22),
-            "ekuinoks gugur 2032 astronomi");
-        eq("Tsukimi",LiveLogic.holidayTableName("JP",2029,9,22),
-            "Tsukimi 2029 lunar 8/15");
-        eq("Setsubun",LiveLogic.holidayTableName("JP",2029,2,2),
-            "Setsubun 2029 sehari sebelum Risshun 3 Feb");
+        eq(null,LiveLogic.holidayTableName("JP",2029,3,20),
+            "ekuinoks lama 2029 tidak jadi event");
+        eq(null,LiveLogic.holidayTableName("JP",2032,9,22),
+            "ekuinoks lama 2032 tidak jadi event");
+        eq(null,LiveLogic.holidayTableName("JP",2029,9,22),
+            "lunar lama 2029 tidak jadi event");
+        eq(null,LiveLogic.holidayTableName("JP",2029,2,2),
+            "tradisional lama 2029 tidak jadi event");
         isTrue(LiveLogic.koreanLunarDateDay(2029,13,1)
             ==Long.MIN_VALUE
             &&LiveLogic.koreanLunarDateDay(2029,1,31)
@@ -1885,10 +1769,9 @@ public final class LiveLogicTest {
                 "konteks Korea Seoul penuh walau perangkat tropis");
             LiveLogic.SceneContext jp=LiveLogic.sceneContext(
                 "JP",-6.2,106.8,7,now418,19.5,351,-1,-1,0,null);
-            isTrue(jp.lat==35.6762&&jp.lon==139.6503
-                &&"Asia/Tokyo".equals(jp.timeZoneId)
-                &&jp.sunset<kr.sunset,
-                "konteks Jepang Tokyo, tenggelam lebih awal Seoul");
+            isTrue(jp.lat==-6.2&&Math.abs(jp.lon-106.8)<0.001
+                &&jp.timeZoneId==null,
+                "kunci lama JP jatuh konteks Mercusuar perangkat");
             LiveLogic.SceneContext ot=LiveLogic.sceneContext(
                 "OTHER",-6.2,106.8,7,now418,12,351,-1,-1,0,null);
             isTrue(ot.lat==-6.2&&Math.abs(ot.lon-106.8)<0.001
@@ -1956,7 +1839,7 @@ public final class LiveLogicTest {
         // v4.0.18 snapshot chip: restore utuh + aturan urutan
         {
             LiveLogic.SimState before=new LiveLogic.SimState();
-            before.country="JP"; before.weather=61;
+            before.country="OTHER"; before.weather=61;
             before.weatherValue="61:80:15"; before.season="autumn";
             before.month=10; before.previewHour=16;
             before.moon=0.25;
@@ -1966,25 +1849,24 @@ public final class LiveLogicTest {
             cur.copyFrom(before);
             isTrue(cur.sameAs(before)&&cur.moonKind==null,
                 "snapshot Asli memulihkan keadaan sebelum paksa");
-            isTrue(LiveLogic.weatherForcesContext(true,false,false)
-                &&LiveLogic.weatherForcesContext(false,true,false)
-                &&LiveLogic.weatherForcesContext(false,false,true)
-                &&!LiveLogic.weatherForcesContext(false,false,false),
-                "cuaca khusus Kasagumo/Embun/Hwangsa memaksa konteks");
+            isTrue(LiveLogic.weatherForcesContext(true,false)
+                &&LiveLogic.weatherForcesContext(false,true)
+                &&!LiveLogic.weatherForcesContext(false,false),
+                "cuaca khusus Embun/Hwangsa memaksa konteks");
             isTrue(LiveLogic.seasonChoiceClearsSnow("spring",71)
                 &&LiveLogic.seasonChoiceClearsSnow("summer",85)
                 &&!LiveLogic.seasonChoiceClearsSnow("winter",71)
                 &&!LiveLogic.seasonChoiceClearsSnow("spring",61),
                 "Salju lalu Semi dibersihkan, dingin tetap salju");
-            isTrue(LiveLogic.countryChoiceClearsWeather(
-                    "KR",true,false)
+            isTrue(!LiveLogic.countryChoiceClearsWeather(
+                    "KR",true)
                 &&LiveLogic.countryChoiceClearsWeather(
-                    "JP",false,true)
+                    "OTHER",true)
+                &&LiveLogic.countryChoiceClearsWeather(
+                    "JP",true)
                 &&!LiveLogic.countryChoiceClearsWeather(
-                    "JP",true,false)
-                &&!LiveLogic.countryChoiceClearsWeather(
-                    "KR",false,true),
-                "Kasagumo lalu Korea / Hwangsa lalu Jepang jujur");
+                    "KR",false),
+                "Hwangsa hanya Korea, kunci lama membersihkan");
             LiveLogic.SimState st=new LiveLogic.SimState();
             st.previewHour=21; st.country="KR";
             st.weatherValue="0:5:8"; st.month=0;
@@ -2119,11 +2001,11 @@ public final class LiveLogicTest {
             isTrue(LiveLogic.eventTier("KR","Chuseok")==2
                 &&LiveLogic.eventTier("KR","Dongji")==1
                 &&LiveLogic.eventTier("KR","Obon")==0,
-                "tier KR major/minor, event JP tidak bocor");
-            isTrue(LiveLogic.eventTier("JP","Obon")==2
-                &&LiveLogic.eventTier("JP","Tanabata")==1
+                "tier KR major/minor, event lama tidak bocor");
+            isTrue(LiveLogic.eventTier("JP","Obon")==0
+                &&LiveLogic.eventTier("JP","Tanabata")==0
                 &&LiveLogic.eventTier("JP","Chuseok")==0,
-                "tier JP major/minor, event KR tidak bocor");
+                "tier kunci lama selalu nol");
             isTrue(LiveLogic.eventTier("OTHER","Hari Mercusuar")==1
                 &&LiveLogic.eventTier("OTHER","Seollal")==0,
                 "Mercusuar hanya peringatan maritim minor");
@@ -2150,8 +2032,8 @@ public final class LiveLogicTest {
                 "KR",2026,9,27),1e-6,"crossfade MAJOR H+2");
             near(0.0,LiveLogic.sceneEventCrossfade(
                 "JP",2026,7,1),1e-6,"NORMAL_DAY ornamen off");
-            eq("Obon",LiveLogic.eventOverridePreset("JP","MAJOR"),
-                "preset Major Jepang Obon");
+            eq(null,LiveLogic.eventOverridePreset("JP","MAJOR"),
+                "preset Major kunci lama tidak aktif");
             eq("Dongji",LiveLogic.eventOverridePreset("KR","MINOR"),
                 "preset Minor Korea Dongji");
             eq(null,LiveLogic.eventOverridePreset("KR","OFF"),
@@ -2169,7 +2051,7 @@ public final class LiveLogicTest {
                 "eventoverride","OFF",ss,null),
                 "chip override event ter-highlight benar");
         }
-        {   // v4.0.21 lampion dahan sakura kembali
+        {   // v4.0.21 lampion dahan bunga ceri kembali
             isTrue(LiveLogic.branchLanternMode("Seollal")
                 &&LiveLogic.branchLanternMode("Buddha")
                 &&LiveLogic.branchLanternMode("Chuseok")
@@ -2197,7 +2079,7 @@ public final class LiveLogicTest {
                 "sceneContext target doy membungkus tahun baru");
             // decode korup ditolak/dijepit
             String good=new LiveState(2,12.5,40,10,20,30,8,270,15,
-                55,3,20,2,42,51,0.4,0.0f,-1,430,1050,true,
+                55,3,20,2,42,51,0.4,-1,430,1050,true,
                 36.97,127.54,"Daeso","KR","KAL901",90f,10000f,
                 now422-600000,now422-600000,"Open-Meteo").encode();
             isTrue(LiveState.decode(good.replace("lat=36.97","lat=NaN"))==null,
@@ -2304,7 +2186,7 @@ public final class LiveLogicTest {
                     &&LiveLogic.celestialSeparationDeg(
                         Double.POSITIVE_INFINITY,0,0,0)==180.0
                     &&LiveLogic.dayOfWeek(2026,13,1)==-1
-                    &&!LiveLogic.isNthMonday(2026,13,5,13,1),
+                    &&LiveLogic.dayOfWeek(2026,2,0)==-1,
                 "NaN/Infinity/tanggal mustahil aman");
             // forecast baris rusak di tengah tetap interpolasi
             double[] fcBad=LiveLogic.forecastAt(
@@ -2326,10 +2208,9 @@ public final class LiveLogicTest {
                     &&Double.isFinite(nanCtx.sunset),
                 "sceneContext NaN jam/zona aman");
             // kode adapter tambahan
-            isTrue(LiveLogic.weatherApiCodeToWmo(1249)==66
-                    &&LiveLogic.noaaTextToWmo("Sleet")==66
+            isTrue(LiveLogic.noaaTextToWmo("Sleet")==66
                     &&LiveLogic.simWindKmhForCode420(86)==17,
-                "adapter sleet + angin salju showers");
+                "NOAA sleet + angin salju showers");
         }
         // v4.0.25 audit berkedip: target celestial/lampu/
         // hwangsa lereng kontinu, bukan tebing biner
@@ -2357,7 +2238,7 @@ public final class LiveLogicTest {
                     &&smGap425.cloudCover<0.95f,
                 "smoother gap besar mengejar bertahap tidak snap");
         }
-        // v4.0.25 preset hari libur: semua chip Korea+Jepang
+        // v4.0.25 preset hari libur Korea; preset lama ditolak
         // punya scene/musim/bulan/jam/angin/cuaca otomatis
         {
             String[] kr={"Malam Tahun Baru","Tahun Baru","Seollal",
@@ -2383,16 +2264,11 @@ public final class LiveLogicTest {
                     &&hp.hour>=0&&hp.hour<24
                     &&(hp.wind==2||hp.wind==14||hp.wind==30)
                     &&hp.weather!=-999&&hp.cloud>=0; }
-            for(String h:jp){ LiveLogic.HolidayPreset hp=
-                LiveLogic.holidayPreset(h);
-                all&=hp!=null&&"JP".equals(hp.country)
-                    &&hp.month>=1&&hp.month<=12
-                    &&hp.hour>=0&&hp.hour<24
-                    &&(hp.wind==2||hp.wind==14||hp.wind==30)
-                    &&hp.weather!=-999&&hp.cloud>=0; }
+            for(String h:jp)
+                all&=LiveLogic.holidayPreset(h)==null;
             isTrue(all&&LiveLogic.holidayPreset(null)==null
                 &&LiveLogic.holidayPreset("Bukan Libur")==null,
-                "preset hari libur KR+JP lengkap scene/musim/jam/angin");
+                "preset Korea lengkap, preset lama null");
             LiveLogic.HolidayPreset anak=
                 LiveLogic.holidayPreset("Hari Anak");
             LiveLogic.HolidayPreset gwang=
@@ -2594,7 +2470,7 @@ public final class LiveLogicTest {
         isTrue(LiveLogic.sceneChipSelected429("KR","KR"),
             "chip Korea terpilih terkunci");
         isTrue(!LiveLogic.sceneChipSelected429("KR","JP"),
-            "chip Jepang tidak terpilih");
+            "chip lama tidak terpilih");
         eq(0xFFFFC978,LiveLogic.weatherAccent429(0),"aksen cerah emas");
         eq(0xFF7FC4E8,LiveLogic.weatherAccent429(61),"aksen hujan biru");
         // v4.0.31 Mercusuar Indonesia tropis + lampu minyak
@@ -2755,15 +2631,16 @@ public final class LiveLogicTest {
         isTrue("rainy".equals(LiveLogic.normalizeSeasonForScene440("OTHER","winter"))
             &&"dry".equals(LiveLogic.normalizeSeasonForScene440("OTHER","autumn"))
             &&"spring".equals(LiveLogic.normalizeSeasonForScene440("KR","spring"))
-            &&"summer".equals(LiveLogic.normalizeSeasonForScene440("JP","rainy")),
+            &&"rainy".equals(LiveLogic.normalizeSeasonForScene440("JP","winter")),
             "chip musim dinormalkan per scene");
         isTrue(LiveLogic.simCallsign440("OTHER",0).startsWith("GIA")
-            &&LiveLogic.simCallsign440("JP",0).startsWith("JAL")
+            &&LiveLogic.simCallsign440("JP",0).startsWith("GIA")
             &&LiveLogic.simCallsign440("KR",0).startsWith("KAL")
             &&!LiveLogic.callsignAllowed440("OTHER","JAL516")
             &&!LiveLogic.callsignAllowed440("OTHER","KAL901")
             &&LiveLogic.callsignAllowed440("OTHER","GIA401")
-            &&LiveLogic.callsignAllowed440("JP","JAL516")
+            &&!LiveLogic.callsignAllowed440("JP","JAL516")
+            &&LiveLogic.callsignAllowed440("JP","GIA401")
             &&!LiveLogic.callsignAllowed440("KR","JAL516"),
             "callsign mengikuti negara lanskap");
         float[] gCir=LiveLogic.cloudGenus440(0.7f,0.1f,0.05f,0.25f,1,0f,0f,0f,0.5f);
@@ -2868,6 +2745,16 @@ public final class LiveLogicTest {
             &&LiveLogic.meteorSparkleCount443(26,1f)==9
             &&LiveLogic.meteorSparkleCount443(26,Float.NaN)==26,
             "battery saver mengurangi sparkle meteor saja");
+        // v4.0.46 haze puncak profil lonceng: alpha nol
+        // di kedua ujung band (tidak ada tepi horizontal
+        // di horizon), puncak di tengah <= cap 0,22
+        int[] bell446=LiveLogic.alphaProfile438(0xFFB9CBD2,
+            (int)(255*LiveLogic.crestHaze443(1f,1f,1f)),33,1);
+        isTrue((bell446[0]>>>24)==0
+            &&(bell446[bell446.length-1]>>>24)==0
+            &&(bell446[bell446.length/2]>>>24)>40
+            &&(bell446[bell446.length/2]>>>24)<=56,
+            "haze puncak lonceng nol di tepi horizon");
         isTrue(LiveLogic.wispEdgeFade444(0f)==0f
             &&LiveLogic.wispEdgeFade444(1f)==0f
             &&LiveLogic.wispEdgeFade444(0.5f)==1f
@@ -2875,6 +2762,163 @@ public final class LiveLogicTest {
             &&LiveLogic.wispEdgeFade444(0.125f)<0.6f
             &&LiveLogic.wispEdgeFade444(Float.NaN)==0f,
             "feather tepi sprite wisp nol di ujung penuh di tengah");
+        // v4.0.45 ekspansi vektor bucket menuju ~1 GB
+        isTrue(LiveLogic.hourBucket445(0.0)==0
+            &&LiveLogic.hourBucket445(23.99)==23
+            &&LiveLogic.hourBucket445(24.5)==0
+            &&LiveLogic.hourBucket445(-1.5)==22
+            &&LiveLogic.hourBucket445(Double.NaN)==12,
+            "bucket jam ekspansi membungkus 24 jam");
+        isTrue(LiveLogic.weatherBucket445(0)==0
+            &&LiveLogic.weatherBucket445(2)==1
+            &&LiveLogic.weatherBucket445(3)==2
+            &&LiveLogic.weatherBucket445(45)==3
+            &&LiveLogic.weatherBucket445(53)==4
+            &&LiveLogic.weatherBucket445(63)==5
+            &&LiveLogic.weatherBucket445(73)==6
+            &&LiveLogic.weatherBucket445(95)==7,
+            "bucket cuaca ekspansi dari kode WMO");
+        isTrue(LiveLogic.windBucket445(0f)==0
+            &&LiveLogic.windBucket445(0.3f)==1
+            &&LiveLogic.windBucket445(0.6f)==2
+            &&LiveLogic.windBucket445(1f)==3
+            &&LiveLogic.windBucket445(Float.NaN)==0
+            &&LiveLogic.moonBucket445(0.0)==0
+            &&LiveLogic.moonBucket445(0.5)==4
+            &&LiveLogic.moonBucket445(0.99)==7,
+            "bucket angin + fase bulan ekspansi");
+        isTrue(LiveLogic.eventBucket445(null)==-1
+            &&LiveLogic.eventBucket445("")==-1
+            &&LiveLogic.eventBucket445("Gwangbokjeol")==1
+            &&LiveLogic.eventBucket445("Hari Suci Nyepi")==4
+            &&LiveLogic.eventBucket445("Hari Raya Natal")==3
+            &&LiveLogic.eventBucket445("Chuseok")==6
+            &&LiveLogic.eventBucket445("Tahun Baru Masehi")==7
+            &&LiveLogic.eventBucket445("Seollal")==0,
+            "bucket motif hari besar ekspansi");
+        long ek1=LiveLogic.expansionCacheKey445(1,1080,2400,10,2,0,1,6,4,2);
+        isTrue(ek1!=LiveLogic.expansionCacheKey445(1,1080,2400,10,3,0,1,6,4,2)
+            &&ek1!=LiveLogic.expansionCacheKey445(1,1080,2400,10,2,0,1,6,4,3)
+            &&ek1==LiveLogic.expansionCacheKey445(1,1080,2400,10,2,0,1,6,4,2),
+            "kunci cache ekspansi lengkap + qualityTier");
+        isTrue(LiveLogic.dekadBucket445(1)==0
+            &&LiveLogic.dekadBucket445(100)==9
+            &&LiveLogic.dekadBucket445(365)==35
+            &&LiveLogic.dekadBucket445(999)==35,
+            "bucket dekad fenologi ekspansi");
+        // v4.0.47 flicker/dim/freeze/penghemat baterai
+        isTrue(LiveLogic.plateFade447(-1)==1f
+            &&LiveLogic.plateFade447(0)==0f
+            &&LiveLogic.plateFade447(350)>0.4f
+            &&LiveLogic.plateFade447(350)<0.6f
+            &&LiveLogic.plateFade447(700)==1f
+            &&LiveLogic.plateFade447(5000)==1f,
+            "plate decode async fade-in 700ms bukan pop");
+        isTrue(LiveLogic.saverSmooth447(-1f,0.55f,16)==0.55f
+            &&LiveLogic.saverSmooth447(0f,0.55f,16)<0.02f
+            &&LiveLogic.saverSmooth447(0f,0.55f,2000)>0.4f
+            &&LiveLogic.saverSmooth447(0.55f,0f,16)>0.53f,
+            "saver dihaluskan tau 1,2dtk anti dim melangkah");
+        isTrue(LiveLogic.frameTargetSaver447(1f,true,16666667L)
+                ==33333333L
+            &&LiveLogic.frameTargetSaver447(0.9f,false,16666667L)
+                ==33333333L
+            &&LiveLogic.frameTargetSaver447(0f,false,16666667L)
+                ==16666667L
+            &&LiveLogic.frameTargetSaver447(0f,false,0)
+                ==16666667L,
+            "saver min 30fps rata tidak pernah 15fps");
+        isTrue(LiveLogic.windBucketHyst447(-1,0.3f)==1
+            &&LiveLogic.windBucketHyst447(1,0.47f)==1
+            &&LiveLogic.windBucketHyst447(1,0.51f)==2
+            &&LiveLogic.windBucketHyst447(2,0.42f)==2
+            &&LiveLogic.windBucketHyst447(2,0.39f)==1
+            &&LiveLogic.windBucketHyst447(0,0.20f)==0
+            &&LiveLogic.windBucketHyst447(0,0.24f)==1,
+            "bucket angin hysteresis anti plate bolak-balik");
+        isTrue(LiveLogic.genusPlateHyst447(-1,0f,0f,0.5f)==2
+            &&LiveLogic.genusPlateHyst447(2,0f,0f,0.37f)==2
+            &&LiveLogic.genusPlateHyst447(2,0f,0f,0.30f)==1
+            &&LiveLogic.genusPlateHyst447(1,0f,0f,0.43f)==1
+            &&LiveLogic.genusPlateHyst447(1,0f,0f,0.50f)==2
+            &&LiveLogic.genusPlateHyst447(3,0f,0f,0.65f)==3
+            &&LiveLogic.genusPlateHyst447(4,0.22f,0f,0.9f)==4
+            &&LiveLogic.genusPlateHyst447(0,0.30f,0f,0.9f)==4,
+            "genus awan hysteresis anti plate bolak-balik");
+        isTrue(LiveLogic.plateCacheCount447(0f)==26
+            &&LiveLogic.plateCacheCount447(0.9f)==20
+            &&LiveLogic.plateCacheBytes447(0f)
+                >LiveLogic.plateCacheBytes447(0.9f)
+            &&LiveLogic.saverSecondaryAlpha447(0f)==1f
+            &&LiveLogic.saverSecondaryAlpha447(0.3f)==1f
+            &&LiveLogic.saverSecondaryAlpha447(0.45f)==0f
+            &&LiveLogic.saverSecondaryAlpha447(0.375f)>0.4f
+            &&LiveLogic.saverSecondaryAlpha447(0.375f)<0.6f,
+            "cap cache plate + alpha sekunder saver");
+        isTrue(LiveLogic.drawEmaUpdate(10,10000)<13,
+            "EMA clamp 40ms frame macet tidak meracuni pacing");
+        // v4.0.48 migrasi penghapusan scene/tanggalan lama
+        {
+            LiveState legacy=new LiveState(2,12.5,40,10,20,30,8.0,270.0,
+                14.0,65,4.0,18.0,3.0,42,55,0.0,45,425,1010,true,
+                35.68,139.69,"Lokasi lama","OTHER","JAL516",90f,10000f,
+                now-5*60000L,now-10*60000L,"Open-Meteo");
+            String legacyText=legacy.encode()
+                .replace("countryKey=OTHER","countryKey=JP")
+                .replace("minRain=45","kasagumo=0.8\nminRain=45");
+            LiveState migrated=LiveState.decode(legacyText);
+            isTrue(migrated!=null&&"OTHER".equals(migrated.countryKey)
+                &&!legacy.encode().contains("kasagumo="),
+                "snapshot lama JP+kasagumo terbaca Mercusuar");
+            isTrue(LiveLogic.eventBucket445("Shogatsu")!=7
+                &&LiveLogic.eventBucket445("Hanami")!=2
+                &&LiveLogic.eventBucket445("Kembang api")==5
+                &&LiveLogic.eventBucket445("Fireworks")==5,
+                "bucket motif lama dibuang, kembang api tetap");
+            LiveLogic.SimState chip=new LiveLogic.SimState();
+            chip.weather=2; chip.cloud=40; chip.afterRain=true;
+            isTrue(LiveLogic.simChipSelected(
+                    "weather","2:40:18:1",chip,null)
+                &&!LiveLogic.simChipSelected(
+                    "holidayJP","JP:Obon",chip,null),
+                "chip cuaca lama tidak menghidupkan scene lama");
+        }
+        // v4.0.49 mask feather plate anti semu kotak
+        isTrue(LiveLogic.plateMaskKind449(
+                "detail437/korea-winter-mid.webp")==1
+            &&LiveLogic.plateMaskKind449(
+                "detail445/mercusuar-hour19-fg.webp")==2
+            &&LiveLogic.plateMaskKind449(
+                "detail445/cloud-cirrus-night.webp")==3
+            &&LiveLogic.plateMaskKind449(
+                "detail445/sky-moon4.webp")==3
+            &&LiveLogic.plateMaskKind449("sprites/magpie.png")==0,
+            "kelas mask plate 449");
+        isTrue(LiveLogic.plateMask449(1,0.63f,0.36f)==0f
+            &&LiveLogic.plateMask449(1,0.23f,0.69f)==0f
+            &&LiveLogic.plateMask449(1,0.20f,0.30f)==1f
+            &&LiveLogic.plateMask449(1,0.20f,0.90f)==1f,
+            "mask Korea nol di landmark, penuh di luar");
+        {
+            float near449=LiveLogic.plateMask449(1,0.23f,0.572f);
+            float mid449=LiveLogic.plateMask449(1,0.23f,0.564f);
+            float far449=LiveLogic.plateMask449(1,0.23f,0.548f);
+            isTrue(near449>0f&&near449<mid449&&mid449<far449&&far449==1f
+                &&mid449>0.4f&&mid449<0.6f,
+                "feather Korea naik smoothstep, bukan tepi keras");
+        }
+        isTrue(LiveLogic.plateMask449(2,0.50f,0.40f)==0f
+            &&LiveLogic.plateMask449(2,0.58f,0.66f)==0f
+            &&LiveLogic.plateMask449(2,0.20f,0.90f)==1f
+            &&LiveLogic.plateMask449(2,0.20f,0.60f)>0f
+            &&LiveLogic.plateMask449(2,0.20f,0.60f)<1f,
+            "mask Mercusuar daratan+landmark feather");
+        isTrue(LiveLogic.plateMask449(3,0f,0.5f)==0f
+            &&LiveLogic.plateMask449(3,0.5f,0f)==0f
+            &&LiveLogic.plateMask449(3,1f,0.5f)==0f
+            &&LiveLogic.plateMask449(3,0.5f,0.5f)==1f
+            &&LiveLogic.plateMask449(0,0f,0f)==1f,
+            "mask langit nol di semua tepi bitmap");
         System.out.println("Uji LiveLogic/LiveState: "+checks+" pemeriksaan, "
             +failures+" gagal");
         if(failures>0)System.exit(1);

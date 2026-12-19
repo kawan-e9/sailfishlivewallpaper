@@ -1,104 +1,42 @@
-Lisensi aset vektor Sailfish Live Wallpaper v3.0.8
-==================================================
+Lisensi aset vektor Living Geographic Ambience
+===============================================
 
 CC0 / Public Domain (FreeSVG & OpenClipart) — bebas dipakai, diubah,
 dan disebarluaskan, termasuk komersial, tanpa atribusi wajib:
-- Ranting sakura: "Blossoming Branch Silhouette"
+- Ranting bunga ceri: "Blossoming Branch Silhouette"
   https://freesvg.org/blossoming-branch-silhouette
-- Tokyo Skytree: "Tokyo Skytree Tower Silhouette" oleh Tokyoship
-  https://freesvg.org/tokyo-skytree-tower-silhouette
-- Torii: "Torii - Shinto gate vector image"
-  https://freesvg.org/torii-shinto-gate-vector-image
 - Magpie: "Magpie I"
   https://freesvg.org/magpie-i
-- Bangau: "Four Flying Bird Silhouettes Set" oleh Rajesh Misra
-  https://freesvg.org/four-flying-bird-silhouettes-set
 - Mercusuar: "Striped Lighthouse and Red Cottage on Rocky Shore"
   (menaranya saja yang dipakai)
   https://freesvg.org/striped-lighthouse-and-red-cottage-on-rocky-shore
 - Camar: Seagull (OpenClipart #272777)
 - Kapal layar: Sailboat oleh floEdelmann (OpenClipart #226919)
-- Kuntum sakura: Sakura oleh chikiyo/oksmith (OpenClipart #139843)
-- Lentera batu (toro): "Asian Stone Lantern" oleh j4p4n (OpenClipart,
-  dari buku Jepang domain publik lama)
-  https://clipart.free/clipart/asian-stone-lantern-327218/
+- Kuntum bunga ceri: OpenClipart #139843
+- Ranting daun hijau musim panas Korea: "Branch And Green Leaves"
+  oleh GDJ, CC0 (OpenClipart via Clipart.Free).
 
-MIT License — Fluent Emoji oleh Microsoft
-(https://github.com/microsoft/fluentui-emoji):
-- Gunung Fuji / Mount Fuji (Flat) — Tokyo Tower digambar ulang sendiri sejak v3.0.0
-  Izin diberikan untuk memakai, menyalin, mengubah, dan menyebarluaskan
-  perangkat lunak/aset ini, dengan syarat pemberitahuan hak cipta dan
-  izin ini disertakan. Disediakan "sebagaimana adanya" tanpa jaminan.
-
-Namsan Tower, lanskap Korea, dan seluruh animasi/efek live digambar
-sendiri untuk Sailfish Live Wallpaper.
-Warna aset disesuaikan ke palet Sailfish; bentuk asli dipertahankan.
+Namsan Tower, lanskap Korea, lanskap Mercusuar, dan seluruh
+animasi/efek live digambar sendiri untuk Living Geographic
+Ambience. Warna aset disesuaikan ke palet aplikasi; bentuk asli
+aset CC0 dipertahankan.
 
 CC0 1.0 Universal — referensi foto Bukhansan oleh Jo Hanshin
-(Wikimedia Commons): Insubong Peak / Baegundae Terrace / Bukhansan
-Spring in Korea. Siluet tiga puncak granit (Insubong, Baegundae,
-Mangyeongdae) untuk bukit Korea dan punggungan mercusuar digambar
-ulang sendiri dari referensi tersebut, bukan menyalin foto.
-Lentera toro flat digambar ulang dari "Asian Stone Lantern" CC0
-j4p4n/OpenClipart di atas.
+(Wikimedia Commons): Insubong Peak / Baegundae Terrace /
+Bukhansan Spring in Korea. Siluet tiga puncak granit (Insubong,
+Baegundae, Mangyeongdae) untuk bukit Korea dan punggungan
+mercusuar digambar ulang sendiri dari referensi tersebut, bukan
+menyalin foto.
 
-Sprite pohon musiman Jepang (tree-spring/summer/autumn/winter),
-lereng Fuji satu warna, dan tepi danau v3.0.4 digambar sendiri.
-Sakura merah muda statis lama sudah dihapus dari JP.webp agar
-tidak mekar di musim dingin.
-
-v3.0.5 aset jadi lisensi terbuka:
-- Gunung Fuji: Twemoji "mount fuji" oleh Twitter, Inc. and contributors,
-  CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), warna disesuaikan.
-- Torii: "Torii - Shinto gate vector image" CC0 (FreeSVG/OpenClipart)
-  https://freesvg.org/torii-shinto-gate-vector-image
-- Lentera batu kanan/kiri: "Japanese Stone Lantern Toro" CC0 (FreeSVG)
-  https://freesvg.org/japanese-stone-lantern-toro
-- Tokyo Tower: Fluent Emoji Flat oleh Microsoft Corporation, MIT.
-- Ranting daun hijau musim panas Korea: "Branch And Green Leaves" oleh GDJ,
-  CC0 (OpenClipart via Clipart.Free).
-- Bangau Jepang: "Flying Stork With Cloud-Shaped Wings Line Art" CC0
-  (FreeSVG) https://freesvg.org/flying-stork-with-cloud-shaped-wings-line-art
-
-v3.0.6 Tokyo Skytree utuh:
-- "Tokyo Skytree Tower Silhouette" oleh Tokyoship, CC0/Public Domain
-  (FreeSVG #145071) https://freesvg.org/tokyo-skytree-tower-silhouette
-  Dirender utuh dari ujung antena sampai kaki di tepi danau
-  (sebelumnya terpotong di tengah), warna biru-abu Sailfish.
-
-v3.0.7 perubahan aset:
-- Tokyo Tower, Tokyo Skytree, dan bangau Jepang DIHAPUS dari adegan
-  Jepang (asetnya tidak lagi terpasang). Sisa Gunung Fuji utuh
-  (digambar sendiri mengacu Twemoji CC BY 4.0 di atas), torii,
-  pohon sakura musiman, danau, lentera batu.
-- Bangau diganti kawanan blekok/kuntul: frame kepakan
-  blekok-fly-0..5 digambar sendiri.
-- Magpie Korea: frame kepakan magpie-fly-0..5 digambar sendiri
-  mengacu sprite magpie CC0; hinggap di ranting memakai sprite CC0.
-- Dahan Korea satu pohon sakura yang sama semua musim digambar
-  sendiri (semi berbunga, panas berdaun hijau, gugur jarang,
-  dingin gundul bersalju).
-- Bukhansan tiga puncak granit dan Namsan Tower digambar ulang
-  sendiri mengacu referensi foto CC0 di atas.
-- Gunung mercusuar siluet Hallasan ala Jeju digambar sendiri.
-- Ikon pesawat bervariasi digambar sendiri di renderer.
-
-v3.0.8 perubahan aset:
-- Namsan Tower dan Gunung Fuji memakai bentuk seperti referensi
-  gambar Wahyu (gaya v2.9.9): Namsan ramping dek emas lattice merah
-  pendek antena merah-putih; Fuji biru-abu dua warna tudung salju
-  mengikuti puncak. Menara Jepang tetap dihapus.
-- Lampu tradisional Jepang tinggal satu di kanan bawah; lentera
-  kecil dekat torii dihapus.
-- Pesawat ikon CC0 lama (plane-jet/jumbo/small) sudah tidak
-  dipakai sejak pesawat flat Sailfish digambar renderer;
-  v3.8.0 audit membuang 3 sprite itu dari APK.
-- Magpie mengepak (magpie-fly-0..5), kawanan blekok
-  (blekok-fly-0..5), dan satu pohon sakura Korea semua musim
-  dipertahankan dari v3.0.7.
+Magpie mengepak (magpie-fly-0..11) digambar sendiri mengacu
+sprite magpie CC0; hinggap di ranting memakai sprite CC0.
+Dahan Korea satu pohon bunga ceri yang sama semua musim digambar
+sendiri (semi berbunga, panas berdaun hijau, gugur jarang,
+dingin gundul).
 
 v4.0.21 Sinterklas lisensi terbuka:
-- "Happy Santa in Sleigh Pulled by Three Reindeer" CC0/Public Domain
-  (FreeSVG #140065) https://freesvg.org/happy-santa-in-sleigh-pulled-by-three-reindeer
-  Dipakai sebagai sprites/santa-sleigh-cc0.png (dibalik arah gerak,
-  warna rusa dihangatkan ke palet Sailfish).
+- "Happy Santa in Sleigh Pulled by Three Reindeer" CC0/Public
+  Domain (FreeSVG #140065)
+  https://freesvg.org/happy-santa-in-sleigh-pulled-by-three-reindeer
+  Dipakai sebagai sprites/santa-sleigh-cc0.png (dibalik arah
+  gerak, warna rusa dihangatkan ke palet aplikasi).

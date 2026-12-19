@@ -20,6 +20,12 @@ public final class SailfishWallpaperService extends WallpaperService {
         engines.add(e); return e; }
     @Override public void onTrimMemory(int level){
         super.onTrimMemory(level);
+        // v4.0.47 trim ringan (RUNNING_MODERATE ke bawah,
+        // sering dipicu penghemat baterai OriginOS) jangan
+        // membuang cache plate: decode ulang beruntun =
+        // freeze+flicker. Hanya tekanan memori nyata.
+        if(level<ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)
+            return;
         // v4.0.7 recycle bitmap di thread render, jangan
         // balapan dengan frame yang sedang menggambar
         List<SailfishEngine> copy;
@@ -104,6 +110,7 @@ public final class SailfishWallpaperService extends WallpaperService {
         // ditulis onSurfaceCreated (main), dibaca/diubah draw (render)
         private volatile boolean hwCanvasOk=true;
         private volatile int hwNullStreak=0;
+        private volatile long hwRetryAtMs=0;
         private int drawFailStreak=0; // thread render saja
         // v3.7.5 latar joss: visibilitas dan surface dipisah. Dulu
         // onSurfaceDestroyed ikut mengosongkan visible, jadi surface
@@ -218,9 +225,12 @@ public final class SailfishWallpaperService extends WallpaperService {
                 // v4.0.7 pacing adaptif: baterai hemat tetap
                 // membatasi, selain itu 60 fps bila draw muat,
                 // 30 fps RATA bila draw berat berkelanjutan.
-                long targetNs=saver>0.65f?66_666_667L
-                    :saver>0.3f||isPowerSave(frameTimeNs)
-                    ?33_333_333L:adaptiveTargetNs;
+                // v4.0.47 saver tidak pernah 15 fps (patah
+                // terasa flicker/dim); hemat dari tier
+                // kualitas renderer, frame tetap 30 rata
+                long targetNs=LiveLogic.frameTargetSaver447(
+                    saver,isPowerSave(frameTimeNs),
+                    adaptiveTargetNs);
                 // v3.8.7 accumulator deadline: rata 60 fps di layar
                 // 60/90/120/144/165 Hz (dulu 90 Hz -> 45 fps patah,
                 // 144 Hz -> ~72 fps boros baterai).
@@ -242,7 +252,9 @@ public final class SailfishWallpaperService extends WallpaperService {
                     if(nextTarget!=adaptiveTargetNs){
                         adaptiveTargetNs=nextTarget;
                         adaptiveSinceNs=frameTimeNs;
-                        nextDrawNs=frameTimeNs+nextTarget;
+                        // v4.0.47 deadline TIDAK direset:
+                        // reset fase = satu interval anomali
+                        // (judder) tiap transisi 60<->30
                     }
                     if(nowMs-lastRefreshCheck>=60_000L){
                         lastRefreshCheck=nowMs;
@@ -439,6 +451,10 @@ public final class SailfishWallpaperService extends WallpaperService {
                 // sedangkan pratinjau aplikasi sudah GPU.
                 // minSdk 26 = lockHardwareCanvas tersedia;
                 // gagal sekali -> fallback software permanen.
+                if(!hwCanvasOk&&hwRetryAtMs>0
+                        &&System.currentTimeMillis()>=hwRetryAtMs){
+                    hwCanvasOk=true; hwNullStreak=0; hwRetryAtMs=0;
+                }
                 if(hwCanvasOk){
                     try{ c=holder.lockHardwareCanvas(); }
                     catch(Throwable t){ hwCanvasOk=false; c=null; }
@@ -449,8 +465,16 @@ public final class SailfishWallpaperService extends WallpaperService {
                     // Lewati frame; 3x beruntun baru fallback
                     // software permanen.
                     if(c==null&&hwCanvasOk){
-                        if(++hwNullStreak<3)return;
+                        // v4.0.47 transisi surface/saver bisa
+                        // null beberapa frame; 10x beruntun
+                        // baru fallback, dan fallback tidak
+                        // permanen (retry hardware 30 dtk lagi,
+                        // jalur software full-scene = lambat+
+                        // beda warna terasa dim permanen)
+                        if(++hwNullStreak<10)return;
                         hwCanvasOk=false;
+                        hwRetryAtMs=System.currentTimeMillis()
+                            +30_000L;
                     }else hwNullStreak=0;
                 }
                 if(c==null)c=holder.lockCanvas();
@@ -462,17 +486,12 @@ public final class SailfishWallpaperService extends WallpaperService {
                     Weather.place(SailfishWallpaperService.this),0.5f,null,false,Weather.mode(SailfishWallpaperService.this));
                 drawFailStreak=0;
             }catch(Throwable ignored){
-                // Frame gagal sesekali: unlock apa adanya, frame
-                // berikutnya (16 mdtk) menggambar utuh lagi.
-                // Menutupnya warna gelap penuh justru kedip
-                // (flicker) yang terlihat. Hanya kegagalan
-                // beruntun yang ditutup warna langit stabil.
-                if(c!=null&&++drawFailStreak>=3)try{
-                    android.graphics.Paint fp=
-                        new android.graphics.Paint();
-                    fp.setColor(0xFF1D3464);
-                    c.drawRect(0,0,c.getWidth(),c.getHeight(),fp);
-                }catch(Throwable ignored2){}
+                // v4.0.47 frame gagal TIDAK ditutup warna gelap
+                // penuh: sapuan biru gelap satu frame persis
+                // flicker+dim yang dilaporkan Wahyu. Frame
+                // parsial diposting apa adanya, frame berikut
+                // menggambar utuh lagi.
+                drawFailStreak++;
             }
             finally{ if(c!=null)try{holder.unlockCanvasAndPost(c);}catch(Throwable ignored){} }
         }
