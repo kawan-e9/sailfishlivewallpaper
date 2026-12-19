@@ -5107,8 +5107,25 @@ public final class LiveLogic {
      *  kualitas plate/partikel, bukan memotong frame. */
     public static long frameTargetSaver447(float saver,
             boolean powerSave,long adaptiveNs){
-        if(powerSave||saver>0.3f)return 33_333_333L;
-        return adaptiveNs>0?adaptiveNs:16_666_667L;
+        // v4.0.50: SELALU 30 fps rata. Laporan Wahyu sesudah
+        // v4.0.49 (file gede): flicker + ngedim. Tumpukan
+        // 10-14 plate full-screen alpha-blend tiap frame di
+        // 60 fps = fill-rate GPU dobel, panas/throttle, lalu
+        // pacing adaptif loncat 60<->30 = terang-gerak tidak
+        // rata terasa flicker/dim. 30 rata memotong beban
+        // separuh dan menghilangkan transisi pacing total;
+        // gerak wallpaper (magpie/meteor/awan) tetap halus
+        // karena deltaTime ter-clamp dan easing kontinu.
+        return 33_333_333L;
+    }
+    /** v4.0.50 fade-in plate HANYA pertama kali plate itu
+     *  pernah tampil. Dulu tiap plate ter-evict lalu decode
+     *  ulang, fade 700 ms berulang = denyut terang-redup
+     *  (flicker/dim) padahal bucket tidak berubah. */
+    public static float plateFade450(long ageMs,
+            boolean seenBefore){
+        if(seenBefore)return 1f;
+        return plateFade447(ageMs);
     }
     /** Bucket angin dengan hysteresis +-0,05: angin yang
      *  berayun di batas bucket tidak mengganti plate
@@ -5149,7 +5166,7 @@ public final class LiveLogic {
      *  thrash. Saver: 20/40 MiB, set per frame juga
      *  dikurangi tier kualitas jadi tetap muat. */
     public static int plateCacheCount447(float saver){
-        return saver>0.5f?20:26;
+        return saver>0.5f?24:32;
     }
     public static long plateCacheBytes447(float saver){
         return (saver>0.5f?40L:52L)*1024L*1024L;
@@ -5243,4 +5260,79 @@ public final class LiveLogic {
         }
         return 1f;
     }
+    // ===== v4.0.51 langit gradien + pesawat 60 fps aman =====
+    // Wahyu menerima v4.0.50 ~188 MB (Opsi A) dengan kompromi
+    // Opsi C: layer langit/gradien tidak dikompres agresif.
+    // 38 plate langit (sky-moon + cloud genus detail445/437)
+    // di-encode ulang dari asli 2160 lossless ke 1080 q95
+    // alpha_quality 100 (plate daratan tetap q88): total aset
+    // 186,3 -> 192,4 MB, tetap di bawah 200 MB. Gradasi langit
+    // kode tetap 129 stop kubik + deband noise statis.
+    /** Target frame v4.0.51: dasar aman 30 fps rata, naik
+     *  60 fps hanya bila terbukti muat (draw EMA < 7 ms
+     *  berkelanjutan 6 dtk, saver rendah, bukan power-save,
+     *  thermal di bawah MODERATE). Turun halus ke 30 bila
+     *  power-save / saver >= 0,45 / thermal >= SEVERE /
+     *  draw EMA > 14 ms berkelanjutan 2,5 dtk. Hysteresis +
+     *  dwell mencegah bolak-balik 60<->30 (judder/dim);
+     *  deadline pacing tidak direset pemanggil saat transisi.
+     *  thermalStatus = PowerManager THERMAL_STATUS_* (0..6),
+     *  -1 = tidak diketahui (dianggap aman). */
+    public static long frameTarget451(long currentNs,float saver,
+            boolean powerSave,int thermalStatus,double drawEmaMs,
+            long dwellMs){
+        final long T60=16_666_667L, T30=33_333_333L;
+        float sv=Float.isNaN(saver)?0f
+            :Math.max(0f,Math.min(1f,saver));
+        boolean hardLimit=powerSave||sv>=0.45f||thermalStatus>=3;
+        if(hardLimit)return T30;
+        boolean at60=currentNs>0&&currentNs<=T60;
+        if(at60){
+            // bertahan di 60 selama draw muat; saver menengah
+            // atau thermal MODERATE menurunkan sesudah dwell
+            if(drawEmaMs>14.0&&dwellMs>=2500)return T30;
+            if((sv>=0.30f||thermalStatus==2)&&dwellMs>=2500)
+                return T30;
+            return T60;
+        }
+        // dari 30: naik hanya bila jelas longgar + stabil lama
+        if(sv<0.30f&&thermalStatus<2&&drawEmaMs>0
+                &&drawEmaMs<7.0&&dwellMs>=6000)return T60;
+        return T30;
+    }
+    /** deltaTime pesawat ter-clamp <= 0,05 dtk: hitch decode
+     *  plate / frame-drop / transisi 60<->30 tidak membuat
+     *  pesawat + contrail teleport; jam mundur = diam. */
+    public static long aircraftDt451(long prevFrameMs,long nowMs){
+        if(prevFrameMs<=0)return 0L;
+        long dt=nowMs-prevFrameMs;
+        if(dt<0)return 0L;
+        return Math.min(50L,dt);
+    }
+    /** Jam pesawat terpisah dari decode/crossfade plate:
+     *  maju sebesar dt ter-clamp tiap frame yang benar-benar
+     *  digambar, jadi kecepatan pesawat sama di 30 maupun
+     *  60 fps dan tidak terpengaruh antrean decode. Resync
+     *  ke waktu dinding bila drift > 2 dtk (tidur/scrub/
+     *  ganti scene) supaya lintasan tetap jujur. */
+    public static long aircraftClock451(long prevClockMs,
+            long prevFrameMs,long nowMs){
+        if(prevClockMs<=0||prevFrameMs<=0)return nowMs;
+        if(Math.abs(nowMs-prevClockMs)>2000L)return nowMs;
+        return prevClockMs+aircraftDt451(prevFrameMs,nowMs);
+    }
+    /** Kunci cache plate langit lengkap: bucket jam, cuaca,
+     *  angin, bulan, skala decode, dan tier kualitas ikut,
+     *  jadi plate langit lama tidak nyangkut/tertukar saat
+     *  scrub jam/cuaca atau tier saver berubah. */
+    public static long skyPlateCacheKey451(int sceneId,int w,int h,
+            int hourBucket,int weatherBucket,int windBucket,
+            int moonBucket,int scaleBucket,int qualityTier){
+        long k=1469598103934665603L;
+        int[] v={sceneId,w,h,hourBucket,weatherBucket,windBucket,
+            moonBucket,scaleBucket,qualityTier};
+        for(int x:v){ k^=(x&0xffffffffL); k*=1099511628211L; }
+        return k;
+    }
+
 }

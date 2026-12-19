@@ -1,4 +1,4 @@
-# Handover Living Geographic Ambience v4.0.49
+# Handover Living Geographic Ambience v4.0.51
 
 Dokumen ini diperbarui 2026-12-19 KST atas permintaan Wahyu untuk
 serah-terima pengembangan. Baca dokumen ini dulu, lalu `README.md`
@@ -11,15 +11,18 @@ serah-terima pengembangan. Baca dokumen ini dulu, lalu `README.md`
   Java murni + Canvas, pemakaian pribadi Wahyu (bukan Play Store).
   Nama lama Sailfish tidak lagi dipakai sebagai nama tampil sejak
   v4.0.29.
-- Versi terakhir: **v4.0.49, versionCode 180, versionName 4.0.49**,
-  minSdk 26, targetSdk 34. APK/ZIP sudah dibuat dan dikirim ke Wahyu
-  2026-12-19 atas perintah + persetujuan build eksplisitnya.
-- ZIP v4.0.49: **786.551.092 byte**, SHA256
+- Versi terakhir: **v4.0.51, versionCode 182, versionName 4.0.51**,
+  minSdk 26, targetSdk 34. APK/ZIP dibuat 2026-12-19 atas perintah
+  + persetujuan build eksplisit Wahyu; README/CHANGELOG/index/
+  HANDOVER diperbarui dan diunggah ke GitHub atas perintahnya.
+- ZIP v4.0.51: **219.770.810 byte** (~210 MiB), SHA256
+  `0ce9521a059a7792b96f4bb381d8d8232aa2534aab40d8debc0982e50579ded5`.
+  Isi 127 file: APK + README + CHANGELOG + 123 preview +
+  `SHA256SUMS.txt` (126 entri, semua cocok).
+- APK v4.0.51: **193.196.948 byte**, SHA256
+  `7083125df01fb1fcab61e91c675f9d5abe44c75953556651855ae4ded8f7e773`.
+- ZIP v4.0.49 sebelumnya: 786.551.092 byte, SHA256
   `226b687b76e569491baf6da73fa9a6ea4e15532ffc203d10a3918e9e770dcb70`.
-  Isi 124 file: APK + README changelog + 121 preview +
-  `SHA256SUMS.txt` (123 entri, semua cocok).
-- APK v4.0.49: **760.292.244 byte**, SHA256
-  `795b1d31034ac54608d6a807ca52ca0730e5e6fbd85f84d285d87e2901ddbff5`.
 - Package APK yang dikirim berdampingan:
   `id.wahyu.sailfishwallpaper.test`, label “Living Geographic
   Ambience” tanpa Tes/Test. Package internal source tetap
@@ -31,15 +34,17 @@ serah-terima pengembangan. Baca dokumen ini dulu, lalu `README.md`
 - Sertifikat APK berdampingan SHA-256:
   `6a0b7b6da99eb84b4fe3aa4859c36ae97ab0a1842daefd765cdb55b5d405553f`.
   Keystore/password tidak pernah masuk GitHub/chat dan jangan diminta.
-- Uji otomatis terakhir: **859 pemeriksaan, 0 gagal**
+- Uji otomatis terakhir: **864 pemeriksaan, 0 gagal**
   (`tests/LiveLogicTest.java`, otomatis di awal `build-apk.sh`).
   Compile semua Java platform-35 COMPILE_OK. Aset **361/361 cocok**
-  manifest, total **759.507.653 byte**.
+  manifest, total **192.412.490 byte** (dikecilkan di v4.0.50,
+  plate langit q95 di v4.0.51; aset asli v4.0.49 utuh di
+  `rollback-v4049-assets` lokal Wahyu/Muse, tidak di GitHub).
 - Repo publik: `kawan-e9/sailfishlivewallpaper`
   (https://github.com/kawan-e9/sailfishlivewallpaper).
 - Branch source terbaru: **`backup-v4.0.11`** (nama branch lama
   dipertahankan). Snapshot handover ini mengunggah file teks terbaru
-  v4.0.49 ke branch itu atas perintah Wahyu 2026-12-19. `main` masih
+  v4.0.51 ke branch itu atas perintah Wahyu 2026-12-19. `main` masih
   source lama + landing GitHub Pages; jangan build dari `main` dan
   jangan push/merge ke `main` tanpa perintah baru Wahyu.
 
@@ -70,7 +75,7 @@ chip cuaca lama tidak menghidupkan Jepang. 162 aset Jepang
 (207.880.114 byte) dibuang; aset turun 523 file/967.391.171 byte
 menjadi 361 file/759.507.653 byte.
 
-## Perubahan terbaru v4.0.45–v4.0.49
+## Perubahan terbaru v4.0.45–v4.0.51
 
 - **v4.0.45 (176)** ekspansi vektor terukur menuju 1 GB:
   +340 plate `detail445` 2160×4800 WebP lossless transparan
@@ -92,6 +97,20 @@ menjadi 361 file/759.507.653 byte.
   saat itu.
 - **v4.0.48 (179)** hapus Jepang total (lihat di atas). APK
   tersendiri tidak dibuat; masuk v4.0.49.
+- **v4.0.50 (181)** aset dikecilkan 759.507.653 -> 186.315.132
+  byte (361 file tetap, plate 1080 q83/q88, kualitas tampil sama
+  karena decode HP 400-512px) + anti flicker/dim: 30 fps rata,
+  fade plate sekali, decode async 2 thread, cache LRU 32.
+  APK tersendiri tidak dibuat; masuk v4.0.51.
+- **v4.0.51 (182)** langit gradien Opsi C + pesawat 60 fps aman:
+  38 plate langit 1080 q95 alpha_quality 100 dari asli 2160
+  lossless (total aset 192.412.490 byte, APK ~193 MB), gradasi
+  129 stop + deband, kunci cache langit lengkap; mode 60 fps
+  naik hanya bila draw EMA < 7 ms berkelanjutan + saver rendah
+  + thermal aman, turun halus ke 30 fps rata saat battery
+  saver/thermal/frame-drop tanpa judder/dim; timing pesawat
+  terpisah dt ter-clamp <= 0,05 dtk, tetap di belakang Namsan.
+  ZIP 219.770.810 byte dibuat atas perintah Wahyu.
 - **v4.0.49 (180)** semu kotak langit + hapus API key:
   clip keras plate `clipOutRect`/`clipRect` dibuang, mask feather
   smoothstep `plateMask449`/`featherRect449` dibakar ke alpha plate
@@ -107,15 +126,16 @@ menjadi 361 file/759.507.653 byte.
 Snapshot GitHub hanya menerima teks UTF-8 (maks 16 MiB), jadi branch
 ini tidak berisi:
 
-1. **361 aset biner** total 759.507.653 byte: plate
-   `detail437/`+`detail445/` 2160×4800 WebP lossless transparan,
-   ambience, landscape/lamps/foreground PNG, sprite. Semua tercatat
+1. **361 aset biner** total 192.412.490 byte: plate
+   `detail437/`+`detail445/` 1080×2400 WebP transparan (daratan
+   q88, 38 plate langit q95), ambience q90, landscape/foreground
+   1440×3200 PNG, sprite. Semua tercatat
    path + ukuran + SHA256 di `ASSETS-MANIFEST.txt`. Untuk build
-   ulang persis, pulihkan `assets/` dari APK/ZIP v4.0.49 yang
+   ulang persis, pulihkan `assets/` dari APK/ZIP v4.0.51 yang
    dipegang Wahyu, lalu cocokkan manifest 361/361. Jangan render
    ulang/mengganti aset sembarangan; plate benar-benar dirender
    renderer dan dipilih dari data asli (jam/cuaca/angin/event/
-   dekad/fase bulan/genus awan), decode on-demand maks 480px,
+   dekad/fase bulan/genus awan), decode on-demand 400-512px,
    cache LRU, bukan padding.
 2. **Keystore + password** — tidak pernah di-push. Tanpa keystore
    persisten yang sama, APK baru tidak bisa menimpa instalasi
@@ -182,17 +202,20 @@ Semua sumber gratis **tanpa API key** sejak v4.0.49:
   Nyepi semua lampu buatan padam dan sorot redup sangat lembut.
 - Aset/file maksimal 1 GB tidak masalah asal vektor kepakai, halus,
   tidak jomplang/tempelan; sisa tidak diisi padding/upscale kosong.
-  Perkaya aset = vektor, bukan rendering model.
+  Perkaya aset = vektor, bukan rendering model. Sesudah v4.0.49
+  terasa flicker/dim karena file gede, Wahyu memilih arah
+  150-200 MB kualitas tampil dipertahankan (v4.0.50-51, ~193 MB);
+  jangan gembungkan lagi tanpa perintah baru.
 
 ## Cara melanjutkan
 
 1. Ambil branch `backup-v4.0.11`; pulihkan aset dari APK/ZIP
-   v4.0.49 dan verifikasi `ASSETS-MANIFEST.txt` 361/361.
+   v4.0.51 dan verifikasi `ASSETS-MANIFEST.txt` 361/361.
 2. Toolchain: Temurin JDK 17, Android build-tools 35, platform
    android-35. `build-apk.sh` membaca `TOOLCHAIN_ROOT` (default
    `~/workspace/.build-kawan` dengan `jdk/`, `bt/android-15/`,
    `plat/android-35/android.jar`).
-3. Revisi apa pun naikkan versionCode di atas 180 dan samakan
+3. Revisi apa pun naikkan versionCode di atas 182 dan samakan
    versionName, judul panel, nama output, README, manifest aset,
    penjaga versi build script. Semua nama komponen manifest harus
    lengkap (komponen relatif pernah menyebabkan crash v4.0.32);
@@ -207,14 +230,16 @@ Semua sumber gratis **tanpa API key** sejak v4.0.49:
 ## Belum terbukti di HP / langkah berikutnya
 
 Preview adalah komposit replika rumus/plate asli, bukan screenshot
-HP. Menunggu hasil cek HP Wahyu untuk v4.0.49, terutama: semu kotak
-langit hilang (siang cerah/berawan/malam bulan/scrub), aplikasi
-tidak mental/crash, flicker/dim/freeze terutama penghemat baterai
-vivo/OriginOS dan Samsung hidup, Jepang benar-benar hilang dan
-switch Korea↔Mercusuar mulus, kartu API key hilang, horizon
-menyatu, gunung 4 musim, pesawat tertutup Namsan, bendera bersih,
-meteor sparkle, HUD bawah, magpie lama, Mercusuar tropis tanpa JAL,
-chip hari besar Indonesia, widget 10 varian.
+HP. Menunggu hasil cek HP Wahyu untuk v4.0.51, terutama:
+flicker/dim/freeze sesudah beberapa menit + penghemat baterai
+vivo/OriginOS dan Samsung hidup, rasa 60 fps dan turunnya ke
+30 fps, semu kotak/banding langit hilang (siang/berawan/malam
+bulan/scrub), aplikasi tidak mental/crash, Jepang benar-benar
+hilang dan switch Korea↔Mercusuar mulus, kartu API key hilang,
+horizon menyatu, gunung 4 musim, pesawat tertutup Namsan dan
+halus saat jam berganti, bendera bersih, meteor sparkle, HUD
+bawah, magpie lama, Mercusuar tropis tanpa JAL, chip hari
+besar Indonesia, widget 10 varian.
 
 Belum dikerjakan: countdown drone Tahun Baru Bahasa Indonesia dan
 drone 17 Agustus Mercusuar. Final package asli tetap ditahan.

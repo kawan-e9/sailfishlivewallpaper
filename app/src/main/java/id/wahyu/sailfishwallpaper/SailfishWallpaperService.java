@@ -105,7 +105,7 @@ public final class SailfishWallpaperService extends WallpaperService {
         }
         // pacing adaptif: EMA waktu draw + target 60/30 rata
         private double drawEmaMs=0;
-        private long adaptiveTargetNs=16_666_667L;
+        private long adaptiveTargetNs=33_333_333L; // v4.0.51 dasar 30
         private long adaptiveSinceNs=0;
         // ditulis onSurfaceCreated (main), dibaca/diubah draw (render)
         private volatile boolean hwCanvasOk=true;
@@ -123,6 +123,10 @@ public final class SailfishWallpaperService extends WallpaperService {
         // jadi hanya satu rantai frame yang pernah hidup.
         private volatile long lastRefreshCheck=0;
         private boolean powerSave=false; private long powerSaveCheckedNs=0;
+        // v4.0.51 thermal status (THERMAL_STATUS_*), dicek
+        // maks 1x/5 dtk seperti power-save; -1 = tidak tahu
+        private int thermalStatus451=-1;
+        private long thermalCheckedNs451=0;
         // konteks perangkat: baterai lemah/hemat saja.
         // Sensor cahaya dibuang v4.0.21 (takut ngedim/flicker).
         private long batteryCheckedNs=0;
@@ -163,7 +167,9 @@ public final class SailfishWallpaperService extends WallpaperService {
                 loopRunning=true;
                 baseFrameNs=0; lastDrawNs=0;
                 nextDrawNs=0; drawEmaMs=0;
-                adaptiveTargetNs=16_666_667L; adaptiveSinceNs=0;
+                // v4.0.51 mulai dari dasar aman 30 fps rata;
+                // naik 60 hanya sesudah draw terbukti muat
+                adaptiveTargetNs=33_333_333L; adaptiveSinceNs=0;
                 choreographer().removeFrameCallback(frameCb);
                 choreographer().postFrameCallback(frameCb);
             });
@@ -228,9 +234,18 @@ public final class SailfishWallpaperService extends WallpaperService {
                 // v4.0.47 saver tidak pernah 15 fps (patah
                 // terasa flicker/dim); hemat dari tier
                 // kualitas renderer, frame tetap 30 rata
-                long targetNs=LiveLogic.frameTargetSaver447(
-                    saver,isPowerSave(frameTimeNs),
-                    adaptiveTargetNs);
+                // v4.0.51: 30 fps rata dasar anti-dim/flicker,
+                // 60 fps hanya bila draw terbukti muat dan
+                // saver/thermal aman; turun halus ke 30 saat
+                // battery saver / thermal / frame-drop, tanpa
+                // reset deadline (tanpa judder/dim melangkah)
+                long dwell451=adaptiveSinceNs==0?0
+                    :(frameTimeNs-adaptiveSinceNs)/1_000_000L;
+                long targetNs=LiveLogic.frameTarget451(
+                    adaptiveTargetNs,saver,
+                    isPowerSave(frameTimeNs),
+                    thermalStatus451(frameTimeNs),drawEmaMs,
+                    dwell451);
                 // v3.8.7 accumulator deadline: rata 60 fps di layar
                 // 60/90/120/144/165 Hz (dulu 90 Hz -> 45 fps patah,
                 // 144 Hz -> ~72 fps boros baterai).
@@ -246,15 +261,13 @@ public final class SailfishWallpaperService extends WallpaperService {
                         /1_000_000.0;
                     drawEmaMs=LiveLogic.drawEmaUpdate(drawEmaMs,drawMs);
                     if(adaptiveSinceNs==0)adaptiveSinceNs=frameTimeNs;
-                    long nextTarget=LiveLogic.adaptiveFrameTargetNs(
-                        adaptiveTargetNs,drawEmaMs,
-                        (frameTimeNs-adaptiveSinceNs)/1_000_000L);
-                    if(nextTarget!=adaptiveTargetNs){
-                        adaptiveTargetNs=nextTarget;
+                    // v4.0.51 target frame ini menjadi target
+                    // adaptif berikutnya; dwell dari perubahan
+                    // terakhir, deadline TIDAK direset (reset
+                    // fase = judder/dim tiap transisi 60<->30)
+                    if(targetNs!=adaptiveTargetNs){
+                        adaptiveTargetNs=targetNs;
                         adaptiveSinceNs=frameTimeNs;
-                        // v4.0.47 deadline TIDAK direset:
-                        // reset fase = satu interval anomali
-                        // (judder) tiap transisi 60<->30
                     }
                     if(nowMs-lastRefreshCheck>=60_000L){
                         lastRefreshCheck=nowMs;
@@ -435,6 +448,25 @@ public final class SailfishWallpaperService extends WallpaperService {
                 powerSave=powerManager!=null&&powerManager.isPowerSaveMode();
             }catch(Throwable t){ powerSave=false; }
             return powerSave;
+        }
+        /** Status thermal perangkat (API 29+), maks 1x/5 dtk.
+         *  Dipakai frameTarget451: SEVERE ke atas = turun
+         *  30 fps rata sebelum throttle memicu flicker/dim. */
+        private int thermalStatus451(long frameTimeNs){
+            if(thermalCheckedNs451!=0
+                    &&frameTimeNs-thermalCheckedNs451
+                        <5_000_000_000L)
+                return thermalStatus451;
+            thermalCheckedNs451=frameTimeNs;
+            try{
+                if(android.os.Build.VERSION.SDK_INT>=29){
+                    if(powerManager==null)powerManager=(PowerManager)
+                        getSystemService(POWER_SERVICE);
+                    thermalStatus451=powerManager==null?-1
+                        :powerManager.getCurrentThermalStatus();
+                }else thermalStatus451=-1;
+            }catch(Throwable t){ thermalStatus451=-1; }
+            return thermalStatus451;
         }
         private void draw(){ draw(System.currentTimeMillis()); }
         private void draw(long now){

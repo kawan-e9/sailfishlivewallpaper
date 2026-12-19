@@ -14,6 +14,65 @@ di aplikasi bisa memutar satu hari, satu tahun musim, sampai ramalan cuaca
 > tetap `id.wahyu.sailfishwallpaper` supaya update menimpa instalasi
 > sebelumnya dan data tidak hilang.
 
+## v4.0.51 — Langit gradien + pesawat 60 fps aman (APK dibuat atas perintah Wahyu)
+
+Wahyu menerima arah v4.0.50 ~188 MB (Opsi A) dengan kompromi
+Opsi C: layer langit/gradien tidak dikompres agresif. 38 plate
+langit (sky-moon + cloud genus detail445/437) di-encode ulang
+dari asli 2160 lossless ke 1080 q95 alpha_quality 100; plate
+daratan tetap q88. Total aset 186.315.132 -> 192.412.490 byte
+(perkiraan APK ~194 MB, tetap di bawah 200 MB), 361 file tetap.
+Gradasi langit kode 129 stop kubik + deband noise statis tetap;
+kunci cache plate langit lengkap (jam/cuaca/angin/bulan/skala/
+tier, LiveLogic.skyPlateCacheKey451).
+
+Pipeline ringan v4.0.50 dipertahankan (decode async 2 thread,
+fade sekali, cache LRU 32) dengan dasar 30 fps rata; mode
+60 fps aman (LiveLogic.frameTarget451): naik 60 hanya bila
+draw EMA < 7 ms berkelanjutan 6 dtk + saver rendah + bukan
+power-save + thermal di bawah MODERATE, turun halus ke 30 fps
+rata saat battery saver / thermal SEVERE / draw EMA > 14 ms
+berkelanjutan, hysteresis + dwell, deadline tidak direset
+(tanpa judder/dim). Thermal dibaca maks 1x/5 dtk (API 29+).
+Timing pesawat + contrail dipisah dari decode/crossfade plate:
+jam pesawat sendiri maju dt ter-clamp <= 0,05 dtk per frame
+(LiveLogic.aircraftClock451, resync drift > 2 dtk), kecepatan
+sama di 30/60 fps, tetap di belakang Namsan. Gunung 3 lapis
+tanpa outline, bendera opak, save/restore berpasangan, tanpa
+saveLayer berlapis di onDraw (satu saveLayer hari libur lama
+tetap, tidak berlapis, bukan jalur langit/pesawat).
+Versi 182/4.0.51 konsisten panel/build script/README/manifest.
+Tes 864/0, compile COMPILE_OK, aset 361/361 cocok manifest.
+Preview `preview-v4.0.51-langit-pesawat60.jpg` (crop langit
+malam gelap + kontras x3,2 tanpa kotak; pesawat melintas saat
+jam berganti 18->19). APK/ZIP v4.0.51 dibuat 2026-12-19
+atas perintah + persetujuan build eksplisit Wahyu, dan
+README/CHANGELOG/index/HANDOVER diperbarui lalu diunggah
+ke GitHub branch backup-v4.0.11 atas perintahnya.
+Pengecilan aset v4.0.50 ikut masuk APK ini.
+
+## v4.0.50 — Kecil 150-200 MB, anti flicker/dim (masuk APK v4.0.51)
+
+Perintah Wahyu 2026-12-19: sesudah memakai v4.0.49 beberapa
+menit terasa flicker + ngedim, efek file gede; minta dijadikan
+150-an / maksimal 200 MB. Aset 361 file tetap semua, tidak ada
+fitur/plate dibuang: total 759.507.653 -> 186.315.132 byte
+(-75%), perkiraan APK ~188 MB. Plate detail437/detail445
+2160x4800 WebP lossless -> 1080x2400 WebP q83 (di HP plate
+hanya di-decode 400-512px, jadi kualitas tampil sama), ambience
+1080x2400 q90, landscape/foreground 1440x3200 PNG, branch
+sprite 1600px. Aset asli utuh di `rollback-v4049-assets`.
+Anti flicker/dim: frame selalu 30 fps rata (dulu pacing adaptif
+loncat 60<->30 di atas tumpukan 10-14 plate full-screen =
+fill-rate dobel, throttle, terang tidak rata); fade-in plate
+hanya pertama tampil (dulu berdenyut tiap decode ulang sesudah
+evict); decode plate 2 thread + file 4x lebih kecil; bitmap
+plate 400/512px, cache 32 plate. Versi 181/4.0.50 konsisten
+panel/build script/README. Tes 860/0, compile COMPILE_OK,
+aset 361/361 cocok manifest. Preview
+`preview-v4.0.50-kecil-anti-flicker.jpg`. APK tersendiri
+tidak dibuat; pengecilan ini masuk APK v4.0.51.
+
 ## v4.0.49 — Semu kotak langit + hapus API key (APK dibuat atas perintah Wahyu)
 
 Dua perintah Wahyu 2026-12-19. (1) Semu kotak/blok samar di
@@ -698,7 +757,7 @@ kelas asli atau ada nama komponen relatif.
 
 | Hal | Nilai |
 |---|---|
-| Versi | **v4.0.49** (tahap preview semu kotak langit + hapus API key; APK v4.0.47 terakhir dibuat, push GitHub v4.0.45-v4.0.49 tidak dibuat) |
+| Versi | **v4.0.51** (langit gradien + pesawat 60fps aman; APK dibuat atas perintah Wahyu) |
 | APK v4.0.45 | `Living-Geographic-Ambience-v4.0.45.apk` 968.284.257 byte, SHA256 `03bbdf980e0004592acb919bced9dd62fb2b0a1966f4923af3cd2008d8b641ca`, package berdampingan `id.wahyu.sailfishwallpaper.test` 176/4.0.45, label "Living Geographic Ambience" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi v4.0.44, v4.0.11 lama berdampingan tidak disentuh; aset 523/523 (967.391.171 byte), tes 891/0 |
 | APK v4.0.44 | `Living-Geographic-Ambience-v4.0.44.apk` 325.326.434 byte, SHA256 `f3c8e8983edd79c385752d0fcb78b896e28147fe191366873d84dc8b91fe475e`, package berdampingan `id.wahyu.sailfishwallpaper.test` 175/4.0.44, label "Living Geographic Ambience" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi v4.0.43, v4.0.11 lama berdampingan tidak disentuh; aset 183/183 (324.518.599 byte), tes 885/0 |
 | APK v4.0.43 | `Living-Geographic-Ambience-v4.0.43.apk` 325.326.434 byte, SHA256 `ef844a854a94cc7798e71d66f5a7b3174b06a2e8a1ec4ef9e608483c4068977c`, package berdampingan `id.wahyu.sailfishwallpaper.test` 174/4.0.43, label "Living Geographic Ambience" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi v4.0.41, v4.0.11 lama berdampingan tidak disentuh; aset 183/183 (324.518.599 byte), tes 884/0 |
@@ -708,8 +767,8 @@ kelas asli atau ada nama komponen relatif.
 | APK v4.0.36 | `Living-Geographic-Ambience-v4.0.36.apk` 81.963.368 byte, SHA256 `04ab97d81f0b7a4792517c44f3e42a2237ab6a519441146d205e2e07c11a6b7d`, package berdampingan `id.wahyu.sailfishwallpaper.test` 167/4.0.36 — **crash saat dibuka di HP Wahyu**, jangan dipakai; perbaikan di v4.0.37 |
 | APK v4.0.33 | `Living-Geographic-Ambience-v4.0.33.apk` 83.319.418 byte, SHA256 `7d776b3f70cea029736034e6237014d9614c9800ceb82a6b689db1ea518235a1`, package berdampingan `id.wahyu.sailfishwallpaper.test` 164/4.0.33, label "Living Geographic Ambience" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi v4.0.32, v4.0.11 lama berdampingan tidak disentuh; launchable activity `id.wahyu.sailfishwallpaper.MainActivity` (crash v4.0.32 diperbaiki) |
 | APK v4.0.32 | `Living-Geographic-Ambience-v4.0.32.apk` 81.959.272 byte, SHA256 `4f25d0c3fd62b8a37bbc34ee1430d1a18db750f7881469c9c0c4d45caee1fc5e`, package berdampingan `id.wahyu.sailfishwallpaper.test` 163/4.0.32, label "Living Geographic Ambience" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi v4.0.31, v4.0.11 lama berdampingan tidak disentuh |
-| versionCode | **180** |
-| versionName | **4.0.49** |
+| versionCode | **182** |
+| versionName | **4.0.51** |
 | APK v4.0.31 | `Living-Geographic-Ambience-v4.0.31.apk` 81.942.888 byte, SHA256 `be1f487b24ccf5e60ed7d1e1c3d8acc7518350c504c218721e066946a94fde69`, package berdampingan `id.wahyu.sailfishwallpaper.test` 162/4.0.31, label "Living Geographic Ambience" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK v4.0.30 | `Living-Geographic-Ambience-v4.0.30.apk` 81.926.504 byte. SHA256 `67f297f62175dbd0c70b9d8e7cc7a8537d1be71d70d93bc803c4e31f32ee76fb`. package berdampingan `id.wahyu.sailfishwallpaper.test` 161/4.0.30. label "Living Geographic Ambience" tanpa kata Tes/Test. sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya. v4.0.11 lama berdampingan tidak disentuh |
 | APK v4.0.29 | `Living-Geographic-Ambience-v4.0.29.apk` 81.922.408 byte, SHA256 `21b58efd4b9abf4469de8d45d6ae27ff75c402733b905f896731e956993ed661`, package berdampingan `id.wahyu.sailfishwallpaper.test` 160/4.0.29, label "Living Geographic Ambience" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
@@ -722,7 +781,7 @@ kelas asli atau ada nama komponen relatif.
 | APK v4.0.22 | `Sailfish-Live-Wallpaper-v4.0.22.apk` 81.899.926 byte, SHA256 `b5243d7a32bfae645e1092c50dedc9f4de08f4c715fed9281f0c5c259ed2b202`, package berdampingan `id.wahyu.sailfishwallpaper.test` 153/4.0.22, label "Sailfish Live Wallpaper" tanpa kata Tes/Test, sertifikat sama `6a0b7b6d…553f` menimpa instalasi sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | Package | `id.wahyu.sailfishwallpaper` (final); build berdampingan internal tetap `id.wahyu.sailfishwallpaper.test` supaya menimpa instalasi sebelumnya dan v4.0.11 tidak disentuh — nama file APK berikutnya `Living-Geographic-Ambience-v4.0.33.apk` dan label aplikasi TANPA kata Tes/Test |
 | Platform | Android, Java murni + Canvas, minSdk 26, targetSdk 34 |
-| Uji otomatis | **859 pemeriksaan, 0 gagal** pada tahap preview v4.0.49; aset **361/361 cocok manifest** (759.507.653 byte) |
+| Uji otomatis | **864 pemeriksaan, 0 gagal** pada v4.0.51; aset **361/361 cocok manifest** (192.412.490 byte) |
 | ZIP/APK v4.0.21 | APK tes `id.wahyu.sailfishwallpaper.test` 152/4.0.21-test, menimpa APK tes sebelumnya, v4.0.11 lama berdampingan tidak disentuh |
 | APK tes v4.0.21 | 81.875.350 byte. SHA256 `872d87341e8b40baf690212886cb2e019c160d683b9896b09dfc6bb7cb3c0f17`, sertifikat tes sama `6a0b7b6d…553f` |
 | ZIP v4.0.11 | 80.455.049 byte. SHA256 `6529c660daa5be7527f5de86b4498b7b257e9366b5937b1472b656b814ba56c8` |

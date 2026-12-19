@@ -393,7 +393,7 @@ public final class MainActivity extends Activity {
             +"besar yang hidup apa adanya.",14,false);
         sub.setTextColor(0xFFB9D9EA);
         sub.setPadding(0,dp(8),0,dp(12)); col.addView(sub);
-        TextView verPill=text("v4.0.49  \u00b7  Korea \u00b7 Mercusuar",12,true);
+        TextView verPill=text("v4.0.51  \u00b7  Korea \u00b7 Mercusuar",12,true);
         verPill.setTextColor(0xFFFFC978); verPill.setGravity(Gravity.CENTER);
         verPill.setPadding(dp(12),dp(6),dp(12),dp(6));
         verPill.setBackground(glassBg(new int[]{0x334A2E0A,0x220A2438},16));

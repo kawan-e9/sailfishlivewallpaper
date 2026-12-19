@@ -201,7 +201,7 @@ public final class SceneRenderer {
             // v4.0.45 ekspansi ~1 GB: plate bucket on-demand
             // decode maks 480px (480x1067=2,0 MiB), cache LRU
             // 16 bersama detail437; file besar, memori kecil.
-            needW=Math.max(320,Math.min(480,targetW/2));
+            needW=Math.max(288,Math.min(400,targetW/2)); // v4.0.50
         else if(path.startsWith("detail437/"))
             // v4.0.37 audit aset: plate detail hanya overlay
             // alpha lembut; decode selebar layar (1080x2400
@@ -209,7 +209,7 @@ public final class SceneRenderer {
             // OOM/native crash, apalagi preview+wallpaper
             // dua renderer satu proses. 640px tetap halus
             // untuk overlay dan memotong memori ~65%.
-            needW=Math.max(360,Math.min(640,targetW*3/5));
+            needW=Math.max(320,Math.min(512,targetW*3/5)); // v4.0.50
         else if(path.contains("-lamps."))
             needW=Math.max(360,Math.min(720,targetW*2/3));
         else needW=fullNeedW();
@@ -1016,6 +1016,11 @@ public final class SceneRenderer {
             new java.util.concurrent.ConcurrentHashMap<String,Boolean>());
     private final java.util.concurrent.ConcurrentHashMap<String,Long>
         detailReadyMs447=new java.util.concurrent.ConcurrentHashMap<>();
+    // v4.0.50 plate yang pernah tampil: decode ulang sesudah
+    // evict TIDAK fade lagi (denyut flicker/dim)
+    private final java.util.Set<String> detailSeen450=
+        java.util.Collections.newSetFromMap(
+            new java.util.concurrent.ConcurrentHashMap<String,Boolean>());
     private volatile int detailGen447=0;
     private long frameNowMs447=0;
     private int prevWindBucket447=-1, prevGenus447=-1;
@@ -1042,7 +1047,7 @@ public final class SceneRenderer {
             synchronized(this){
                 if(detailExec447==null)
                     detailExec447=java.util.concurrent.Executors
-                        .newSingleThreadExecutor(r->{
+                        .newFixedThreadPool(2,r->{ // v4.0.50
                             Thread t=new Thread(r,"sailfish-plate");
                             t.setDaemon(true);
                             t.setPriority(Thread.MIN_PRIORITY+1);
@@ -1067,7 +1072,8 @@ public final class SceneRenderer {
                         map.put(key,b);
                     }
                     detailReadyMs447.put(key,
-                        System.currentTimeMillis());
+                        detailSeen450.contains(key)?-1L
+                            :System.currentTimeMillis());
                 }catch(Throwable ignored){}
                 finally{ detailQueued447.remove(path); }
             });
@@ -1097,7 +1103,10 @@ public final class SceneRenderer {
     private float plateFade447(String key){
         Long ready=detailReadyMs447.get(key);
         if(ready==null||ready==0L)return 1f;
-        return LiveLogic.plateFade447(frameNowMs447-ready);
+        float f=LiveLogic.plateFade450(frameNowMs447-ready,
+            detailSeen450.contains(key)&&ready<0L);
+        if(f>=1f)detailSeen450.add(key);
+        return f;
     }
     private Bitmap detailBmp437(String name){
         return asyncBmp447(name,"detail437/"+name+".webp",
@@ -3457,10 +3466,22 @@ if(starA>0.02f){
      *  beserta bendera tarik + jejak asapnya. Dipanggil
      *  hanya dari lapisan langit drawOneScene sebelum
      *  bitmap lanskap dan Namsan Tower digambar. */
+    // v4.0.51 jam pesawat terpisah dari decode/crossfade
+    // plate: maju dt ter-clamp <=0,05 dtk per frame gambar,
+    // jadi pesawat+contrail semulus sebelum aset besar di
+    // 30 maupun 60 fps dan hitch decode tidak teleport.
+    private long aircraftClockMs451=0, aircraftFrameMs451=0;
+    private long aircraftNow451(long nowMs){
+        aircraftClockMs451=LiveLogic.aircraftClock451(
+            aircraftClockMs451,aircraftFrameMs451,nowMs);
+        aircraftFrameMs451=nowMs;
+        return aircraftClockMs451;
+    }
     private void drawKoreaAircraftBehindNamsan441(Canvas c,int w,int h,
             long nowMs,boolean day,int weatherCode){
-        drawPlane(c,w,h,nowMs,day,weatherCode);
-        drawSkyVehicles(c,w,h,nowMs,day,weatherCode,"KR");
+        long airNow=aircraftNow451(nowMs);
+        drawPlane(c,w,h,airNow,day,weatherCode);
+        drawSkyVehicles(c,w,h,airNow,day,weatherCode,"KR");
         // Flypast jet Gwangbokjeol: syarat tampil sama
         // persis seperti sebelumnya di drawHoliday
         // (simulasi chip, atau badai asli menahan flypast),
@@ -3476,8 +3497,8 @@ if(starA>0.02f){
                 ?sceneCalCache.get(Calendar.MONTH)+1:8,
             sceneCalCache!=null
                 ?sceneCalCache.get(Calendar.DAY_OF_MONTH):15,
-            curSceneHour,sim,nowMs);
-        if(jetP>=0)drawGwangbokJets397(c,w,h,nowMs,jetP);
+            curSceneHour,sim,airNow);
+        if(jetP>=0)drawGwangbokJets397(c,w,h,airNow,jetP);
     }
     /** Pesawat melintas sesekali dari radar asli OpenSky ADS-B
      *  (spesifikasi v2.0 §5): hanya bila ada pesawat mengudara terdeteksi
@@ -5566,9 +5587,10 @@ if(starA>0.02f){
         // di sini hanya Mercusuar yang urutannya
         // tidak diubah.
         if(!effKey.equals("KR")){
-            drawPlane(c,w,h,nowMs,day,weatherCode);
+            long airNow=aircraftNow451(nowMs); // v4.0.51
+            drawPlane(c,w,h,airNow,day,weatherCode);
             // v4.0.25 heli sesekali
-            drawSkyVehicles(c,w,h,nowMs,day,weatherCode,effKey);
+            drawSkyVehicles(c,w,h,airNow,day,weatherCode,effKey);
         }
         // v3.1 z-order koreksi: ranting interaktif dulu,
         // baru magpie paling depan. Tanpa kartu info.

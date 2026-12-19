@@ -2824,10 +2824,14 @@ public final class LiveLogicTest {
             &&LiveLogic.frameTargetSaver447(0.9f,false,16666667L)
                 ==33333333L
             &&LiveLogic.frameTargetSaver447(0f,false,16666667L)
-                ==16666667L
+                ==33333333L
             &&LiveLogic.frameTargetSaver447(0f,false,0)
-                ==16666667L,
-            "saver min 30fps rata tidak pernah 15fps");
+                ==33333333L,
+            "v4.0.50 selalu 30fps rata anti flicker/dim");
+        isTrue(LiveLogic.plateFade450(0,true)==1f
+            &&LiveLogic.plateFade450(0,false)==0f
+            &&LiveLogic.plateFade450(700,false)==1f,
+            "v4.0.50 fade plate hanya pertama tampil");
         isTrue(LiveLogic.windBucketHyst447(-1,0.3f)==1
             &&LiveLogic.windBucketHyst447(1,0.47f)==1
             &&LiveLogic.windBucketHyst447(1,0.51f)==2
@@ -2845,8 +2849,8 @@ public final class LiveLogicTest {
             &&LiveLogic.genusPlateHyst447(4,0.22f,0f,0.9f)==4
             &&LiveLogic.genusPlateHyst447(0,0.30f,0f,0.9f)==4,
             "genus awan hysteresis anti plate bolak-balik");
-        isTrue(LiveLogic.plateCacheCount447(0f)==26
-            &&LiveLogic.plateCacheCount447(0.9f)==20
+        isTrue(LiveLogic.plateCacheCount447(0f)==32
+            &&LiveLogic.plateCacheCount447(0.9f)==24
             &&LiveLogic.plateCacheBytes447(0f)
                 >LiveLogic.plateCacheBytes447(0.9f)
             &&LiveLogic.saverSecondaryAlpha447(0f)==1f
@@ -2919,6 +2923,49 @@ public final class LiveLogicTest {
             &&LiveLogic.plateMask449(3,0.5f,0.5f)==1f
             &&LiveLogic.plateMask449(0,0f,0f)==1f,
             "mask langit nol di semua tepi bitmap");
+        // v4.0.51 langit gradien + pesawat 60 fps aman
+        isTrue(LiveLogic.frameTarget451(33333333L,0f,false,-1,5.0,6000)
+                ==16666667L
+            &&LiveLogic.frameTarget451(33333333L,0f,false,-1,5.0,3000)
+                ==33333333L
+            &&LiveLogic.frameTarget451(33333333L,0f,false,-1,9.0,9000)
+                ==33333333L,
+            "v4.0.51 naik 60 hanya draw muat + dwell 6dtk");
+        isTrue(LiveLogic.frameTarget451(16666667L,0f,true,-1,3.0,0)
+                ==33333333L
+            &&LiveLogic.frameTarget451(16666667L,0.55f,false,-1,3.0,0)
+                ==33333333L
+            &&LiveLogic.frameTarget451(16666667L,0f,false,3,3.0,0)
+                ==33333333L
+            &&LiveLogic.frameTarget451(16666667L,0f,false,2,3.0,3000)
+                ==33333333L
+            &&LiveLogic.frameTarget451(16666667L,0f,false,-1,15.0,3000)
+                ==33333333L
+            &&LiveLogic.frameTarget451(16666667L,0f,false,-1,15.0,1000)
+                ==16666667L
+            &&LiveLogic.frameTarget451(16666667L,0f,false,-1,5.0,9000)
+                ==16666667L,
+            "v4.0.51 turun 30 saver/thermal/frame-drop, hysteresis");
+        isTrue(LiveLogic.aircraftDt451(1000,1016)==16
+            &&LiveLogic.aircraftDt451(1000,1500)==50
+            &&LiveLogic.aircraftDt451(1000,900)==0
+            &&LiveLogic.aircraftDt451(0,1000)==0
+            &&LiveLogic.aircraftClock451(10000,10000,11000)==10050
+            &&LiveLogic.aircraftClock451(10000,10000,10016)==10016
+            &&LiveLogic.aircraftClock451(10000,10000,20000)==20000
+            &&LiveLogic.aircraftClock451(0,0,12345)==12345,
+            "v4.0.51 jam pesawat dt clamp 0,05dtk + resync drift");
+        {
+            long sk=LiveLogic.skyPlateCacheKey451(1,1080,2400,19,2,1,4,2,1);
+            isTrue(sk==LiveLogic.skyPlateCacheKey451(1,1080,2400,19,2,1,4,2,1)
+                &&sk!=LiveLogic.skyPlateCacheKey451(1,1080,2400,20,2,1,4,2,1)
+                &&sk!=LiveLogic.skyPlateCacheKey451(1,1080,2400,19,3,1,4,2,1)
+                &&sk!=LiveLogic.skyPlateCacheKey451(1,1080,2400,19,2,2,4,2,1)
+                &&sk!=LiveLogic.skyPlateCacheKey451(1,1080,2400,19,2,1,5,2,1)
+                &&sk!=LiveLogic.skyPlateCacheKey451(1,1080,2400,19,2,1,4,3,1)
+                &&sk!=LiveLogic.skyPlateCacheKey451(1,1080,2400,19,2,1,4,2,2),
+                "v4.0.51 kunci cache langit jam/cuaca/angin/bulan/skala/tier");
+        }
         System.out.println("Uji LiveLogic/LiveState: "+checks+" pemeriksaan, "
             +failures+" gagal");
         if(failures>0)System.exit(1);

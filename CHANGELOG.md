@@ -1,3 +1,48 @@
+# Living Geographic Ambience v4.0.51 — langit gradien + pesawat 60 fps aman
+
+APK/ZIP dibuat 2026-12-19 atas perintah + persetujuan build
+eksplisit Wahyu. versionCode 182, versionName 4.0.51,
+package berdampingan id.wahyu.sailfishwallpaper.test,
+label Living Geographic Ambience, minSdk 26, targetSdk 34.
+Tes 864 pemeriksaan, 0 gagal. Aset 361/361 cocok manifest,
+192.412.490 byte.
+
+Ditambah / diperbaiki:
+- 38 plate langit (sky-moon + cloud genus) 1080 q95
+  alpha_quality 100 dari asli 2160 lossless (Opsi C Wahyu:
+  langit/gradien tidak dikompres agresif, anti banding/kotak);
+  plate daratan tetap q88. Gradasi langit 129 stop kubik +
+  deband tetap, kunci cache langit lengkap.
+- Mode 60 fps aman: naik hanya bila draw EMA < 7 ms
+  berkelanjutan + saver rendah + thermal aman; turun halus
+  ke 30 fps rata saat battery saver/thermal/frame-drop,
+  tanpa judder/dim. Dasar tetap 30 fps rata.
+- Timing pesawat + contrail dipisah dari decode/crossfade
+  plate (dt ter-clamp <= 0,05 dtk); tetap di belakang Namsan.
+
+Ikut masuk dari v4.0.50 (APK tersendiri tidak dibuat):
+- Aset dikecilkan 759.507.653 -> 186.315.132 byte, lalu
+  192.412.490 byte sesudah plate langit q95; 361 file tetap,
+  tidak ada fitur/plate dibuang, kualitas tampil dipertahankan.
+- Anti flicker/dim: 30 fps rata, fade plate sekali, decode
+  async 2 thread, cache LRU 32.
+
+Dibuang sebelumnya dan tetap tidak ada: scene/tanggalan
+Jepang (v4.0.48), fitur API key/proxy (v4.0.49).
+Dua lanskap saja: Korea + Mercusuar Indonesia.
+Detail lengkap per versi ada di README.md dan HANDOVER.md.
+
+---
+
+# Living Geographic Ambience v4.0.49 — semu kotak langit + hapus API key
+
+Mask feather plate menggantikan clip keras; API key opsional
+dihapus total, sumber gratis tanpa key. Penghapusan Jepang
+v4.0.48 ikut masuk. Tes 859/0, aset 361/361
+(759.507.653 byte). Detail di README.md.
+
+---
+
 # Sailfish Live Wallpaper v2.5 — bangunan ala referensi + kapal berlayar sangat pelan
 
 Kelanjutan v2.4 (kunci tanda tangan sama, langsung ditimpa;

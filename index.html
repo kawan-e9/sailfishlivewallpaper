@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sailfish Live Wallpaper</title>
-<meta name="description" content="Wallpaper hidup Android sentuhan Sailfish: lanskap flat landmark 17 negara/kota mengikuti lokasi, matahari, bulan, bintang, cuaca, kapal, dan radar pesawat asli.">
+<title>Living Geographic Ambience</title>
+<meta name="description" content="Live wallpaper Android Living Geographic Ambience: dua lanskap Korea dan Mercusuar Indonesia mengikuti waktu, cuaca, musim, astronomi, hari libur, dan data live asli.">
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -25,45 +25,39 @@ footer{margin-top:56px;color:#9db8ba;font-size:.92rem}
 </head>
 <body>
 <main>
-<h1>Sailfish Live Wallpaper</h1>
-<p class="sub">Wallpaper hidup Android dengan sentuhan Sailfish. Lanskap flat landmark berganti mengikuti negara dan wilayah tempatmu berada, langitnya mengikuti matahari, bulan, bintang, dan cuaca aslinya.</p>
+<h1>Living Geographic Ambience</h1>
+<p class="sub">Live wallpaper Android yang benar-benar hidup: dua lanskap berlapis mengikuti waktu, cuaca, musim, astronomi, hari libur, dan data live asli — bukan gambar konsep yang ditempel.</p>
+<p><b>v4.0.51</b> (versionCode 182) — langit gradien anti banding/kotak, pesawat 60 fps aman turun halus ke 30 fps saat battery saver/thermal, aset 361 file / 192.412.490 byte, tes 864 pemeriksaan 0 gagal.</p>
+
+<h2>Dua lanskap</h2>
+<div class="grid">
+<div class="card"><b>Korea</b><br>Seoul/Namsan, apartemen full kaca, gunung vektor 3 lapis lima puncak tanpa outline, dermaga + jalur granit S, dahan sakura + magpie, empat musim, kalender Korea Solar+Lunar, semua pesawat di belakang Namsan.</div>
+<div class="card"><b>Mercusuar Indonesia</b><br>Pesisir tropis, rumah masa kecil teras teplok + petromaks + lampu badai, sorot berputar, bendera Merah Putih + windsock mengikuti angin, musim hujan/kemarau, kalender Masehi+Hijriyah dan 21 hari libur Indonesia.</div>
+</div>
 
 <h2>Fitur</h2>
 <ul>
-<li>Matahari dan bulan berjalan mengikuti terbit–terbenam setempat, fase bulan sabit sampai purnama.</li>
-<li>Bintang katalog nyata bergeser per jam mengikuti langit setempat.</li>
-<li>Cuaca dan musim live yang bergerak sangat pelan, burung pagi dan sore.</li>
-<li>Lampu gedung live: siang mati, senja menyala bertahap, malam menyala penuh.</li>
-<li>Kapal berlayar pelan, termasuk jung layar merah Hong Kong.</li>
-<li>Radar pesawat OpenSky: pesawat asli di sekitarmu sesekali melintas.</li>
-<li>Simulasi negara, cuaca, bulan, waktu, dan pesawat; kunci lanskap manual.</li>
-<li>Update latar belakang tanpa refresh manual.</li>
+<li>Matahari dan bulan menyatu langit sebagai gradasi bergerak di posisi azimuth/elevasi asli; tidak pernah bertumpuk.</li>
+<li>Cuaca, angin, kualitas udara, dan musim asli; vegetasi berubah per bulan mengikuti fenologi, salju menumpuk lalu mencair.</li>
+<li>Pesawat asli mengikuti negara lanskap, ISS/satelit data segar, bintang sidereal, Bima Sakti, hujan meteor, gerhana bulan.</li>
+<li>Kalender offline Solar+Lunar: satu tema hari besar aktif, anti-numpuk, crossfade.</li>
+<li>Panel simulasi (hari, tahun musim, cuaca, hari libur) dan 10 varian widget interaktif.</li>
+<li>Sumber data gratis tanpa API key: Open-Meteo, MET Norway, NOAA, OpenSky, adsb.fi.</li>
+<li>Render hemat: dasar 30 fps rata, mode 60 fps aman, decode plate async, 0 fps saat layar mati.</li>
 </ul>
 
-<h2>17 lanskap negara / kota</h2>
-<div class="grid">
-<div class="card"><b>Korea</b><br>Seoul — Gwanghwamun, hanok, Menara Namsan</div>
-<div class="card"><b>Jepang</b><br>Tokyo — Fuji, Skytree, torii, pagoda, sakura</div>
-<div class="card"><b>China</b><br>Tembok Besar mengikuti punggung bukit</div>
-<div class="card"><b>Hong Kong</b><br>Victoria Harbour dan jung layar merah</div>
-<div class="card"><b>Taiwan</b><br>Taipei 101</div>
-<div class="card"><b>Singapura</b><br>Marina Bay, Supertree, ArtScience</div>
-<div class="card"><b>Malaysia</b><br>Kuala Lumpur — Menara Petronas</div>
-<div class="card"><b>Thailand</b><br>Bangkok — Wat Arun dan perahu longtail</div>
-<div class="card"><b>Kamboja</b><br>Angkor Wat</div>
-<div class="card"><b>Vietnam</b><br>Teluk Ha Long</div>
-<div class="card"><b>Filipina</b><br>Gunung Mayon dan Chocolate Hills</div>
-<div class="card"><b>Jawa Tengah</b><br>Borobudur, Prambanan, Merapi</div>
-<div class="card"><b>Jakarta</b><br>Monas dan Patung Dirgantara</div>
-<div class="card"><b>Jawa Barat</b><br>Bandung — Gedung Sate</div>
-<div class="card"><b>Yogyakarta</b><br>Tugu dan lampu Malioboro</div>
-<div class="card"><b>Jawa Timur</b><br>Surabaya — Suro-Boyo, Bromo</div>
-<div class="card"><b>Indonesia</b><br>Gunung, kelapa, dan joglo</div>
-</div>
+<h2>Dokumen</h2>
+<ul>
+<li><a href="README.md">README.md</a> — riwayat detail per versi.</li>
+<li><a href="CHANGELOG.md">CHANGELOG.md</a> — ringkasan perubahan.</li>
+<li><a href="HANDOVER.md">HANDOVER.md</a> — serah-terima pengembangan, keputusan terkunci, cara build ulang.</li>
+<li><a href="ASSETS-MANIFEST.txt">ASSETS-MANIFEST.txt</a> — 361 aset biner (path, ukuran, SHA256); aset tidak ikut snapshot teks GitHub.</li>
+<li><a href="DATA-SOURCES.md">DATA-SOURCES.md</a> — sumber data live.</li>
+</ul>
 
-<a class="btn" href="https://github.com/kawan-e9/sailfishlivewallpaper">Lihat source dan README lengkap di GitHub</a>
+<a class="btn" href="https://github.com/kawan-e9/sailfishlivewallpaper">Lihat source di GitHub</a>
 
-<footer>Proyek pribadi Wahyu Rizki. Detail fitur, penjelasan per negara/kota, perbandingan Play Store, dan cara build ada di README repo.</footer>
+<footer>Proyek pribadi Wahyu untuk pemakaian sendiri, bukan Play Store. Scene/tanggalan Jepang dan fitur API key sudah dihapus atas keputusan Wahyu.</footer>
 </main>
 </body>
 </html>
