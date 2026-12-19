@@ -13,5 +13,5 @@ OUT="$(mktemp -d)"
 trap 'rm -rf "$OUT"' EXIT
 SRC="$ROOT/app/src/main/java/id/wahyu/sailfishwallpaper"
 "$JAVAC" -encoding UTF-8 -d "$OUT" \
-  "$SRC/LiveLogic.java" "$SRC/LiveState.java" "$SRC/AstroOffline.java" "$SRC/LiveSchema.java" "$ROOT/tests/LiveLogicTest.java"
+  "$SRC/AppFlavor.java" "$SRC/LiveLogic.java" "$SRC/LiveState.java" "$SRC/AstroOffline.java" "$SRC/LiveSchema.java" "$ROOT/tests/LiveLogicTest.java"
 "$JAVA" -cp "$OUT" LiveLogicTest

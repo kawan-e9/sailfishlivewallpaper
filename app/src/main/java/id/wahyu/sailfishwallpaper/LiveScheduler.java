@@ -71,14 +71,32 @@ public final class LiveScheduler {
             .remove("lastScheduleAt").remove("nextAlarmAt").apply(); }catch(Throwable ignored){}
     }
     public static void schedule(Context ctx){ schedule(ctx,false); }
+    // v4.0.53 schedule/tick async terkoalesi: IPC
+    // WallpaperManager/Alarm/Job + scan widget dulu sinkron
+    // di main thread (onResume/visibility/boot) = hang
+    // sesaat saat panel dibuka, apalagi saver OriginOS.
+    private static boolean schedPending453=false;
+    private static boolean schedForce453=false;
     /** v3.7.5: pemasangan alarm/job di-throttle (lihat
      *  LiveLogic.shouldReschedule). force=true hanya untuk
      *  boot/ganti paket/ganti jam/zona waktu. */
     public static void schedule(Context ctx,boolean force){
-        // dipanggil dari onResume/boot/widget/engine: kegagalan
-        // scheduler tidak boleh meng-crash pemanggilnya
-        try{ scheduleInternal(ctx,force); }
-        catch(Throwable ignored){}
+        final Context app=ctx.getApplicationContext();
+        synchronized(LiveScheduler.class){
+            schedForce453|=force;
+            if(schedPending453)return;
+            schedPending453=true;
+        }
+        LiveEngine.postBackground453(()->{
+            boolean f;
+            synchronized(LiveScheduler.class){
+                f=schedForce453;
+                schedForce453=false;
+                schedPending453=false;
+            }
+            try{ scheduleInternal(app,f); }
+            catch(Throwable ignored){}
+        });
     }
     private static void scheduleInternal(Context ctx,boolean force){
         Context app=ctx.getApplicationContext();
@@ -168,6 +186,12 @@ public final class LiveScheduler {
      *  disegarkan sendiri di latar (cache 10 menit) lalu digambar ulang
      *  lagi begitu data baru tiba. Pengguna tidak perlu refresh manual. */
     public static void tick(final Context ctx,final Runnable done){
+        // v4.0.53 tick di latar (IPC aktif/schedule/broadcast
+        // tidak lagi memblokir main thread receiver/job)
+        LiveEngine.postBackground453(()->tickInternal453(ctx,done));
+    }
+    private static void tickInternal453(
+            final Context ctx,final Runnable done){
         final Context app=ctx.getApplicationContext();
         if(!isWallpaperActive(app)){
             // wallpaper sudah diganti: jangan bangunkan HP selamanya

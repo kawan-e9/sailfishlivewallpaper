@@ -29,10 +29,16 @@ public final class MainActivity extends Activity {
     private Toast toastInstance=null;
     private String lastGeoKey=""; private final Rect previewRect=new Rect();
     private final Map<TextView,Boolean> chipSelState=new HashMap<>();
+    private boolean userTouching454=false;
+    private boolean previewDirtyWhileScrolling454=false;
     private final Runnable scrollIdle=new Runnable(){
         public void run(){
+            // v4.0.54 jari masih menahan panel = belum idle,
+            // preview/panel jangan render di bawah jari
+            if(userTouching454){ handler.postDelayed(this,180); return; }
             userScrolling=false;
             if(infoDirtyWhileScrolling){ infoDirtyWhileScrolling=false; updateInfo(); }
+            previewDirtyWhileScrolling454=false;
             invalidatePreview();
         } };
     private boolean previewVisible(){
@@ -49,6 +55,11 @@ public final class MainActivity extends Activity {
      *  invalidate di sana dulu memaksa render scene penuh yang
      *  tidak dilihat siapa-siapa. */
     private void invalidatePreview(){
+        // v4.0.54 gate terpusat: SEMUA pemanggil (callback
+        // refresh dll) tertahan saat scroll, flush sekali
+        // di scrollIdle. Dulu callback refresh menembus gate
+        // = render scene penuh di tengah fling.
+        if(userScrolling){ previewDirtyWhileScrolling454=true; return; }
         if(preview!=null&&previewVisible())preview.invalidate();
     }
     private final Runnable updateInfoLater=new Runnable(){
@@ -129,6 +140,23 @@ public final class MainActivity extends Activity {
     private boolean simMilkyWay=false; // v4.0.25 Bima Sakti
     private String lockCountry=null; private TextView guide;
     private TextView playButton; private TextView simStatus; private final List<TextView> simChips=new ArrayList<>();
+    private void sanitizeFlavor454(){
+        if(AppFlavor.korea()){
+            if("OTHER".equals(simCountry))simCountry=null;
+            if(simHoliday!=null&&simHoliday.startsWith("ID:"))
+                simHoliday=null;
+            if("rainy".equals(simSeason))simSeason="winter";
+            if("dry".equals(simSeason))simSeason="summer";
+        }else if(AppFlavor.mercusuar()){
+            if("KR".equals(simCountry))simCountry=null;
+            if(simHoliday!=null&&!simHoliday.startsWith("ID:"))
+                simHoliday=null;
+            simHwangsa=false;
+            if(simSeason!=null)simSeason=
+                LiveLogic.normalizeSeasonForScene440(
+                    "OTHER",simSeason);
+        }
+    }
     private boolean simActive(){return simCountry!=null||simWeather!=-999||simMoon>=0||simPlane!=0||simHoliday!=null||simEventOverride!=null||simSeason!=null||simMonth>0||previewHour>=0||simPlaying||simYearPlaying||simYearDoy>0||simEclipse||simMoonKind!=null||simMilkyWay||simForecastPlaying||simForecastHour>=0||simWind>=0;} // v4.0.6 putar ramalan
     // v4.0.18 snapshot keadaan sebelum konteks paksa: chip yang
     // memaksa negara/musim/jam/cuaca menyimpan keadaan lama,
@@ -169,6 +197,7 @@ public final class MainActivity extends Activity {
         simMoonKind=s.moonKind; previewHour=s.previewHour;
         simYearDoy=s.yearDoy; simWind=s.wind;
         simMilkyWay=s.milkyWay;
+        sanitizeFlavor454();
         if(simYearDoy>0)syncYearPlayUi(); else syncSimSliders();
     }
     private void syncSimSliders(){
@@ -215,7 +244,7 @@ public final class MainActivity extends Activity {
             // v3.8.7 jari menggeser slider: gerak putar jeda, thumb
             // tidak dilawan setProgress (lastPlayMs tetap diperbarui
             // di bawah, jadi lanjut tanpa loncat).
-            if(simPlaying&&!userInteracting){ // gerak: 1 hari = 60 detik
+            if(simPlaying&&!userInteracting&&!userScrolling){ // v4.0.54 scroll: jeda putar
                 if(previewHour<0){
                     Calendar c0=Calendar.getInstance();
                     previewHour=c0.get(Calendar.HOUR_OF_DAY)
@@ -237,7 +266,7 @@ public final class MainActivity extends Activity {
             // jeda sesaat, lanjut tanpa loncat seperti gerak
             // matahari). Label/slider/chip disinkronkan saat
             // hari berganti saja, bukan tiap frame.
-            if(simYearPlaying&&!userInteracting){
+            if(simYearPlaying&&!userInteracting&&!userScrolling){
                 double dtSec=lastYearMs>0
                     ?Math.max(0,Math.min(250,nowMs-lastYearMs))/1000.0:0;
                 simYearDoy=LiveLogic.advanceYearDoy(simYearDoy,dtSec);
@@ -246,7 +275,7 @@ public final class MainActivity extends Activity {
             }
             // v4.0.6 putar ramalan 24 jam = 60 detik (0,4 jam
             // ramalan per detik, sama putar gerak 1 hari)
-            if(simForecastPlaying&&!userInteracting){
+            if(simForecastPlaying&&!userInteracting&&!userScrolling){
                 double dtH=lastForecastMs>0
                     ?Math.max(0,Math.min(250,nowMs-lastForecastMs))/1000.0*0.4:0;
                 simForecastHour=(simForecastHour+dtH)%24.0;
@@ -271,7 +300,11 @@ public final class MainActivity extends Activity {
             // yang menelusuri parent: dulu 120x/detik di layar
             // 120 Hz walau pratinjau di luar layar/sedang scroll.
             if(t-lastPreviewCheckNs>=33_000_000L){
-                lastPreviewCheckNs=t;
+                // v4.0.53 accumulator: fase tidak bergeser
+                // permanen sesudah jank (144 Hz tetap ~30 rata)
+                lastPreviewCheckNs=lastPreviewCheckNs==0
+                    ||t-lastPreviewCheckNs>100_000_000L
+                    ?t:lastPreviewCheckNs+33_333_333L;
                 if(LiveLogic.shouldDrawPreview(previewVisible(),
                         userScrolling,userInteracting))
                     invalidatePreview();
@@ -286,9 +319,14 @@ public final class MainActivity extends Activity {
                 try{
                     PowerManager pm447=(PowerManager)
                         getSystemService(POWER_SERVICE);
+                    int th453=pm447!=null
+                        &&android.os.Build.VERSION.SDK_INT>=29
+                        ?pm447.getCurrentThermalStatus():-1;
                     if(preview!=null)preview.renderer
-                        .setDeviceContext(pm447!=null
-                            &&pm447.isPowerSaveMode()?0.55f:0f);
+                        .setDeviceContext(
+                            LiveLogic.effectiveSaver453(0f,th453,
+                                pm447!=null
+                                    &&pm447.isPowerSaveMode()));
                 }catch(Throwable ignored){}
                 if(userScrolling||userInteracting)
                     infoDirtyWhileScrolling=true;
@@ -301,7 +339,7 @@ public final class MainActivity extends Activity {
                         if(userScrolling||userInteracting)
                             infoDirtyWhileScrolling=true;
                         else updateInfo();
-                        invalidatePreview();
+                        if(!userScrolling)invalidatePreview();
                     } }));
             }
         } }; // v3.0.7 pratinjau vsync, v3.8.1 maks 30 fps
@@ -325,6 +363,7 @@ public final class MainActivity extends Activity {
             try{
                 long now=System.currentTimeMillis();
                 ripples.removeIf(r->now-r.at>950);
+                sanitizeFlavor454();
                 renderer.setSimulation(simCountry,simWeather==-999?-999:simCloud,simMoon,simPlane,simSeason);
                 renderer.setSimHwangsa(simHwangsa);
                 renderer.setSimAfterRain(simAfterRain);
@@ -393,7 +432,11 @@ public final class MainActivity extends Activity {
             +"besar yang hidup apa adanya.",14,false);
         sub.setTextColor(0xFFB9D9EA);
         sub.setPadding(0,dp(8),0,dp(12)); col.addView(sub);
-        TextView verPill=text("v4.0.51  \u00b7  Korea \u00b7 Mercusuar",12,true);
+        TextView verPill=text(AppFlavor.korea()
+            ?"v4.0.56  \u00b7  Korea"
+            :AppFlavor.mercusuar()
+            ?"v4.0.56  \u00b7  Mercusuar"
+            :"v4.0.56  \u00b7  Korea \u00b7 Mercusuar",12,true);
         verPill.setTextColor(0xFFFFC978); verPill.setGravity(Gravity.CENTER);
         verPill.setPadding(dp(12),dp(6),dp(12),dp(6));
         verPill.setBackground(glassBg(new int[]{0x334A2E0A,0x220A2438},16));
@@ -409,7 +452,11 @@ public final class MainActivity extends Activity {
         // v3.7.6 hardware layer: hasil render pratinjau di-cache GPU
         // sebagai tekstur, scroll tinggal menggeser tekstur itu
         // (bukan menggambar ulang scene tiap frame fling).
-        preview.setLayerType(View.LAYER_TYPE_HARDWARE,null);
+        // v4.0.54 tanpa hardware layer: layer offscreen
+        // sebesar pratinjau di dalam ScrollView memaksa
+        // blit bitmap raksasa tiap scroll (flicker/freeze
+        // menu); canvas jendela sudah hardware-accelerated
+        preview.setLayerType(View.LAYER_TYPE_NONE,null);
         // bingkai pratinjau membulat bertepi cahaya tipis
         preview.setClipToOutline(true);
         preview.setOutlineProvider(new ViewOutlineProvider(){
@@ -479,7 +526,12 @@ public final class MainActivity extends Activity {
         simNote.setPadding(0,0,0,dp(8)); simCard.addView(simNote);
         simCard.addView(section("\u2460 Lanskap & cuaca"));
         simCard.addView(text("Negara / lanskap",14,true));
-        simCard.addView(chipRow(new String[][]{{"Asli",""},{"Korea","KR"},{"Mercusuar","OTHER"}},"country"));
+        simCard.addView(chipRow(AppFlavor.korea()
+            ?new String[][]{{"Asli",""},{"Korea","KR"}}
+            :AppFlavor.mercusuar()
+            ?new String[][]{{"Asli",""},{"Mercusuar","OTHER"}}
+            :new String[][]{{"Asli",""},{"Korea","KR"},
+                {"Mercusuar","OTHER"}},"country"));
         simCard.addView(text("Cuaca",14,true));
         simCard.addView(chipRow(new String[][]{
             {"Asli",""},{"Cerah","0:5:24"},{"Berawan","2:45:18"},
@@ -514,9 +566,17 @@ public final class MainActivity extends Activity {
         simCard.addView(chipRow(new String[][]{
             {"Asli",""},{"Bima Sakti","milkyway"}},"milkyway"));
         simCard.addView(text("Musim",14,true));
-        simCard.addView(chipRow(new String[][]{
-            {"Asli",""},{"Semi","spring"},{"Panas","summer"},{"Gugur","autumn"},
-            {"Dingin","winter"},{"Hujan","rainy"},{"Kemarau","dry"}},"season"));
+        simCard.addView(chipRow(AppFlavor.korea()
+            ?new String[][]{{"Asli",""},{"Semi","spring"},
+                {"Panas","summer"},{"Gugur","autumn"},
+                {"Dingin","winter"}}
+            :AppFlavor.mercusuar()
+            ?new String[][]{{"Asli",""},{"Hujan","rainy"},
+                {"Kemarau","dry"}}
+            :new String[][]{{"Asli",""},{"Semi","spring"},
+                {"Panas","summer"},{"Gugur","autumn"},
+                {"Dingin","winter"},{"Hujan","rainy"},
+                {"Kemarau","dry"}},"season"));
         // v3.9.4 slider bulan: daun interaktif per bulan
         // (kuncup->mekar->kelopak gugur->daun muda->hijau pekat
         // puncak panas->warna gugur->berguguran->gundul)
@@ -571,7 +631,11 @@ public final class MainActivity extends Activity {
             invalidatePreview(); scheduleUpdateInfo(0);
         });
         simCard.addView(yearPlayButton);
-        simCard.addView(section("\u2462 Hari besar Korea & Indonesia"));
+        simCard.addView(section(AppFlavor.korea()
+            ?"\u2462 Hari besar Korea"
+            :AppFlavor.mercusuar()
+            ?"\u2462 Hari besar Indonesia"
+            :"\u2462 Hari besar Korea & Indonesia"));
         // v4.0.25 memilih hari libur menyesuaikan scene,
         // musim, bulan daun, jam khas, angin, dan cuaca
         // otomatis; chip Asli memulihkan keadaan sebelumnya
@@ -580,6 +644,7 @@ public final class MainActivity extends Activity {
             13,false);
         holNote.setTextColor(0xFF9FC6DE);
         holNote.setPadding(0,0,0,dp(8)); simCard.addView(holNote);
+        if(!AppFlavor.mercusuar()){
         simCard.addView(text("Hari libur Korea (nasional + tradisional)",14,true));
         simCard.addView(chipRow(new String[][]{
             {"Asli",""},{"Malam Tahun Baru","Malam Tahun Baru"},
@@ -593,6 +658,8 @@ public final class MainActivity extends Activity {
             {"Hansik","Hansik"},{"Dano","Dano"},{"Yudu","Yudu"},
             {"Chilseok","Chilseok"},{"Baekjung","Baekjung"},
             {"Jungyangjeol","Jungyangjeol"},{"Dongji","Dongji"}},"holiday"));
+        }
+        if(!AppFlavor.korea()){
         simCard.addView(text("Hari besar Indonesia (Mercusuar)",14,true));
         simCard.addView(chipRow(new String[][]{
             {"Asli",""},{"Malam Tahun Baru","ID:MALAM_TAHUN_BARU"},
@@ -612,6 +679,7 @@ public final class MainActivity extends Activity {
             {"Sumpah Pemuda","ID:SUMPAH_PEMUDA"},
             {"Pahlawan","ID:PAHLAWAN"},{"Natal","ID:NATAL"}},
             "holidayID"));
+        }
         simCard.addView(text("Override event per scene (uji)",14,true));
         simCard.addView(chipRow(new String[][]{
             {"Auto",""},{"Off (hari biasa)","OFF"},
@@ -707,7 +775,12 @@ public final class MainActivity extends Activity {
         lockCountry=Weather.lockedLandscape(this);
         LinearLayout lockCard=card(col,"Kunci lanskap & peneduh",
             "Biasanya lanskap mengikuti GPS; kunci satu negara bila mau selalu itu");
-        lockCard.addView(chipRow(new String[][]{{"GPS asli",""},{"Korea","KR"},{"Mercusuar","OTHER"}},"lock"));
+        lockCard.addView(chipRow(AppFlavor.korea()
+            ?new String[][]{{"Korea","KR"}}
+            :AppFlavor.mercusuar()
+            ?new String[][]{{"Mercusuar","OTHER"}}
+            :new String[][]{{"GPS asli",""},{"Korea","KR"},
+                {"Mercusuar","OTHER"}},"lock"));
         final TextView dimLabel=text("Peneduh keterbacaan ikon: "
             +Weather.dimPercent(this)+"%",14,true);
         dimLabel.setSingleLine(true);
@@ -882,7 +955,7 @@ public final class MainActivity extends Activity {
         nav.setOrientation(LinearLayout.HORIZONTAL);
         nav.setPadding(dp(6),dp(6),dp(6),dp(6));
         nav.setBackground(glassBg(
-            new int[]{0xF2143A56,0xF2081E33},30));
+            new int[]{0xFF143A56,0xFF081E33},30));
         nav.setElevation(dp(10));
         nav.addView(navButton("\u2191 Atas",false,
             v->scrollToY397(0)));
@@ -895,7 +968,17 @@ public final class MainActivity extends Activity {
             -1,dp(60),Gravity.BOTTOM);
         navLp.setMargins(dp(16),0,dp(16),dp(14));
         root.addView(nav,navLp);
+        refreshSimChips();
         setContentView(root);
+        sv.setOnTouchListener((v,ev)->{
+            int a=ev.getActionMasked();
+            if(a==android.view.MotionEvent.ACTION_DOWN)
+                userTouching454=true;
+            else if(a==android.view.MotionEvent.ACTION_UP
+                    ||a==android.view.MotionEvent.ACTION_CANCEL)
+                userTouching454=false;
+            return false;
+        });
         sv.setOnScrollChangeListener((v,x,y,ox,oy)->{
             if(y==oy)return;
             userScrolling=true;
@@ -988,6 +1071,10 @@ public final class MainActivity extends Activity {
     @Override protected void onStop(){stopPreviewLoop(); super.onStop();}
     @Override public void onTrimMemory(int level){
         super.onTrimMemory(level);
+        // v4.0.53 trim ringan OriginOS jangan buang cache
+        // plate preview (decode ulang+pop), sama service
+        if(level<android.content.ComponentCallbacks2
+                .TRIM_MEMORY_RUNNING_LOW)return;
         try{
             if(preview!=null&&preview.renderer!=null)
                 preview.renderer.trimMemory(); // v3.9.1
@@ -1233,7 +1320,9 @@ public final class MainActivity extends Activity {
         hsv.setHorizontalScrollBarEnabled(false);
         hsv.setOverScrollMode(View.OVER_SCROLL_NEVER);
         hsv.addView(row);
-        refreshSimChips();
+        // v4.0.54 refreshSimChips tidak lagi per baris
+        // (15x re-bind O(n2) saat onCreate); sekali sesudah
+        // semua kartu dibangun, sebelum setContentView
         return hsv;
     }
     /** Ringkasan kalender scene untuk baris info pratinjau. */
@@ -1686,6 +1775,7 @@ public final class MainActivity extends Activity {
                 ||group.equals("holiday")
                 ||group.equals("holidayID")))
             preview.renderer.snapWeatherSmoother();
+        sanitizeFlavor454();
         refreshSimChips(); invalidatePreview(); scheduleUpdateInfo(120);
     }
     /** v4.0.8 mulai putar ramalan (data sudah layak). */

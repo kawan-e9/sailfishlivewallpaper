@@ -7,7 +7,7 @@
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_suhu_mini"
     android:previewLayout="@layout/widget_suhu_mini"
-    android:previewImage="@mipmap/ic_launcher"
+    android:previewImage="@mipmap/ic_launcher_living"
     android:resizeMode="none"
     android:widgetCategory="home_screen"
     android:description="@string/widget_desc_suhu_mini"/>

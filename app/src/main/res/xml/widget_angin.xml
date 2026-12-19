@@ -7,7 +7,7 @@
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_angin"
     android:previewLayout="@layout/widget_angin"
-    android:previewImage="@mipmap/ic_launcher"
+    android:previewImage="@mipmap/ic_launcher_living"
     android:resizeMode="horizontal"
     android:widgetCategory="home_screen"
     android:description="@string/widget_desc_angin"/>

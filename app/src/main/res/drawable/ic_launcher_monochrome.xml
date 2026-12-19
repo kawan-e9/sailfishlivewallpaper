@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v4.0.54 ikon tematik/monokrom: siluet Namsan saja,
+     launcher OriginOS yang memakai ikon tematik tidak
+     lagi jatuh ke ikon generik/lama. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FF000000"
+        android:pathData="M52,14h4l1,20h-6zM43,34h22l2,14H41zM50,48h8l1,30h-10zM38,78h32v10H38zM14,92 Q36,82 54,90 Q74,98 94,90 L94,100 L14,100z"/>
+</vector>

@@ -3802,9 +3802,9 @@ public final class LiveLogic {
         int ki=Math.max(0,Math.min(3,kind));
         // [musim dingin,semi,panas,gugur][lapis][kind]
         int[][][] pal={
-          {{0xFF7E9AB4,0xFF5A7A9A,0xFF3E5A78,0xFFF2F7FA},
-           {0xFF4A6A8A,0xFF34506E,0xFF243A52,0xFFE4EEF5},
-           {0xFF2E4A66,0xFF1E364E,0xFF12263A,0xFFD6E4EE}},
+          {{0xFF8AA3B4,0xFF6A8698,0xFF4E6678,0xFFF2F7FA},
+           {0xFF5E7C90,0xFF466274,0xFF324A5C,0xFFE4EEF5},
+           {0xFF425E70,0xFF2E4858,0xFF1E3444,0xFFD6E4EE}},
           {{0xFF8FB8A4,0xFF6FA08E,0xFF4A7A72,0xFFDFEDE6},
            {0xFF5E9A72,0xFF3E7A58,0xFF2A5A44,0xFFDCEBE0},
            {0xFF3E7A52,0xFF265C3E,0xFF173D2A,0xFFD2E4D8}},
@@ -3818,8 +3818,10 @@ public final class LiveLogic {
             :((progress%1.0)+1.0)%1.0;
         double x=p*4.0;
         int i=(int)Math.floor(x)%4;
+        double fr=x-Math.floor(x);
+        fr=fr*fr*(3.0-2.0*fr); // v4.0.52 lerp musim smoothstep
         return lerpArgb443(pal[i][li][ki],
-            pal[(i+1)%4][li][ki],x-Math.floor(x));
+            pal[(i+1)%4][li][ki],fr);
     }
     /** Bobot bidang salju/es gunung: penuh di dingin,
      *  memudar smoothstep ke semi/gugur, nol di panas. */
@@ -5166,10 +5168,16 @@ public final class LiveLogic {
      *  thrash. Saver: 20/40 MiB, set per frame juga
      *  dikurangi tier kualitas jadi tetap muat. */
     public static int plateCacheCount447(float saver){
-        return saver>0.5f?24:32;
+        // v4.0.53 cache TIDAK menyusut saat saver: working
+        // set Mercusuar malam ~23 plate/46 MiB melebihi cap
+        // saver lama 24/40 MiB = evict plate yang masih
+        // dipakai, decode ulang churn permanen persis saat
+        // CPU di-throttle (flicker/dim/freeze saver).
+        // Memori sudah resident; menyusut hanya merugikan.
+        return 32;
     }
     public static long plateCacheBytes447(float saver){
-        return (saver>0.5f?40L:52L)*1024L*1024L;
+        return 52L*1024L*1024L;
     }
     /** Alpha plate sekunder menurut saver terhaluskan:
      *  penuh di saver<=0,30, nol di >=0,45 (fade, bukan
@@ -5236,16 +5244,34 @@ public final class LiveLogic {
         float dx=Math.max(x0-u,Math.max(0f,u-x1));
         float dy=Math.max(y0-v,Math.max(0f,v-y1));
         if(dx<=0f&&dy<=0f)return 0f;
-        float d=(float)Math.sqrt((dx/0.055f)*(dx/0.055f)
-            +(dy/0.032f)*(dy/0.032f));
-        return smooth01_449(d);
+        // v4.0.53: mayoritas piksel jauh dari rect; d2>=1
+        // langsung penuh tanpa sqrt per piksel saat decode
+        float d2=(dx/0.16f)*(dx/0.16f)
+            +(dy/0.055f)*(dy/0.055f);
+        if(d2>=1f)return 1f;
+        return smooth01_449((float)Math.sqrt(d2));
     }
     /** Mask alpha plate di titik ternormalisasi (u,v) 0..1. */
     public static float plateMask449(int kind,float u,float v){
-        if(kind==1){ // Korea: menara + vegetasi/apartemen
-            return Math.min(
-                featherRect449(u,v,0.50f,0f,0.76f,0.72f),
-                featherRect449(u,v,0f,0.58f,0.46f,0.80f));
+        if(kind==1){ // Korea: profil VERTIKAL murni.
+            // v4.0.56 audit kotak malam (debug outline):
+            // satu-satunya bounds yang persis kolom Wahyu
+            // x0,66-0,94 adalah rect landmark lama. Walau
+            // feather-nya smoothstep, mask tetap fungsi x:
+            // di tepi atas konten plate y0,547 wash kolom
+            // menara 0,30 vs kiri 0,75, dan tepi kanan
+            // x0,94 wash naik lagi = batas kolom yang bisa
+            // terbaca naik dari belakang Namsan. Sekarang
+            // mask TIDAK bergantung x sama sekali: penuh
+            // di langit (v<=0,50), turun smoothstep ke
+            // lantai 0,30 di zona landmark/daratan
+            // (0,62-0,84, wash menyambung tapi detail
+            // tidak menimpa menara/apartemen), naik lagi
+            // penuh di foreground bawah (v>=0,90). Tidak
+            // ada batas vertikal yang bisa terbentuk.
+            float down=smooth01_449((v-0.50f)/0.12f);
+            float up=smooth01_449((v-0.84f)/0.06f);
+            return 1f-0.70f*down*(1f-up);
         }
         if(kind==2){ // Mercusuar: daratan + badan/rumah
             float land=smooth01_449((v-0.565f)/0.07f);
@@ -5253,10 +5279,25 @@ public final class LiveLogic {
                 featherRect449(u,v,0.495f,0.60f,0.670f,0.715f),
                 featherRect449(u,v,0.635f,0.555f,0.850f,0.680f));
         }
-        if(kind==3){ // langit/awan: semua tepi bitmap pudar,
-            // drift angin tidak pernah membuka batas quad
-            float ex=Math.min(u,1f-u), ey=Math.min(v,1f-v);
-            return smooth01_449(ex/0.10f)*smooth01_449(ey/0.06f);
+        if(kind==3){ // langit/awan: semua tepi pudar.
+            // v4.0.55 tepi bawah KONTEN plate langit ada di
+            // y~0,50-0,629 (bukan tepi bitmap y=1): mask lama
+            // ey=min(v,1-v) masih 1,0 di sana sehingga alpha
+            // plate berhenti mendadak = seam horizontal di
+            // langit malam. Sekarang alpha dipaksa nol
+            // smoothstep 0,535->0,645, sebelum konten habis.
+            // v4.0.56 feather tepi kiri/kanan/atas cukup
+            // 0,02: overscan dst plate 0,018w + sway di
+            // dalam overscan membuat tepi bitmap tidak
+            // pernah masuk layar. Feather lama 0,10/0,06
+            // justru menggambar gradien kolom di tepi
+            // layar (x0,90-1,0 di belakang Namsan) dan
+            // pita atas langit. Feather bawah tetap
+            // lebar: tepi konten y0,629 ada di layar.
+            float ex=Math.min(u,1f-u);
+            float top=smooth01_449(v/0.02f);
+            float bot=smooth01_449((0.645f-v)/0.11f);
+            return smooth01_449(ex/0.02f)*top*bot;
         }
         return 1f;
     }
@@ -5288,17 +5329,83 @@ public final class LiveLogic {
         if(hardLimit)return T30;
         boolean at60=currentNs>0&&currentNs<=T60;
         if(at60){
-            // bertahan di 60 selama draw muat; saver menengah
-            // atau thermal MODERATE menurunkan sesudah dwell
-            if(drawEmaMs>14.0&&dwellMs>=2500)return T30;
+            // v4.0.53 audit flicker/dim/freeze: EMA draw hanya
+            // mengukur CPU recording+unlock, BUKAN antrean GPU
+            // belasan plate full-screen. Ambang diperketat:
+            // turun ke 30 lebih cepat (EMA>11 ms, dwell 1,2 dtk
+            // EMA tinggi berkelanjutan dari pemanggil) sebelum
+            // antrean GPU/thermal terasa judder+dim.
+            if(drawEmaMs>11.0&&dwellMs>=1200)return T30;
             if((sv>=0.30f||thermalStatus==2)&&dwellMs>=2500)
                 return T30;
             return T60;
         }
         // dari 30: naik hanya bila jelas longgar + stabil lama
-        if(sv<0.30f&&thermalStatus<2&&drawEmaMs>0
-                &&drawEmaMs<7.0&&dwellMs>=6000)return T60;
+        // (dwell = lama EMA rendah berkelanjutan, bukan lama
+        // di 30; saver harus benar-benar rendah)
+        if(sv<0.05f&&thermalStatus<1&&drawEmaMs>0
+                &&drawEmaMs<4.5&&dwellMs>=15000)return T60; // v4.0.54 lebih ketat
         return T30;
+    }
+    // ===== v4.0.53 audit flicker/dim/freeze menyeluruh =====
+    /** EMA periode vsync yang tidak macet saat refresh-rate
+     *  TURUN (120->60 Hz penghemat baterai OriginOS): delta
+     *  besar yang konsisten 4x berurutan = refresh-rate baru,
+     *  snap EMA ke delta itu. Dulu syarat d<ema*1,5 membuat
+     *  EMA 8,33 ms macet permanen di layar 60 Hz: toleransi
+     *  due separuh, frame gampang lewat satu vsync = celah
+     *  33-50 ms sporadis terasa flicker/patah. Delta jank
+     *  tunggal (streak<4) tetap tidak mencemari EMA. */
+    public static double vsyncEma453(double emaNs,long deltaNs,
+            int bigStreak){
+        if(deltaNs<=4_000_000L||deltaNs>=40_000_000L)
+            return emaNs;
+        if(!Double.isFinite(emaNs)||emaNs<=0)return deltaNs;
+        if(deltaNs>emaNs*1.5)
+            return bigStreak>=4?deltaNs:emaNs;
+        return emaNs*0.85+deltaNs*0.15;
+    }
+    /** Target frame dikuantisasi ke kelipatan vsync (ceil,
+     *  tidak pernah lebih cepat dari target): interval antar
+     *  frame RATA, bukan hanya rata-rata fps rata. 60 fps di
+     *  90 Hz dulu berpola 11/22 ms (judder), sekarang 2 vsync
+     *  = 45 fps rata; 30 fps di 144 Hz jadi 5 vsync rata. */
+    public static long quantizeFrameTarget453(long targetNs,
+            long vsyncNs){
+        if(targetNs<=0||vsyncNs<=0)return targetNs;
+        // toleransi 5% vsync: 16.666.667 di 120 Hz = 2 vsync
+        // persis, bukan naik 3 karena selisih 1 ns
+        long steps=Math.max(1L,
+            (targetNs-vsyncNs/20L+vsyncNs-1L)/vsyncNs);
+        return steps*vsyncNs;
+    }
+    /** Saver efektif renderer: thermal ikut menurunkan tier
+     *  kualitas (plate sekunder/rich/cache), bukan hanya fps.
+     *  Dulu HP panas = fps turun tetapi beban per frame tetap
+     *  penuh, throttle makin dalam = freeze/dim berulang. */
+    public static float effectiveSaver453(float batterySaver,
+            int thermalStatus,boolean powerSave){
+        float s=Float.isNaN(batterySaver)?0f
+            :Math.max(0f,Math.min(1f,batterySaver));
+        if(powerSave)s=Math.max(s,0.55f);
+        if(thermalStatus>=3)s=Math.max(s,0.55f);
+        else if(thermalStatus==2)s=Math.max(s,0.35f);
+        return s;
+    }
+    /** Plate alpha <=5 tidak terlihat tetapi tetap membayar
+     *  satu pass blend full-screen; lewati gambarnya (decode
+     *  tetap di-prefetch pemanggil supaya siap saat naik). */
+    public static boolean plateAlphaVisible453(int alpha){
+        return alpha>2; // v4.0.55 muncul dari alpha 3, bukan pop di 6
+    }
+    /** Tugas decode plate basi (bucket scrub lama yang sudah
+     *  tidak diminta frame mana pun >800 ms) dibuang sebelum
+     *  decode: antrean FIFO lama membakar CPU saver untuk
+     *  plate yang tidak akan tampil, plate yang dibutuhkan
+     *  menunggu di belakangnya = pop/freeze. */
+    public static boolean decodeStale453(long lastWantedMs,
+            long nowMs){
+        return lastWantedMs>0&&nowMs-lastWantedMs>800L;
     }
     /** deltaTime pesawat ter-clamp <= 0,05 dtk: hitch decode
      *  plate / frame-drop / transisi 60<->30 tidak membuat
@@ -5335,4 +5442,62 @@ public final class LiveLogic {
         return k;
     }
 
+
+    // ===== v4.0.54 audit lanjutan flicker masih di HP =====
+    /** Crop vertikal plate (v0,v1 ternormalisasi): alpha
+     *  plate daratan terbukti nol di atas y0,547 dan plate
+     *  langit nol di bawah y0,629 (audit 328 plate), tetapi
+     *  dulu semua digambar full-screen = 12-25 blend
+     *  full-screen/frame membebani GPU OriginOS (panas,
+     *  throttle, pacing goyang = flicker/dim). Crop dengan
+     *  margin aman memotong ~45% fill tiap plate tanpa
+     *  mengubah satu piksel terlihat. */
+    public static float plateCropTop454(String name){
+        if(name==null)return 0f;
+        if(name.startsWith("korea-")||name.startsWith("mercusuar-"))
+            return 0.50f; // margin 0,047 dari alpha-nol 0,547
+        return 0f;
+    }
+    public static float plateCropBottom454(String name){
+        if(name==null)return 1f;
+        if(name.startsWith("cloud-")||name.startsWith("sky-"))
+            return 0.68f; // margin 0,051 dari alpha-nol 0,629
+        return 1f;
+    }
+    /** Crossfade bucket plate diskrit (cuaca/bulan/angin/
+     *  dekad/event): smoothstep 1,4 dtk. Dulu bucket baru
+     *  fade-in sendirian sesudah bucket lama hilang =
+     *  denyut terang-redup. Sekarang lama memudar keluar
+     *  bersamaan baru masuk, total alpha tetap. */
+    public static float plateCrossfade454(long ageMs){
+        if(ageMs<0)return 1f;
+        float u=Math.max(0f,Math.min(1f,ageMs/1400f));
+        return u*u*(3f-2f*u);
+    }
+    /** Vote frame-rate dengan hysteresis waktu: turun ke
+     *  30 hanya saver keras berkelanjutan 3 dtk, naik ke
+     *  60 hanya bebas saver 10 dtk. Dulu vote berubah
+     *  seketika tiap saver/thermal berayun di ambang =
+     *  panel LTPO ganti refresh-rate berulang (dim
+     *  melangkah). prevVote<=0 = belum vote. */
+    /** Cooldown promosi 60 sesudah demosi EMA: ping-pong
+     *  60<->30 tiap ~15 dtk (EMA CPU tidak mengukur antrean
+     *  GPU) adalah flicker periodik. Demosi ke-1 jeda
+     *  60 dtk, ke-2 5 mnt, ke-3 latch 30 sampai surface/
+     *  visibilitas berubah (-1). */
+    public static long promoteCooldown454(int demoteCount){
+        if(demoteCount<=0)return 0L;
+        if(demoteCount==1)return 60_000L;
+        if(demoteCount==2)return 300_000L;
+        return -1L;
+    }
+    public static float voteFps454(float prevVote,
+            boolean hardSaver,long hardForMs,long clearForMs){
+        // v4.0.55 vote TETAP 60: turun vote 60->30 saat
+        // saver membuat panel LTPO vivo berganti refresh
+        // = brightness melangkah (dim) walau gambar tetap
+        // 30 fps rata di dalamnya. Hemat dari pacing 30 +
+        // tier kualitas, bukan dari vote panel.
+        return 60f;
+    }
 }

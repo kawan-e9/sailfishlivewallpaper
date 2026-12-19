@@ -2850,9 +2850,9 @@ public final class LiveLogicTest {
             &&LiveLogic.genusPlateHyst447(0,0.30f,0f,0.9f)==4,
             "genus awan hysteresis anti plate bolak-balik");
         isTrue(LiveLogic.plateCacheCount447(0f)==32
-            &&LiveLogic.plateCacheCount447(0.9f)==24
+            &&LiveLogic.plateCacheCount447(0.9f)==32
             &&LiveLogic.plateCacheBytes447(0f)
-                >LiveLogic.plateCacheBytes447(0.9f)
+                ==LiveLogic.plateCacheBytes447(0.9f)
             &&LiveLogic.saverSecondaryAlpha447(0f)==1f
             &&LiveLogic.saverSecondaryAlpha447(0.3f)==1f
             &&LiveLogic.saverSecondaryAlpha447(0.45f)==0f
@@ -2898,8 +2898,8 @@ public final class LiveLogicTest {
                 "detail445/sky-moon4.webp")==3
             &&LiveLogic.plateMaskKind449("sprites/magpie.png")==0,
             "kelas mask plate 449");
-        isTrue(LiveLogic.plateMask449(1,0.63f,0.36f)==0f
-            &&LiveLogic.plateMask449(1,0.23f,0.69f)==0f
+        isTrue(LiveLogic.plateMask449(1,0.63f,0.36f)==1f
+            &&Math.abs(LiveLogic.plateMask449(1,0.23f,0.69f)-0.30f)<0.001f
             &&LiveLogic.plateMask449(1,0.20f,0.30f)==1f
             &&LiveLogic.plateMask449(1,0.20f,0.90f)==1f,
             "mask Korea nol di landmark, penuh di luar");
@@ -2907,9 +2907,18 @@ public final class LiveLogicTest {
             float near449=LiveLogic.plateMask449(1,0.23f,0.572f);
             float mid449=LiveLogic.plateMask449(1,0.23f,0.564f);
             float far449=LiveLogic.plateMask449(1,0.23f,0.548f);
-            isTrue(near449>0f&&near449<mid449&&mid449<far449&&far449==1f
-                &&mid449>0.4f&&mid449<0.6f,
-                "feather Korea naik smoothstep, bukan tepi keras");
+            isTrue(near449>0f&&near449<mid449&&mid449<far449
+                &&far449<1f
+                &&LiveLogic.plateMask449(1,0.63f,0.10f)==1f
+                &&LiveLogic.plateMask449(1,0.80f,0.36f)==1f
+                // v4.0.55 tanpa plateau skyF: di kolom menara
+                // mask naik monoton ke langit, nol di landmark
+                &&LiveLogic.plateMask449(1,0.80f,0.48f)==1f
+                &&LiveLogic.plateMask449(1,0.80f,0.50f)>0.9f
+                &&LiveLogic.plateMask449(1,0.80f,0.60f)
+                    <LiveLogic.plateMask449(1,0.80f,0.52f)
+                &&Math.abs(LiveLogic.plateMask449(1,0.80f,0.70f)-0.30f)<0.001f,
+                "v4.0.55 langit Korea tanpa kolom/plateau mask");
         }
         isTrue(LiveLogic.plateMask449(2,0.50f,0.40f)==0f
             &&LiveLogic.plateMask449(2,0.58f,0.66f)==0f
@@ -2923,14 +2932,54 @@ public final class LiveLogicTest {
             &&LiveLogic.plateMask449(3,0.5f,0.5f)==1f
             &&LiveLogic.plateMask449(0,0f,0f)==1f,
             "mask langit nol di semua tepi bitmap");
-        // v4.0.51 langit gradien + pesawat 60 fps aman
-        isTrue(LiveLogic.frameTarget451(33333333L,0f,false,-1,5.0,6000)
+        isTrue(LiveLogic.plateMask449(3,0.5f,0.645f)==0f
+            &&LiveLogic.plateMask449(3,0.5f,0.63f)<0.06f
+            &&LiveLogic.plateMask449(3,0.5f,0.59f)
+                <LiveLogic.plateMask449(3,0.5f,0.55f)
+            &&LiveLogic.plateMask449(3,0.5f,0.53f)==1f,
+            "v4.0.55 mask langit nol sebelum tepi konten 0,629");
+        // v4.0.56 audit kotak malam: mask Korea profil
+        // vertikal murni, TIDAK bergantung x sama sekali
+        // (rect landmark x0,66-0,94 lama dibuang), jadi
+        // batas kolom di belakang Namsan tidak bisa
+        // terbentuk; feather tepi plate langit cukup
+        // 0,02 di dalam overscan dst.
+        {
+            boolean xFree456=true;
+            float[] vs456={0f,0.30f,0.50f,0.547f,0.58f,
+                0.62f,0.70f,0.84f,0.87f,0.90f,1f};
+            for(float v456:vs456){
+                float ref456=LiveLogic.plateMask449(1,0.10f,v456);
+                float[] us456={0f,0.50f,0.66f,0.80f,0.94f,1f};
+                for(float u456:us456)
+                    if(Math.abs(LiveLogic.plateMask449(1,u456,v456)
+                            -ref456)>0.0001f)xFree456=false;
+            }
+            isTrue(xFree456
+                &&LiveLogic.plateMask449(1,0.80f,0.50f)==1f
+                &&Math.abs(LiveLogic.plateMask449(1,0.80f,0.70f)
+                    -0.30f)<0.001f
+                &&LiveLogic.plateMask449(1,0.80f,0.90f)==1f
+                &&LiveLogic.plateMask449(3,0.05f,0.30f)==1f
+                &&LiveLogic.plateMask449(3,0.95f,0.30f)==1f
+                &&LiveLogic.plateMask449(3,0.5f,0.03f)==1f,
+                "v4.0.56 mask Korea tanpa batas x, tepi langit di overscan");
+        }
+        // v4.0.51 langit gradien + pesawat 60 fps aman;
+        // v4.0.53 ambang diperketat (EMA CPU tidak mengukur
+        // antrean GPU plate): naik EMA<5,5 + dwell 10dtk,
+        // turun EMA>11 dwell 1,2dtk
+        isTrue(LiveLogic.frameTarget451(33333333L,0f,false,-1,4.0,15000)
                 ==16666667L
-            &&LiveLogic.frameTarget451(33333333L,0f,false,-1,5.0,3000)
+            &&LiveLogic.frameTarget451(33333333L,0f,false,-1,5.0,20000)
                 ==33333333L
-            &&LiveLogic.frameTarget451(33333333L,0f,false,-1,9.0,9000)
+            &&LiveLogic.frameTarget451(33333333L,0f,false,-1,5.0,6000)
+                ==33333333L
+            &&LiveLogic.frameTarget451(33333333L,0f,false,-1,6.5,20000)
+                ==33333333L
+            &&LiveLogic.frameTarget451(33333333L,0.25f,false,-1,4.0,20000)
                 ==33333333L,
-            "v4.0.51 naik 60 hanya draw muat + dwell 6dtk");
+            "v4.0.53 naik 60 hanya draw sangat muat + dwell 10dtk");
         isTrue(LiveLogic.frameTarget451(16666667L,0f,true,-1,3.0,0)
                 ==33333333L
             &&LiveLogic.frameTarget451(16666667L,0.55f,false,-1,3.0,0)
@@ -2939,13 +2988,44 @@ public final class LiveLogicTest {
                 ==33333333L
             &&LiveLogic.frameTarget451(16666667L,0f,false,2,3.0,3000)
                 ==33333333L
-            &&LiveLogic.frameTarget451(16666667L,0f,false,-1,15.0,3000)
+            &&LiveLogic.frameTarget451(16666667L,0f,false,-1,12.0,1500)
                 ==33333333L
-            &&LiveLogic.frameTarget451(16666667L,0f,false,-1,15.0,1000)
+            &&LiveLogic.frameTarget451(16666667L,0f,false,-1,12.0,500)
                 ==16666667L
             &&LiveLogic.frameTarget451(16666667L,0f,false,-1,5.0,9000)
                 ==16666667L,
-            "v4.0.51 turun 30 saver/thermal/frame-drop, hysteresis");
+            "v4.0.53 turun 30 saver/thermal/frame-drop, hysteresis");
+        // v4.0.53 audit flicker/dim/freeze
+        isTrue(LiveLogic.vsyncEma453(8_333_333,16_666_667,1)
+                ==8_333_333
+            &&LiveLogic.vsyncEma453(8_333_333,16_666_667,4)
+                ==16_666_667
+            &&LiveLogic.vsyncEma453(16_666_667,8_333_333,0)
+                <16_666_667
+            &&LiveLogic.vsyncEma453(8_333_333,33_000_000,1)
+                ==8_333_333,
+            "v4.0.53 EMA vsync snap 120->60Hz, jank tunggal ditolak");
+        isTrue(LiveLogic.quantizeFrameTarget453(16_666_667,11_111_111)
+                ==22_222_222L
+            &&LiveLogic.quantizeFrameTarget453(33_333_333,6_944_444)
+                ==34_722_220L
+            &&LiveLogic.quantizeFrameTarget453(16_666_667,8_333_333)
+                ==16_666_666L
+            &&LiveLogic.quantizeFrameTarget453(33_333_333,16_666_667)
+                ==33_333_334L,
+            "v4.0.53 target frame kelipatan vsync rata");
+        isTrue(LiveLogic.effectiveSaver453(0f,2,false)==0.35f
+            &&LiveLogic.effectiveSaver453(0f,3,false)==0.55f
+            &&LiveLogic.effectiveSaver453(0.1f,-1,true)==0.55f
+            &&LiveLogic.effectiveSaver453(0.45f,0,false)==0.45f
+            &&LiveLogic.effectiveSaver453(Float.NaN,-1,false)==0f,
+            "v4.0.53 thermal/power-save menurunkan tier renderer");
+        isTrue(!LiveLogic.plateAlphaVisible453(2)
+            &&LiveLogic.plateAlphaVisible453(3)
+            &&LiveLogic.decodeStale453(1000,2000)
+            &&!LiveLogic.decodeStale453(1000,1500)
+            &&!LiveLogic.decodeStale453(0,99999),
+            "v4.0.53 plate alpha tipis dilewati, decode basi dibuang");
         isTrue(LiveLogic.aircraftDt451(1000,1016)==16
             &&LiveLogic.aircraftDt451(1000,1500)==50
             &&LiveLogic.aircraftDt451(1000,900)==0
@@ -2966,6 +3046,32 @@ public final class LiveLogicTest {
                 &&sk!=LiveLogic.skyPlateCacheKey451(1,1080,2400,19,2,1,4,2,2),
                 "v4.0.51 kunci cache langit jam/cuaca/angin/bulan/skala/tier");
         }
+
+        // v4.0.54 audit lanjutan: crop plate, crossfade
+        // bucket, vote hysteresis
+        isTrue(LiveLogic.plateCropTop454("korea-hour19-mid")==0.50f
+            &&LiveLogic.plateCropTop454("mercusuar-wx-rain-mid")==0.50f
+            &&LiveLogic.plateCropTop454("cloud-cirrus-day")==0f
+            &&LiveLogic.plateCropBottom454("cloud-cirrus-day")==0.68f
+            &&LiveLogic.plateCropBottom454("sky-moon4")==0.68f
+            &&LiveLogic.plateCropBottom454("korea-hour19-mid")==1f
+            &&LiveLogic.plateCropTop454(null)==0f,
+            "v4.0.54 crop plate zona alpha-nol, fill turun");
+        isTrue(LiveLogic.plateCrossfade454(0)==0f
+            &&LiveLogic.plateCrossfade454(700)==0.5f
+            &&LiveLogic.plateCrossfade454(1400)==1f
+            &&LiveLogic.plateCrossfade454(99999)==1f,
+            "v4.0.54 crossfade bucket plate 1,4dtk smoothstep");
+        isTrue(LiveLogic.voteFps454(0f,true,0,0)==60f
+            &&LiveLogic.voteFps454(0f,false,0,0)==60f
+            &&LiveLogic.voteFps454(60f,true,3000,0)==60f
+            &&LiveLogic.voteFps454(30f,false,0,10000)==60f,
+            "v4.0.54 vote LTPO hysteresis 3dtk turun 10dtk naik");
+        isTrue(LiveLogic.promoteCooldown454(0)==0L
+            &&LiveLogic.promoteCooldown454(1)==60000L
+            &&LiveLogic.promoteCooldown454(2)==300000L
+            &&LiveLogic.promoteCooldown454(3)==-1L,
+            "v4.0.54 cooldown/latch promosi anti ping-pong 60-30");
         System.out.println("Uji LiveLogic/LiveState: "+checks+" pemeriksaan, "
             +failures+" gagal");
         if(failures>0)System.exit(1);

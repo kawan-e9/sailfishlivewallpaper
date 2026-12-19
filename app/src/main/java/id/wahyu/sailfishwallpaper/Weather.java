@@ -118,12 +118,16 @@ public final class Weather {
      *  lanskap negara tertentu di pengaturan, di samping mode GPS otomatis.
      *  null = otomatis mengikuti lokasi asli. */
     public static String lockedLandscape(Context c){
+        String flavor=AppFlavor.lockedKey();
+        if(flavor!=null)return flavor;
         String v=prefs(c).getString("lockedLandscape","");
         return ("KR".equals(v)||"OTHER".equals(v))?v:null; }
     public static void setLockedLandscape(Context c,String key){
         // v4.0.48 hanya Korea/Mercusuar; kunci lama/asing
         // disaring jadi GPS asli, tidak menghidupkan scene lain.
-        String safe="KR".equals(key)||"OTHER".equals(key)?key:"";
+        String flavor=AppFlavor.lockedKey();
+        String safe=flavor!=null?flavor
+            :"KR".equals(key)||"OTHER".equals(key)?key:"";
         // v3.8.7 ganti scene: pesawat negara lama jangan menahan
         // fetch negara baru sampai gerbang 5/25 menit lewat
         prefs(c).edit().putString("lockedLandscape",safe)

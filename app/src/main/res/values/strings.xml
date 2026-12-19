@@ -1,4 +1,5 @@
 <resources>
+ <string name="app_name">Living Geographic Ambience</string>
  <string name="wallpaper_desc">Living Geographic Ambience: denyut geografis Seoul dan pesisir Mercusuar yang hidup mengikuti cahaya, cuaca, musim, astronomi, dan hari besar asli.</string>
  <color name="ic_bg">#071E33</color>
  <string name="widget_desc">Jam, cuaca live, musim, dan hari besar Living Geographic Ambience</string>

@@ -115,15 +115,24 @@ public final class SceneRenderer {
             :month>=6&&month<=8?"summer"
             :month>=9&&month<=11?"autumn":"winter";
         java.util.List<String> paths=new java.util.ArrayList<>();
-        paths.add("scene-foreground.png");
+        // v4.0.53 scene-foreground tidak di-prewarm: Korea
+        // tidak memakainya, Mercusuar fg=null; decode PNG
+        // besar tak terpakai menunda plate scene aktif
         if(!key.equals("OTHER")){
             paths.add("landscapes/"+key+".png");
             paths.add("landscapes/"+key+"-lamps.png");
         }
         if(key.equals("KR")){
-            paths.add("sprites/branch"
-                +(season.equals("spring")?"":"-"+season)+".png");
+            // v4.0.55 sprite branch tidak di-prewarm: ranting
+            // digambar vektor, bitmap branch tidak pernah
+            // dipakai dan hanya memakan staging/CPU decode
+            // di depan magpie.
             paths.add("sprites/magpie.png");
+            // v4.0.55 frame terbang satu model dipanaskan
+            // juga: tanpa fallback vektor, frame pertama
+            // lepas landas tidak boleh kosong/pop.
+            for(int i=0;i<12;i++)
+                paths.add("sprites/magpie-fly-"+i+".png");
             paths.add("sprites/cherry.png");
             // v4.0.37 plate detail scene aktif dipanaskan
             // lebih dulu; varian cuaca/waktu decode saat perlu.
@@ -365,11 +374,10 @@ public final class SceneRenderer {
             if(prewarmExec!=null)prewarmExec.shutdownNow();
             prewarmExec=null;
         }
-        for(Bitmap b:cache.values())if(b!=null&&!b.isRecycled())b.recycle();
-        cache.clear();
-        for(Bitmap b:landscapeCache.values())
-            if(b!=null&&!b.isRecycled())b.recycle();
-        landscapeCache.clear();
+        // v4.0.53 tanpa recycle bitmap yang pernah tampil
+        // (display list GPU): lepas referensi saja
+        synchronized(cache){ cache.clear(); }
+        synchronized(landscapeCache){ landscapeCache.clear(); }
         synchronized(lampCache){ lampCache.clear(); }
         // v4.0.47 plate TIDAK di-recycle: bitmap bisa masih
         // di display list hardware canvas frame terakhir
@@ -378,7 +386,6 @@ public final class SceneRenderer {
         detailGen447++; detailReadyMs447.clear();
         synchronized(sprites){ sprites.clear(); } spriteBytes=0;
         missingAssets.clear();
-        if(foreground!=null&&!foreground.isRecycled())foreground.recycle();
         foreground=null;
         if(sizeKnown)prewarmBitmaps();
     }
@@ -397,8 +404,6 @@ public final class SceneRenderer {
             if(prewarmExec!=null)prewarmExec.shutdownNow();
             prewarmExec=null;
         }
-        if(lowerCache423!=null&&!lowerCache423.isRecycled())
-            lowerCache423.recycle();
         lowerCache423=null; lowerCacheKey423=Long.MIN_VALUE;
         lowerCacheW423=0; lowerCacheH423=0;
         lowerCacheFailW423=0; lowerCacheFailH423=0;
@@ -696,7 +701,9 @@ public final class SceneRenderer {
         setSimulation(country,cloudCover,moonPhase,plane,null);
     }
     public void setSimulation(String country,int cloudCover,double moonPhase,int plane,String season){
-        simCountry=country; simCloud=cloudCover; simMoon=moonPhase; simPlane=plane;
+        simCountry=AppFlavor.lockedKey()!=null
+            ?AppFlavor.lockedKey():country;
+        simCloud=cloudCover; simMoon=moonPhase; simPlane=plane;
         simSeason=season;
     }
     // Angin live v2.7: faktor 0..1 dari kecepatan, komponen timur -1..1
@@ -819,7 +826,7 @@ public final class SceneRenderer {
     private String effCountry(){
         if(frameCountry!=null)return frameCountry;
         String k=simCountry!=null?simCountry:Weather.countryKey(ctx);
-        return frameCountry="KR".equals(k)?k:"OTHER"; }
+        return frameCountry=AppFlavor.sanitize(k); }
     private int effCloud(){
         if(frameCloudSet)return frameCloud;
         frameCloudSet=true;
@@ -889,10 +896,14 @@ public final class SceneRenderer {
         {4,14},{14,8},{8,4},
         {12,16},{15,43},{43,42},{15,42}};
     private Bitmap bmp(String name,int w){
-        Bitmap b=cache.get(name); if(b!=null&&!b.isRecycled())return b;
-        b=decodeAsset("ambiences/"+name);
-        if(b!=null){ evict(cache,2,b); cache.put(name,b); }
-        return b;
+        // v4.0.53 ambience async seperti plate: decode PNG
+        // full-screen sinkron di thread gambar/main = freeze
+        // saat ganti mode/trim/scene
+        return asyncBmp447("amb:"+name,"ambiences/"+name,
+            cache,2,24L*1024*1024);
+    }
+    private static String pad2_453(int v){
+        return v<10?"0"+v:Integer.toString(v);
     }
     private static int alpha(int c,int a){return (Math.max(0,Math.min(255,a))<<24)|(c&0xFFFFFF);}
     private static float clamp01(double v){
@@ -963,18 +974,20 @@ public final class SceneRenderer {
      *  flat Sailfish v2.4 diperhalus, decode disampling ke layar);
      *  OTHER = Mercusuar halus v4.0.32 (bitmap hanya cadangan KR). */
     private Bitmap foregroundBmpFor(String key){
-        if(key==null||key.equals("OTHER")){
-            if(foreground!=null&&!foreground.isRecycled())return foreground;
-            foreground=decodeAsset("scene-foreground.png");
-            return foreground;
-        }
-        Bitmap b=landscapeCache.get(key);
-        if(b!=null&&!b.isRecycled())return b;
-        b=decodeAsset("landscapes/"+key+".png");
-        if(b==null)return foregroundBmpFor("OTHER");
-        evict(landscapeCache,1,b);
-        landscapeCache.put(key,b);
-        return b;
+        // v4.0.53 foreground/landscape async: decode sinkron
+        // full-screen dulu membekukan frame pertama/ganti
+        // scene/sesudah trim persis yang dilaporkan freeze.
+        // Miss = null frame ini (langit+vektor tetap jalan),
+        // bitmap masuk fade-in saat siap.
+        if(key==null||key.equals("OTHER"))
+            return asyncBmp447("fg:OTHER",
+                "scene-foreground.png",landscapeCache,
+                2,32L*1024*1024);
+        // tanpa fallback scene lain saat loading (pop visual);
+        // aset benar-benar hilang -> ambience cadangan caller
+        return asyncBmp447("fg:"+key,
+            "landscapes/"+key+".png",landscapeCache,
+            2,32L*1024*1024);
     }
     /** Lapisan lampu negara (jendela/lampu jalan): siang mati (kaca pucat
      *  di aset utama), senja mulai menyala, malam menyala penuh. */
@@ -1024,8 +1037,13 @@ public final class SceneRenderer {
     private volatile int detailGen447=0;
     private long frameNowMs447=0;
     private int prevWindBucket447=-1, prevGenus447=-1;
+    // v4.0.53 kapan plate terakhir diminta frame: tugas
+    // decode bucket basi (scrub lama) dibuang sebelum decode
+    private final java.util.concurrent.ConcurrentHashMap<String,Long>
+        detailWanted453=new java.util.concurrent.ConcurrentHashMap<>();
     private Bitmap asyncBmp447(String key,String path,
             Map<String,Bitmap> map,int capCount,long capBytes){
+        detailWanted453.put(path,System.currentTimeMillis());
         synchronized(map){
             Bitmap b=map.get(key);
             if(b!=null&&!b.isRecycled())return b;
@@ -1056,6 +1074,12 @@ public final class SceneRenderer {
             }
             detailExec447.execute(()->{
                 try{
+                    // bucket scrub basi: tidak diminta lagi
+                    // >800 ms = jangan bakar CPU saver
+                    Long wanted453=detailWanted453.get(path);
+                    if(wanted453!=null&&LiveLogic.decodeStale453(
+                            wanted453,System.currentTimeMillis()))
+                        return;
                     Bitmap b=decodeAssetRaw(path);
                     if(b==null){
                         if(!lastDecodeOom)missingAssets.add(path);
@@ -1067,6 +1091,9 @@ public final class SceneRenderer {
                         if(!b.isRecycled())b.recycle();
                         return;
                     }
+                    // upload tekstur GPU di thread decode,
+                    // bukan hitch di frame pertama digambar
+                    try{ b.prepareToDraw(); }catch(Throwable ignored){}
                     synchronized(map){
                         evictBytes447(map,capCount,capBytes,b);
                         map.put(key,b);
@@ -1108,6 +1135,64 @@ public final class SceneRenderer {
         if(f>=1f)detailSeen450.add(key);
         return f;
     }
+
+    // v4.0.54 crossfade bucket diskrit + crop plate
+    private final Map<String,String[]> plateXfade454=new HashMap<>();
+    private final Rect plateSrc454=new Rect();
+    private void drawPlateCropped454(Canvas c,Bitmap b,int w,int h,
+            String name,float dx,float dy){
+        float v0=LiveLogic.plateCropTop454(name);
+        float v1=LiveLogic.plateCropBottom454(name);
+        float top=-h*0.004f+dy, bot=h*1.004f+dy;
+        plateSrc454.set(0,(int)(b.getHeight()*v0),b.getWidth(),
+            Math.max(1,(int)(b.getHeight()*v1)));
+        tmpRect.set(-w*0.018f+dx,top+v0*(bot-top),
+            w*1.018f+dx,top+v1*(bot-top));
+        c.drawBitmap(b,plateSrc454,tmpRect,p);
+    }
+    /** Gambar plate bucket dengan crossfade dari bucket
+     *  sebelumnya (group sama). Bucket baru belum siap
+     *  decode = bucket lama tetap penuh (tidak pop/hilang),
+     *  crossfade mulai saat bitmap baru benar ada. */
+    private void drawDetailXfade454(Canvas c,int w,int h,
+            String group,String name,int alpha,float dx,
+            ColorFilter cf,boolean expansion){
+        if(alpha<=0)return;
+        String[] st=plateXfade454.get(group);
+        if(st==null){ plateXfade454.put(group,
+            new String[]{name,name,"0"}); st=plateXfade454.get(group); }
+        if(!name.equals(st[1])){
+            // bucket berubah: prefetch baru, tahan lama penuh
+            Bitmap nb=expansion?detailBmp445(name):detailBmp437(name);
+            if(nb==null){
+                if(expansion)drawDetail445(c,w,h,st[1],alpha,dx,cf);
+                else drawDetail437(c,w,h,st[1],alpha,dx,0f,cf);
+                return;
+            }
+            st[0]=st[1]; st[1]=name;
+            st[2]=String.valueOf(frameNowMs447);
+            // v4.0.54 anti double-fade: crossfade sudah
+            // mengatur alpha, plateFade pertama-tampil
+            // tidak boleh menumpuk di atasnya (total alpha
+            // anjlok di tengah = denyut dim)
+            String key454=expansion?"445:"+name:name;
+            detailSeen450.add(key454);
+            detailReadyMs447.put(key454,0L);
+        }
+        long age=frameNowMs447-Long.parseLong(st[2]);
+        float f=st[0].equals(st[1])?1f
+            :LiveLogic.plateCrossfade454(age);
+        if(f<1f){
+            int aOld=(int)(alpha*(1f-f));
+            if(aOld>2){
+                if(expansion)drawDetail445(c,w,h,st[0],aOld,dx,cf);
+                else drawDetail437(c,w,h,st[0],aOld,dx,0f,cf);
+            }
+            alpha=Math.max(3,(int)(alpha*f));
+        }
+        if(expansion)drawDetail445(c,w,h,name,alpha,dx,cf);
+        else drawDetail437(c,w,h,name,alpha,dx,0f,cf);
+    }
     private Bitmap detailBmp437(String name){
         return asyncBmp447(name,"detail437/"+name+".webp",
             detailCache437,
@@ -1116,6 +1201,14 @@ public final class SceneRenderer {
     }
     private void drawDetail437(Canvas c,int w,int h,String name,
             int alpha,float dx,float dy,ColorFilter cf){
+        // v4.0.53 alpha tipis tidak digambar (hemat pass
+        // full-screen) tetapi decode di-prefetch: bucket
+        // berikut siap sebelum alpha melewati ambang, tidak
+        // pop/freeze di tengah crossfade. Alpha 0 (saver
+        // sekunder mati) tidak decode sama sekali.
+        if(alpha>0&&!LiveLogic.plateAlphaVisible453(alpha)){
+            detailBmp437(name); return;
+        }
         alpha=(int)(alpha*plateFade447(name));
         if(alpha<=2)return;
         Bitmap b=detailBmp437(name);
@@ -1124,9 +1217,8 @@ public final class SceneRenderer {
         p.setAlpha(Math.max(0,Math.min(255,alpha)));
         p.setColorFilter(cf);
         // Sedikit overscan supaya sway angin tidak membuka tepi.
-        tmpRect.set(-w*0.018f+dx,-h*0.004f+dy,
-            w*1.018f+dx,h*1.004f+dy);
-        c.drawBitmap(b,null,tmpRect,p);
+        // v4.0.54 crop zona alpha-nol (fill GPU turun ~45%)
+        drawPlateCropped454(c,b,w,h,name,dx,dy);
         p.setColorFilter(null); p.setAlpha(255);
     }
     private void drawSceneDetail437(Canvas c,int w,int h,long nowMs,
@@ -1283,9 +1375,15 @@ public final class SceneRenderer {
             double hour,double elev,int weatherCode){
         float cloudF=Math.max(0f,Math.min(1f,smoothCloudF));
         if(cloudF<=0.03f&&smoothStormF<=0.03f)return;
-        float drift=(cloudDrift[2]-0.25f)*w
-            +windEast()*windFactor()*w*0.018f
-                *(float)Math.sin(nowMs/19000.0);
+        // v4.0.55 drift plate awan TIDAK lagi menyapu
+        // -0,25w..+1,25w: overscan plate hanya 0,018w,
+        // jadi tepi quad+feather mask masuk layar sebagai
+        // kolom transparan yang berjalan (kotak malam).
+        // Plate tekstur cukup berayun pelan di dalam
+        // overscan mengikuti angin; gerak awan besar tetap
+        // dari helai vektor yang ter-tile.
+        float drift=windEast()*w*0.014f
+            *(float)Math.sin(nowMs/19000.0);
         float nightF=clamp01((0.10-elev)/0.30);
         nightF=nightF*nightF*(3f-2f*nightF);
         float dawnF=(hour<12.0?1f:0f)
@@ -1354,7 +1452,7 @@ public final class SceneRenderer {
         p.setStrokeCap(Paint.Cap.ROUND);
         // rumput foreground berayun (fase per helai)
         float richF447=1f-0.55f*Math.max(0f,batterySaver404);
-        int blades=(int)(260*richF447);
+        int blades=(int)(170*richF447); // v4.0.53 draw call turun
         for(int i=0;i<blades;i++){
             float u=hash442(i,1);
             float v=hash442(i,2);
@@ -1374,7 +1472,7 @@ public final class SceneRenderer {
         }
         // kilau air: garis pendek berkelip fase beda
         float waterY0=merc?0.865f:0.952f;
-        int glints=(int)(110*richF447);
+        int glints=(int)(70*richF447);
         for(int i=0;i<glints;i++){
             float u=hash442(i,3);
             float v=hash442(i,4);
@@ -1393,7 +1491,7 @@ public final class SceneRenderer {
         }
         // titik bunga aksen bulan di rumput foreground
         p.setStyle(Paint.Style.FILL);
-        int dots=(int)(70*richF447);
+        int dots=(int)(46*richF447);
         for(int i=0;i<dots;i++){
             float u=hash442(i,5);
             float v=hash442(i,6);
@@ -1429,6 +1527,9 @@ public final class SceneRenderer {
     }
     private void drawDetail445(Canvas c,int w,int h,String name,
             int alpha,float dx,ColorFilter cf){
+        if(alpha>0&&!LiveLogic.plateAlphaVisible453(alpha)){
+            detailBmp445(name); return;
+        }
         alpha=(int)(alpha*plateFade447("445:"+name));
         if(alpha<=2)return;
         Bitmap b=detailBmp445(name);
@@ -1436,8 +1537,7 @@ public final class SceneRenderer {
         p.setStyle(Paint.Style.FILL); p.setShader(null);
         p.setAlpha(Math.max(0,Math.min(255,alpha)));
         p.setColorFilter(cf);
-        tmpRect.set(-w*0.018f+dx,-h*0.004f,w*1.018f+dx,h*1.004f);
-        c.drawBitmap(b,null,tmpRect,p);
+        drawPlateCropped454(c,b,w,h,name,dx,0f);
         p.setColorFilter(null); p.setAlpha(255);
     }
     private void drawExpansion445(Canvas c,int w,int h,long nowMs,
@@ -1462,9 +1562,10 @@ public final class SceneRenderer {
             batterySaver404);
         if(nightF>0.05f&&smoothCloudF<0.72f){
             int mb=LiveLogic.moonBucket445(moonPhaseFraction(nowMs));
-            drawDetail445(c,w,h,"sky-moon"+mb,
-                (int)(30*nightF*(1f-smoothCloudF*0.8f)*secA447),
-                0f,null);
+            drawDetailXfade454(c,w,h,"moon","sky-moon"+mb,
+                (int)(30*nightF*(1f-smoothCloudF*0.8f)
+                    *Math.max(secA447,0.4f)), // v4.0.55 wash langit tidak hilang-muncul ikut saver
+                0f,null,true);
         }
         if(countryKey.equals("OTHER")&&smoothCloudF>0.04f){
             String[] genusNames447={"cirrus","cirrocumulus",
@@ -1474,11 +1575,13 @@ public final class SceneRenderer {
             String genus=genusNames447[prevGenus447];
             String tod=nightF>0.55f?"night"
                 :Math.abs(elev)<0.16?(hour<12.0?"dawn":"dusk"):"day";
-            float drift=(cloudDrift[2]-0.25f)*w
-                +windEast()*windFactor()*w*0.014f
-                    *(float)Math.sin(nowMs/19000.0);
-            drawDetail445(c,w,h,"cloud-"+genus+"-"+tod,
-                (int)(44*smoothCloudF*secA447),drift,null);
+            // v4.0.55 ayunan dalam overscan (lihat
+            // drawCloudDetail437): tepi plate genus tidak
+            // pernah masuk layar sebagai kolom.
+            float drift=windEast()*w*0.014f
+                *(float)Math.sin(nowMs/19000.0);
+            drawDetailXfade454(c,w,h,"genus","cloud-"+genus+"-"+tod,
+                (int)(44*smoothCloudF*secA447),drift,null,true);
         }
         // --- daratan: jam + cuaca + angin + motif hari besar ---
         // v4.0.49 tanpa clip keras: mask feather plate sama
@@ -1489,45 +1592,54 @@ public final class SceneRenderer {
         // crossfade 10 menit terakhir sebelum jam berganti:
         // bucket tetangga hanya di-decode saat itu (on-demand)
         float nextF=frac>0.83?(float)((frac-0.83)/0.17):0f;
+        // v4.0.55 prefetch bucket jam berikut sejak
+        // frac>0,5: decode telat di CPU saver membuat
+        // alpha plate lama turun tanpa pengganti =
+        // denyut dim tiap pergantian jam malam.
+        if(frac>0.5){
+            int nbPre=(hb+1)%24;
+            detailBmp445(scene+"-hour"+pad2_453(nbPre)+"-mid");
+            detailBmp445(scene+"-hour"+pad2_453(nbPre)+"-fg");
+        }
         nextF=nextF*nextF*(3f-2f*nextF);
         drawDetail445(c,w,h,scene+"-hour"
-                +String.format("%02d",hb)+"-mid",
+                +pad2_453(hb)+"-mid",
             (int)(24*(1f-nextF)),sway,cf);
         drawDetail445(c,w,h,scene+"-hour"
-                +String.format("%02d",hb)+"-fg",
+                +pad2_453(hb)+"-fg",
             (int)(28*(1f-nextF)),swayFg,cf);
         if(nextF>0.02f){
             int nb=(hb+1)%24;
             drawDetail445(c,w,h,scene+"-hour"
-                    +String.format("%02d",nb)+"-mid",
+                    +pad2_453(nb)+"-mid",
                 (int)(24*nextF),sway,cf);
             drawDetail445(c,w,h,scene+"-hour"
-                    +String.format("%02d",nb)+"-fg",
+                    +pad2_453(nb)+"-fg",
                 (int)(28*nextF),swayFg,cf);
         }
         String[] wxNames={"clear","partly","overcast","fog",
             "drizzle","rain","snow","storm"};
         int wxb=LiveLogic.weatherBucket445(weatherCode);
         float wxA=wxb==0?16f:wxb==7?34f:26f;
-        drawDetail445(c,w,h,scene+"-wx-"+wxNames[wxb]+"-mid",
-            (int)wxA,sway,cf);
+        drawDetailXfade454(c,w,h,scene+"-wx445",scene+"-wx-"+wxNames[wxb]+"-mid",
+            (int)wxA,sway,cf,true);
         String[] windNames={"calm","breeze","strong","storm"};
         prevWindBucket447=LiveLogic.windBucketHyst447(
             prevWindBucket447,windFactor());
         int wb=prevWindBucket447;
-        drawDetail445(c,w,h,scene+"-wind-"+windNames[wb]+"-fg",
-            (int)((14+wb*7)*secA447),swayFg,cf);
+        drawDetailXfade454(c,w,h,scene+"-wind445",scene+"-wind-"+windNames[wb]+"-fg",
+            (int)((14+wb*7)*secA447),swayFg,cf,true);
         int doy445=sceneCalCache!=null
             ?sceneCalCache.get(Calendar.DAY_OF_YEAR):1;
-        drawDetail445(c,w,h,scene+"-dekad"
-                +String.format("%02d",LiveLogic.dekadBucket445(doy445))
-                +"-fg",(int)(24*secA447),swayFg,cf);
+        drawDetailXfade454(c,w,h,scene+"-dekad445",scene+"-dekad"
+                +pad2_453(LiveLogic.dekadBucket445(doy445))
+                +"-fg",(int)(24*secA447),swayFg,cf,true);
         int eb=LiveLogic.eventBucket445(holidayName());
         if(eb>=0){
             String[] evNames={"lantern","flag","flower","light",
                 "quiet","fireworks","harvest","newyear"};
-            drawDetail445(c,w,h,scene+"-event-"+evNames[eb]+"-fg",
-                (int)((eb==4?18:30)*secA447),swayFg,cf);
+            drawDetailXfade454(c,w,h,scene+"-event445",scene+"-event-"+evNames[eb]+"-fg",
+                (int)((eb==4?18:30)*secA447),swayFg,cf,true);
         }
         c.restore();
     }
@@ -2025,8 +2137,20 @@ public final class SceneRenderer {
             sat*=1f-0.48f*gg; r*=1f-0.42f*gg;
             g*=1f-0.38f*gg; b*=1f-0.26f*gg; }
         ColorMatrix m=new ColorMatrix(); m.setSaturation(sat);
+        // v4.0.56 audit kotak malam: offset RGB di kolom
+        // offset color-matrix bocor ke piksel TRANSPARAN
+        // (premultiplied 0,0,0,0 -> offR,offG,offB,0 lalu
+        // blending src-over menambahkannya): tiap bitmap
+        // bertint menggambar wash persegi sebesar dst-nya
+        // (lanskap full-screen, cache gunung y0,485-0,80,
+        // plate daratan y0,496-1,0; musim dingin malam
+        // offset 4/7/12, bertumpuk ~10 plate). Offset
+        // sekarang lewat kolom alpha (off/255 * alpha):
+        // piksel opak persis sama, transparan tetap nol,
+        // semi-transparan sebanding alpha-nya.
         ColorMatrix scale=new ColorMatrix(new float[]{
-            r,0,0,0,offR, 0,g,0,0,offG, 0,0,b,0,offB, 0,0,0,1,0});
+            r,0,0,offR/255f,0, 0,g,0,offG/255f,0,
+            0,0,b,offB/255f,0, 0,0,0,1,0});
         m.postConcat(scale);
         return new ColorMatrixColorFilter(m);
     }
@@ -2942,8 +3066,8 @@ if(starA>0.02f){
                     polyQuad423(c,sx2,h*0.62f,
                         sx2+spread*0.25f,h*0.60f,
                         sx2+spread,h*0.10f,
-                        sx2+spread-w*0.045f,h*0.10f,
-                        0xFFFFD9A8,(int)(13*rayF));
+                        sx2+spread-w*0.020f,h*0.10f,
+                        0xFFFFD9A8,(int)(5*rayF));
                 }
             }
         }
@@ -3305,10 +3429,11 @@ if(starA>0.02f){
         Bitmap fg=countryKey.equals("OTHER")?null
             :foregroundBmpFor(countryKey);
         if(fg!=null){
-            p.setAlpha(255); p.setShader(null);
+            p.setAlpha((int)(255*plateFade447(
+                "fg:"+countryKey))); p.setShader(null);
             p.setColorFilter(sceneTintCached(t,frameSeasonWash423,cloudyF,countryKey,gf));
             tmpRect.set(0,0,w,h); c.drawBitmap(fg,null,tmpRect,p);
-            p.setColorFilter(null);
+            p.setColorFilter(null); p.setAlpha(255);
             // v3.5.3 lampu kota menyala BERTAHAP saat senja: lampu
             // jalan & sebagian jendela lebih dulu (drawKoreaTwinkle /
             // ambang elevasi lebih tinggi), lapisan lampu
@@ -6780,15 +6905,17 @@ if(starA>0.02f){
         // try/catch dulu bisa crash frame; bitmap recycled
         // (release di tengah) tidak boleh digambar. Gagal
         // alokasi = gambar langsung tanpa cache frame ini.
+        float vs453=w>720?0.5f:1f;
+        int vw453=Math.max(1,Math.round(w*vs453));
+        int vh453=Math.max(1,Math.round(ch*vs453));
         if(vegCache421!=null&&(vegCache421.isRecycled()
-                ||vegCache421.getWidth()!=w
-                ||vegCache421.getHeight()!=ch)){
-            if(!vegCache421.isRecycled())vegCache421.recycle();
+                ||vegCache421.getWidth()!=vw453
+                ||vegCache421.getHeight()!=vh453)){
             vegCache421=null; vegCacheKey421=Long.MIN_VALUE;
         lowerCx=null; lowerPoleIdx=null; lowerGeomW=0; lowerGeomH=0;
         }
         if(vegCache421==null){
-            try{ vegCache421=Bitmap.createBitmap(w,ch,
+            try{ vegCache421=Bitmap.createBitmap(vw453,vh453,
                     Bitmap.Config.ARGB_8888); }
             catch(Throwable oom){ vegCache421=null; }
             vegCacheKey421=Long.MIN_VALUE;
@@ -6802,12 +6929,14 @@ if(starA>0.02f){
             vegCacheKey421=key;
             vegCache421.eraseColor(0);
             Canvas cc=new Canvas(vegCache421);
+            cc.scale(vs453,vs453);
             cc.translate(0,-y0);
             forestStatic421(cc,w,h,t,elev,season,snowF);
         }
         p.setStyle(Paint.Style.FILL); p.setAlpha(255);
         p.setShader(null);
-        c.drawBitmap(vegCache421,0,y0,p);
+        tmpRect.set(0,y0,w,h);
+        c.drawBitmap(vegCache421,null,tmpRect,p);
         foregroundVeg421(c,w,h,nowMs,t,elev,season,snowF);
     }
     // v4.0.21 revisi vegetasi: hutan SILUET BERLAPIS rapat
@@ -7564,7 +7693,6 @@ if(starA>0.02f){
                 ||lowerCacheW423!=w||lowerCacheH423!=h
                 ||lowerCache423.getWidth()!=w
                 ||lowerCache423.getHeight()!=ch)){
-            if(!lowerCache423.isRecycled())lowerCache423.recycle();
             lowerCache423=null; lowerCacheKey423=Long.MIN_VALUE;
             lowerCacheW423=0; lowerCacheH423=0;
         }
@@ -10388,7 +10516,7 @@ if(starA>0.02f){
         float y0=(float)(0.03+0.09*h2)*h;
         float x3=x0+dir*w*0.24f*scale, y3=y0+h*0.40f*scale;
         float x1=x0+dir*w*0.05f*scale, y1=y0+h*0.16f*scale;
-        float x2=x3-dir*w*0.10f*scale, y2=y3-h*0.14f*scale;
+        float x2=x3-dir*w*0.16f*scale, y2=y3-h*0.14f*scale;
         // posisi+tangen di parameter lintasan q (0..1)
         // dievaluasi dari ease, bukan u mentah
         double e=LiveLogic.meteorEase441(u);
@@ -10399,10 +10527,10 @@ if(starA>0.02f){
         // ekor ribbon: sampel lintasan yang sudah dilewati
         // (q dari e mundur sejauh rentang ekor), lebar
         // menirus ke ujung, alpha memudar kubik
-        double tailSpan=0.62*Math.min(1.0,u*1.6);
+        double tailSpan=0.44*Math.min(1.0,u*1.6);
         int[] cols441={0xFFFF5FD2,0xFF4D7DFF,0xFF62E6FF,0xFFFFFFFF};
-        float[] wid441={0.040f,0.030f,0.019f,0.008f};
-        float[] alp441={92f,120f,185f,255f};
+        float[] wid441={0.026f,0.019f,0.012f,0.005f};
+        float[] alp441={54f,72f,110f,170f};
         float[] off441={0.010f,-0.007f,0.003f,0f};
         int seg=28;
         float[][] pts441=new float[seg+1][];
@@ -10415,8 +10543,8 @@ if(starA>0.02f){
         for(int layer=0;layer<4;layer++){
             for(int i=0;i<seg;i++){
                 double d0=i/(double)seg, d1=(i+1)/(double)seg;
-                float taper0=(float)Math.pow(1.0-d0,1.35);
-                float taper1=(float)Math.pow(1.0-d1,1.35);
+                float taper0=(float)Math.pow(1.0-d0,1.9);
+                float taper1=(float)Math.pow(1.0-d1,1.9);
                 float w0=w*wid441[layer]*scale*taper0*0.5f;
                 float w1=w*wid441[layer]*scale*taper1*0.5f;
                 float ox0=-pts441[i][3]*w*off441[layer]*scale*taper0;
@@ -10428,7 +10556,7 @@ if(starA>0.02f){
                 float nx0=-pts441[i][3], ny0=pts441[i][2];
                 float nx1=-pts441[i+1][3], ny1=pts441[i+1][2];
                 int alpha=(int)(alp441[layer]*amp
-                    *Math.pow(1.0-d0,1.6));
+                    *Math.pow(1.0-d0,2.2));
                 if(alpha<=2)continue;
                 p.setColor(alpha(cols441[layer],alpha));
                 lowerPath413.reset();
@@ -10447,8 +10575,8 @@ if(starA>0.02f){
             float[] sub=meteorSub441(x0,y0,x1,y1,x2,y2,x3,y3,q0,e);
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeCap(Paint.Cap.ROUND);
-            p.setStrokeWidth(Math.max(1f,w*0.0035f*scale));
-            p.setColor(alpha(0xFFFFFFFF,(int)(190*amp)));
+            p.setStrokeWidth(Math.max(1f,w*0.0020f*scale));
+            p.setColor(alpha(0xFFFFFFFF,(int)(90*amp)));
             lowerPath413.reset();
             lowerPath413.moveTo(sub[0],sub[1]);
             lowerPath413.cubicTo(sub[2],sub[3],sub[4],sub[5],
@@ -10527,8 +10655,8 @@ if(starA>0.02f){
             c.drawCircle(fx,fy,Math.max(1.4f,w*0.0032f*scale),p);
         }
         // kepala: pijar cyan-putih menyatu langit, inti terang
-        drawFeatherGlow(c,hx,hy,w*0.055f*scale,0xFF9DEBFF,
-            1.1f*amp);
+        drawFeatherGlow(c,hx,hy,w*0.075f*scale,0xFF9DEBFF,
+            0.9f*amp);
         drawFeatherGlow(c,hx,hy,w*0.026f*scale,0xFFFFFFFF,
             1.2f*amp);
         p.setStyle(Paint.Style.FILL);
@@ -10727,6 +10855,8 @@ if(starA>0.02f){
      *  Tanpa saveLayer, save/restore berpasangan. */
     private static final boolean MTN_OUTER_STROKE443=false;
     private Bitmap mountainCache443=null;
+    private Bitmap mountainRetired453=null; // tanpa recycle GPU
+    private int mountainBand453=0;
     private long mountainKey443=Long.MIN_VALUE;
     private long mountainFailKey443=Long.MIN_VALUE;
     private static final float MTN_TOP443=.485f;
@@ -10798,9 +10928,18 @@ if(starA>0.02f){
             double seasonProgress,int densityBucket){
         int top=(int)(h*MTN_TOP443);
         int band=Math.max(1,(int)(h*0.80f)-top);
-        Bitmap bmp=Bitmap.createBitmap(w,band,
+        mountainBand453=band;
+        // v4.0.53 cache gunung setengah resolusi: build
+        // software ~2200 scallop di thread gambar 4x lebih
+        // ringan fill-nya, siluet/faset tetap halus (tanpa
+        // outline), rebuild bucket musim tidak freeze.
+        float ms453=w>720?0.5f:1f;
+        Bitmap bmp=Bitmap.createBitmap(
+            Math.max(1,Math.round(w*ms453)),
+            Math.max(1,Math.round(band*ms453)),
             Bitmap.Config.ARGB_8888);
         Canvas c=new Canvas(bmp);
+        c.scale(ms453,ms453);
         c.translate(0,-top);
         Paint mp=new Paint(Paint.ANTI_ALIAS_FLAG
             |Paint.FILTER_BITMAP_FLAG|Paint.DITHER_FLAG);
@@ -11056,20 +11195,18 @@ if(starA>0.02f){
             int weatherCode,float cloudF){
         double progress=LiveLogic.mountainSeasonProgress443(effDoy());
         int seasonBucket=LiveLogic.mountainSeasonBucket443(progress);
-        int timeBucket=Math.max(0,Math.min(7,
-            (int)Math.floor((elev+0.25)/0.16)));
-        String hol=holidayName();
-        int eventBucket=hol==null?0:(hol.hashCode()&1023)+1;
         boolean precip=(weatherCode>=51&&weatherCode<=67)
             ||(weatherCode>=71&&weatherCode<=77)
             ||(weatherCode>=80&&weatherCode<=86)||weatherCode>=95;
-        int weatherBucket=weatherCode>=95?4
-            :(weatherCode==45||weatherCode==48)?3
-            :precip?2:cloudF>0.55f?1:0;
         int densityBucket=Math.max(1,Math.min(8,w/180));
         int resolutionScaleQ=Math.max(1,Math.round(w/1080f*4f));
+        // v4.0.53 kunci hanya yang benar dipakai build
+        // (musim/ukuran/densitas): bucket waktu/cuaca/event
+        // dulu memicu rebuild software identik berkali-kali
+        // saat scrub 24 jam/cuaca berubah = freeze/flicker.
+        // Warna waktu/cuaca tetap dari tint+haze per frame.
         long key=LiveLogic.mountainCacheKey443(1,w,h,
-            seasonBucket,timeBucket,eventBucket,weatherBucket,
+            seasonBucket,0,0,0,
             densityBucket,resolutionScaleQ);
         if(mountainCache443!=null&&mountainCache443.isRecycled()){
             mountainCache443=null; mountainKey443=Long.MIN_VALUE;
@@ -11083,8 +11220,9 @@ if(starA>0.02f){
                     progress,densityBucket);
                 mountainKey443=key; mountainFailKey443=Long.MIN_VALUE;
                 hillClip443=null; hillClipKey443=Long.MIN_VALUE;
-                if(old!=null&&old!=mountainCache443
-                        &&!old.isRecycled())old.recycle();
+                // tanpa recycle: display list GPU frame lalu
+                // bisa masih memegang bitmap lama (flicker)
+                mountainRetired453=old;
             }catch(Throwable t){
                 mountainCache443=old;
                 mountainFailKey443=key;
@@ -11093,7 +11231,9 @@ if(starA>0.02f){
         }
         p.setAlpha(255); p.setShader(null); p.setColorFilter(tint);
         p.setStyle(Paint.Style.FILL);
-        c.drawBitmap(mountainCache443,0,h*MTN_TOP443,p);
+        tmpRect.set(0,h*MTN_TOP443,w,
+            h*MTN_TOP443+Math.max(1,mountainBand453));
+        c.drawBitmap(mountainCache443,null,tmpRect,p);
         p.setColorFilter(null);
         // haze puncak dibatasi crestHazeCap 0,22: awan/
         // hujan/salju menurunkan saturasi lewat selubung
@@ -11528,6 +11668,9 @@ if(starA>0.02f){
     private void drawMagpieCrane(Canvas c,int w,int h,long nowMs,double hour,
                                  int weatherCode,float nightF){
         if(nightF>0.62f)return;                       // malam: istirahat
+        // v4.0.55 memudar 0,55->0,62, bukan pop hilang
+        int magAlpha=(int)(255*(1f-LiveLogic.smooth01(
+            (nightF-0.55f)/0.07f)));
         if(frameHideWild||weatherCode==65||weatherCode==67
                 ||weatherCode==82||weatherCode>=95)return; // D.2 magpie berlindung
         String key=effCountry();
@@ -11565,11 +11708,21 @@ if(starA>0.02f){
             LiveLogic.magpiePerchPose432(nowMs,toTakeoff,
                 sinceLanding,windKmh(),branchGustKmh(),
                 smoothStormF,magpiePose432);
+            // v4.0.55 SATU model magpie per frame (perintah
+            // Wahyu: magpie baru dikunci, lama dibuang).
+            // Dulu lepas landas/mendarat menggambar sprite
+            // hinggap + frame terbang BERSAMAAN dengan alpha
+            // silang: dua bentuk berbeda tumpang tindih =
+            // terbaca dua model + ghost flicker. Sekarang
+            // resolver deterministik: hinggap ATAU terbang,
+            // posisi/ukuran kontinu di titik pergantian
+            // (lintasan Bezier mulai/berakhir persis di
+            // titik hinggap), alpha selalu penuh.
             if(cycle<flyAt){                          // hinggap sangat lama
                 drawMagpie(c,
                     perchX+perchDx+magpiePose432[0]*w,
                     perchY+perchDy+magpiePose432[1]*h,
-                    w*0.036f,magpiePose432[5],nowMs,false,255,
+                    w*0.036f,magpiePose432[5],nowMs,false,magAlpha,
                     magpiePose432[2],magpiePose432[3],
                     magpiePose432[4],Double.NaN);
             }else if(cycle<flyAt+6.0){                // terbang ke atas hilang
@@ -11577,24 +11730,9 @@ if(starA>0.02f){
                 LiveLogic.magpieFlightPose432(u,false,windEast(),
                     windKmh(),branchGustKmh(),smoothStormF,
                     magpieFlight432);
-                double blend=LiveLogic.smooth01(u/0.08);
-                if(blend<1){
-                    // Pose ancang-ancang terakhir, sejajar titik
-                    // awal lintasan terbang.
-                    LiveLogic.magpiePerchPose432(nowMs,0,-1,
-                        windKmh(),branchGustKmh(),smoothStormF,
-                        magpiePose432);
-                    drawMagpie(c,
-                        perchX+perchDx+magpiePose432[0]*w,
-                        perchY+perchDy+magpiePose432[1]*h,
-                        w*0.036f,1f,nowMs,false,
-                        (int)(255*(1-blend)),magpiePose432[2],
-                        magpiePose432[3],magpiePose432[4],
-                        Double.NaN);
-                }
                 drawMagpie(c,magpieFlight432[0]*w,
                     magpieFlight432[1]*h,w*magpieFlight432[3],
-                    1f,nowMs,true,(int)(255*blend),
+                    1f,nowMs,true,magAlpha,
                     magpieFlight432[2],1f,1f,magpieFlight432[4]);
             }else if(cycle<flyAt+14.0){               // di luar layar atas
             }else{                                    // turun kembali
@@ -11602,30 +11740,27 @@ if(starA>0.02f){
                 LiveLogic.magpieFlightPose432(u,true,windEast(),
                     windKmh(),branchGustKmh(),smoothStormF,
                     magpieFlight432);
+                // flare akhir: badan berputar menghadap kanan
+                // lewat scaleX menyempit pada SATU gambar yang
+                // sama, bukan ghost dua arah sekaligus.
                 double blend=LiveLogic.smooth01((u-0.92)/0.08);
-                // Putar badan saat flare akhir: sprite terbang
-                // menyempit, sprite hinggap melebar menghadap
-                // kanan; bukan flip + ghost dua arah sekaligus.
-                float turnFly=(float)Math.max(0.16,
-                    Math.abs(Math.cos(Math.PI*blend/2)));
-                float turnPerch=(float)Math.max(0.16,
-                    Math.sin(Math.PI*blend/2));
-                drawMagpie(c,magpieFlight432[0]*w,
-                    magpieFlight432[1]*h,w*magpieFlight432[3],
-                    -1f,nowMs,true,(int)(255*(1-blend)),
-                    magpieFlight432[2],turnFly,1f,
+                float turn=(float)Math.max(0.16,
+                    Math.abs(Math.cos(Math.PI*blend)));
+                // posisi/ukuran meluncur ke anchor+ukuran
+                // hinggap persis pada satu gambar yang sama:
+                // pergantian frame terakhir tidak meloncat.
+                float lx=magpieFlight432[0]*w
+                    +((perchX+perchDx)-magpieFlight432[0]*w)
+                        *(float)blend;
+                float ly=magpieFlight432[1]*h
+                    +((perchY+perchDy)-magpieFlight432[1]*h)
+                        *(float)blend;
+                float ls=w*magpieFlight432[3]
+                    +(w*0.036f-w*magpieFlight432[3])*(float)blend;
+                drawMagpie(c,lx,ly,ls,
+                    blend<0.5?-1f:1f,nowMs,true,magAlpha,
+                    magpieFlight432[2],turn,1f,
                     magpieFlight432[4]);
-                if(blend>0){
-                    LiveLogic.magpiePerchPose432(nowMs,-1,0,
-                        windKmh(),branchGustKmh(),smoothStormF,
-                        magpiePose432);
-                    drawMagpie(c,
-                        perchX+perchDx+magpiePose432[0]*w,
-                        perchY+perchDy+magpiePose432[1]*h,
-                        w*0.036f,1f,nowMs,false,
-                        (int)(255*blend),magpiePose432[2],
-                        turnPerch,magpiePose432[4],Double.NaN);
-                }
             }
         }else if(key.equals("OTHER")){
             // v2.7.9: kawanan camar mercusuar, agak banyak (11 ekor),
@@ -11698,116 +11833,34 @@ if(starA>0.02f){
     private void drawMagpie(Canvas c,float x,float y,float s,float dir,
             long nowMs,boolean flying,int alpha,float rotDeg,
             float scaleX,float scaleY,double flapPhase){
-        // v4.0.32: desain magpie LAMA dikembalikan atas
-        // permintaan Wahyu (sprite hinggap + frame kepakan
-        // magpie-fly-0..11); vektor v4.0.28 dibuang.
-        // Gerakannya disempurnakan: pitch mengikuti lintasan,
-        // tempo kepakan berubah (kuat saat lepas landas/flare,
-        // meluncur di tengah), hinggap menoleh/flick/hop
-        // berpindah titik dengan ancang-ancang dan squash.
+        // v4.0.55 SATU-SATUNYA model magpie: sprite hinggap
+        // detail yang Wahyu bilang bagus (sprites/magpie.png)
+        // + frame terbang magpie-fly-0..11 yang DITURUNKAN
+        // dari sprite yang sama (badan/kepala/ekor/perut
+        // persis, hanya sayap berputar di bahu). Model lama
+        // dibuang total: frame terbang flat kepala-bulat
+        // ekor-teal, fallback vektor v2.7.12, dan vektor
+        // pasangan Chilseok. Sprite belum siap decode =
+        // tidak digambar frame ini (prewarm memuatnya),
+        // BUKAN diganti model lain yang pop bergantian.
         if(flying){
             double ph=Double.isNaN(flapPhase)
                 ?LiveLogic.magpieFlapPhase(nowMs):flapPhase;
-            int fr0=((int)ph%12+12)%12, fr1=(fr0+1)%12;
-            double frac=ph-Math.floor(ph);
+            // satu frame terdekat saja, alpha penuh: crossfade
+            // dua frame = sayap ghost + burung semi-transparan
+            // bila satu frame belum siap decode.
+            int fr=((int)Math.round(ph)%12+12)%12;
             float bob=(float)Math.sin(ph/12.0*Math.PI*2-0.8)
                 *s*0.045f;
-            int a0=(int)(alpha*(1-frac)), a1=(int)(alpha*frac);
-            boolean ok=false;
-            if(a0>=4)ok=drawSprite(c,"magpie-fly-"+fr0,x,y+bob,
-                    s*3.6f,dir<0,rotDeg,a0,0,scaleX,scaleY);
-            if(a1>=4)ok=drawSprite(c,"magpie-fly-"+fr1,x,y+bob,
-                    s*3.6f,dir<0,rotDeg,a1,0,scaleX,scaleY)||ok;
-            if(ok)return;
-        }else if(drawSprite(c,"magpie",x,y,s*3.5f,dir>0,
+            drawSprite(c,"magpie-fly-"+fr,x,y+bob,
+                    s*3.6f,dir<0,rotDeg,alpha,0,scaleX,scaleY);
+            return;
+        }
+        drawSprite(c,"magpie",x,y,s*3.5f,dir>0,
                 // Kaki mengikuti dahan, badan hanya ikut
                 // sebagian sway supaya tetap seimbang tegak.
                 branchSwayDeg(nowMs)*0.28f+rotDeg,
-                alpha,0,scaleX,scaleY))return;
-        // Fallback vektor lama mengikuti pose yang sama.
-        c.save(); c.translate(x,y); c.rotate(rotDeg);
-        c.scale(scaleX,scaleY); c.translate(-x,-y);
-        // v2.7.12: magpie hitam-putih ekor panjang bergradasi, sayap
-        // dua segmen kepakan wajar (naik cepat, turun meluncur), perut
-        // dan bercak sayap putih, kilau biru-hijau di ekor/sayap.
-        double ph=nowMs/310.0; // v2.9.6 kepakan lebih halus
-        float flap=flying?(float)(Math.sin(ph)+0.35*Math.sin(2*ph+0.6))/1.35f:0f;
-        float bob=flying?(float)Math.sin(ph-0.7)*s*0.055f:0f;
-        y+=bob;
-        // ekor sangat panjang bergradasi, sedikit melengkung mengikuti kepakan
-        float tailLift=flying?0.42f-0.18f*flap
-            :1.05f+0.07f*(float)Math.sin(nowMs/620.0); // v3.6.5 ekor bergoyang
-        p.setColor(0xFF12283E);
-        Path tail=new Path();
-        tail.moveTo(x-dir*s*0.35f,y+s*0.05f);
-        tail.quadTo(x-dir*s*1.35f,y+s*tailLift*0.55f,x-dir*s*2.25f,y+s*tailLift);
-        tail.lineTo(x-dir*s*2.05f,y+s*(tailLift+0.20f));
-        tail.quadTo(x-dir*s*1.15f,y+s*(tailLift*0.55f+0.22f),x-dir*s*0.05f,y+s*0.34f);
-        tail.close(); c.drawPath(tail,p);
-        p.setColor(0xFF1E5A6E); // kilau ekor
-        Path sheen=new Path();
-        sheen.moveTo(x-dir*s*0.5f,y+s*0.14f);
-        sheen.quadTo(x-dir*s*1.4f,y+s*tailLift*0.6f,x-dir*s*2.1f,y+s*(tailLift+0.06f));
-        sheen.lineTo(x-dir*s*1.95f,y+s*(tailLift+0.16f));
-        sheen.quadTo(x-dir*s*1.2f,y+s*(tailLift*0.6f+0.16f),x-dir*s*0.4f,y+s*0.28f);
-        sheen.close(); c.drawPath(sheen,p);
-        // sayap jauh (lebih gelap, di belakang badan)
-        if(flying){
-            float lift=0.30f+0.85f*flap;
-            p.setColor(0xFF0E1622);
-            Path wf=new Path();
-            wf.moveTo(x-dir*s*0.10f,y-s*0.12f);
-            wf.quadTo(x-dir*s*0.55f,y-s*lift,x-dir*s*1.30f,y-s*(lift*0.78f));
-            wf.quadTo(x-dir*s*0.55f,y-s*0.02f,x+dir*s*0.30f,y+s*0.12f);
-            wf.close(); c.drawPath(wf,p);
-        }
-        // badan hitam ramping, perut putih
-        p.setColor(0xFF12161E);
-        Path body=new Path();
-        body.moveTo(x-dir*s*0.62f,y+s*0.02f);
-        body.quadTo(x-dir*s*0.10f,y-s*0.46f,x+dir*s*0.52f,y-s*0.34f);
-        body.quadTo(x+dir*s*0.78f,y-s*0.05f,x+dir*s*0.48f,y+s*0.24f);
-        body.quadTo(x,y+s*0.42f,x-dir*s*0.62f,y+s*0.02f);
-        body.close(); c.drawPath(body,p);
-        p.setColor(0xFFF2F5F7);
-        Path belly=new Path();
-        belly.moveTo(x-dir*s*0.30f,y+s*0.16f);
-        belly.quadTo(x+dir*s*0.10f,y-s*0.02f,x+dir*s*0.52f,y+s*0.02f);
-        belly.quadTo(x+dir*s*0.46f,y+s*0.28f,x+dir*s*0.05f,y+s*0.38f);
-        belly.quadTo(x-dir*s*0.22f,y+s*0.34f,x-dir*s*0.30f,y+s*0.16f);
-        belly.close(); c.drawPath(belly,p);
-        // sayap dekat: hitam kilau biru + bercak putih khas magpie
-        float lift2=flying?0.38f+0.95f*flap:0.10f;
-        p.setColor(0xFF18324E);
-        Path wing=new Path();
-        wing.moveTo(x-dir*s*0.05f,y-s*0.16f);
-        wing.quadTo(x-dir*s*0.62f,y-s*lift2,x-dir*s*1.48f,y-s*(lift2*0.80f));
-        wing.quadTo(x-dir*s*0.70f,y+s*0.02f,x+dir*s*0.38f,y+s*0.16f);
-        wing.close(); c.drawPath(wing,p);
-        p.setColor(0xFFF2F5F7);
-        Path patch=new Path();
-        patch.moveTo(x-dir*s*0.55f,y-s*(lift2*0.42f));
-        patch.quadTo(x-dir*s*0.95f,y-s*(lift2*0.62f),x-dir*s*1.28f,y-s*(lift2*0.72f));
-        patch.quadTo(x-dir*s*0.90f,y-s*(lift2*0.30f),x-dir*s*0.45f,y-s*0.02f);
-        patch.close(); c.drawPath(patch,p);
-        // kepala hitam, mata, paruh runcing
-        p.setColor(0xFF10141C);
-        c.drawCircle(x+dir*s*0.66f,y-s*0.42f,s*0.30f,p);
-        p.setColor(0xFFFFFFFF);
-        c.drawCircle(x+dir*s*0.74f,y-s*0.50f,Math.max(1.2f,s*0.045f),p);
-        p.setColor(0xFF232830);
-        Path beak=new Path();
-        beak.moveTo(x+dir*s*0.90f,y-s*0.52f);
-        beak.lineTo(x+dir*s*1.38f,y-s*0.38f);
-        beak.lineTo(x+dir*s*0.88f,y-s*0.28f); beak.close(); c.drawPath(beak,p);
-        if(!flying){ // kaki bertengger
-            p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND);
-            p.setStrokeWidth(Math.max(1.2f,s*0.05f)); p.setColor(0xFF232830);
-            c.drawLine(x,y+s*0.36f,x-s*0.06f,y+s*0.62f,p);
-            c.drawLine(x+dir*s*0.22f,y+s*0.34f,x+dir*s*0.18f,y+s*0.62f,p);
-            p.setStyle(Paint.Style.FILL);
-        }
-        c.restore();
+                alpha,0,scaleX,scaleY);
     }
     /** v2.9.6: ranting alami bercabang rekursif — batang menirus,
      *  cabang kecil menyebar deterministik, kuncup di ujung, salju
@@ -12583,8 +12636,6 @@ if(starA>0.02f){
         // 1 drawBitmap (hasil piksel sama persis).
         if(grainBmp423==null||grainBmp423.isRecycled()
                 ||grainBmpW423!=w||grainBmpH423!=h){
-            if(grainBmp423!=null&&!grainBmp423.isRecycled())
-                grainBmp423.recycle();
             grainBmp423=null;
             try{
                 Bitmap gb=Bitmap.createBitmap(w,h,
@@ -14966,32 +15017,19 @@ if(starA>0.02f){
     private void drawReturningBirds383(Canvas c,int w,int h,long nowMs,
                                        boolean pair){
         // Samjinnal burung kembali / Chilseok sepasang magpie:
-        // terbang melintas pelan, sayap mengepak, bukan tempelan diam
+        // v4.0.55 memakai sprite magpie yang sama persis
+        // dengan magpie ranting (satu model), bukan vektor
+        // profil lama yang bentuknya beda sendiri.
         for(int i=0;i<2;i++){
             double cyc=26000.0;
             double u=((nowMs+i*4200)%(long)cyc)/cyc;
             float x=(float)(-0.08+1.16*u)*w;
             float y=h*(0.27f+i*0.06f)
                 +(float)Math.sin(u*Math.PI*3+i*2)*h*0.018f;
-            float s=(pair?0.052f:0.048f)*w*(1-i*0.12f);
-            float flap=(float)Math.sin(nowMs/190.0+i*2.2);
-            // badan magpie profil: hitam-putih ekor panjang
-            poly383(c,new float[]{x-s*0.5f,y,x+s*0.42f,y-s*0.16f,
-                x+s*0.62f,y,x+s*0.30f,y+s*0.20f,x-s*0.34f,y+s*0.16f},
-                0xFF1C2733,255);
-            poly383(c,new float[]{x-s*0.05f,y+s*0.02f,x+s*0.38f,y-s*0.08f,
-                x+s*0.30f,y+s*0.18f,x+s*0.02f,y+s*0.16f},0xFFFFFFFF,255);
-            // sayap mengepak
-            poly383(c,new float[]{x,y-s*0.08f,
-                x-s*0.16f,y-s*(0.42f+0.34f*flap),
-                x+s*0.30f,y-s*0.14f},0xFF2E5F7A,255);
-            // ekor panjang
-            line383(c,x-s*0.46f,y+s*0.04f,x-s*1.05f,
-                y+s*(0.22f+0.06f*flap),0xFF1C4A5E,255,0.10f*s);
-            p.setColor(alpha(0xFF1C2733,255));
-            c.drawCircle(x+s*0.52f,y-s*0.10f,0.15f*s,p);
-            line383(c,x+s*0.65f,y-s*0.10f,x+s*0.82f,y-s*0.06f,
-                0xFF1C2733,255,0.06f*s);
+            float s=(pair?0.030f:0.027f)*w*(1-i*0.12f);
+            float pitch=(float)Math.cos(u*Math.PI*3+i*2)*6f;
+            drawMagpie(c,x,y,s,1f,nowMs+i*4200L,true,255,
+                pitch,1f,1f,Double.NaN);
         }
     }
     private void drawForsythia383(Canvas c,int w,int h,long nowMs){

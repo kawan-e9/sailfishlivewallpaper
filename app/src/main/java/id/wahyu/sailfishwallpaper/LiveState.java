@@ -43,7 +43,7 @@ public final class LiveState {
         this.lat=lat; this.lon=lon;
         this.place=place==null?"":place;
         // hanya KR/OTHER valid; kunci lama/asing = Mercusuar
-        this.countryKey="KR".equals(countryKey)?"KR":"OTHER";
+        this.countryKey=AppFlavor.sanitize(countryKey);
         this.flightCallsign=flightCallsign==null?"":flightCallsign;
         this.flightHeading=flightHeading; this.flightAltitude=flightAltitude;
         this.flightAt=flightAt; this.weatherAt=weatherAt;
@@ -136,7 +136,7 @@ public final class LiveState {
             // Mercusuar; baris lama yang tak dikenal diabaikan
             // saja, tidak menggagalkan decode.
             String ck=dec(m.get("countryKey"));
-            if(!"KR".equals(ck))ck="OTHER";
+            ck=AppFlavor.sanitize(ck);
             return new LiveState(
                 LiveLogic.clampInt(Integer.parseInt(m.get("code")),0,99),
                 LiveLogic.sanitizeTemp(temp),

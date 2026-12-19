@@ -6,7 +6,8 @@
 # Semua 361 aset tetap dipakai renderer, tidak ada fitur/plate dibuang, tanpa padding.
 # Aset asli v4.0.49 utuh di rollback-v4049-assets. Aset biner tidak ikut snapshot teks GitHub.
 # path	byte	sha256
-# total	192412490
+# total	192525048
+# v4.0.55 frame magpie-fly-0..11 diganti turunan sprite hinggap (satu model); frame lama dibuang.
 app/src/main/assets/ambiences/element-air-senja.webp	695386	c17fe547b41f2a4d0b6f052ec075b5d99c59b4c7e0fac0369413bdaea56ef0f6
 app/src/main/assets/ambiences/element-air.webp	527136	0a31951d0973724fc1e70718e758ef59aeffff4ffd54839f2938bdc0dd93cc19
 app/src/main/assets/ambiences/element-earth-pagi.webp	821894	d342d253e5d61d034e0ee67e560bcf0928290a9d23edd39a0c59f9530894fb35
@@ -353,18 +354,18 @@ app/src/main/assets/sprites/branch-winter.png	1020628	0bb3ece86ae4e08994ea2445c8
 app/src/main/assets/sprites/branch.png	1260761	2c09f75dd31ad2ae946ac729ad623bef56fa552d8b6f2ad517d2f29486020425
 app/src/main/assets/sprites/cherry.png	99600	cf1e715d3cd9f53fa0e96fd219b002e1ac8cb0201ad0c69c9b321add98be330e
 app/src/main/assets/sprites/gull.png	82074	da883b60ff161421ec055525b83fab8ff514aae1d3bb8524d8fa86605f6cb122
-app/src/main/assets/sprites/magpie-fly-0.png	108166	cc100303fa79df57ad256e7f59ccbfee3028cf61ac31566ecface39ce820321b
-app/src/main/assets/sprites/magpie-fly-1.png	143550	69cbd5c01744e714dd4713ea3fb90136289126123bef6207ed4a3308ca4745ab
-app/src/main/assets/sprites/magpie-fly-10.png	120746	7610bae05cedbe8426e9e6a79c5b05d56a7c6477a7fb90b79c886611fb43d767
-app/src/main/assets/sprites/magpie-fly-11.png	131921	c293f9208f8e664deb8f6cda3188b29d7f8511a588832bb8026b2623bd98994e
-app/src/main/assets/sprites/magpie-fly-2.png	135972	f42bf2b397b358ea9aae1449f5beb9456256a72f5f98a00c06b0501b7d98e36a
-app/src/main/assets/sprites/magpie-fly-3.png	135972	f42bf2b397b358ea9aae1449f5beb9456256a72f5f98a00c06b0501b7d98e36a
-app/src/main/assets/sprites/magpie-fly-4.png	135972	f42bf2b397b358ea9aae1449f5beb9456256a72f5f98a00c06b0501b7d98e36a
-app/src/main/assets/sprites/magpie-fly-5.png	143664	c14999b915908cb71ef81dc7d479edf697a1966adcdd58278a54329738028f9a
-app/src/main/assets/sprites/magpie-fly-6.png	107980	b74475b53fc5b67f7a8d2c2e89c2d58441bb91e60e1941b9f96ee50a12c79135
-app/src/main/assets/sprites/magpie-fly-7.png	132052	7aebd5cdf72ae15570d72020026a02779db9ff2acce06ae0a175f467e6e05b49
-app/src/main/assets/sprites/magpie-fly-8.png	120746	7610bae05cedbe8426e9e6a79c5b05d56a7c6477a7fb90b79c886611fb43d767
-app/src/main/assets/sprites/magpie-fly-9.png	120746	7610bae05cedbe8426e9e6a79c5b05d56a7c6477a7fb90b79c886611fb43d767
+app/src/main/assets/sprites/magpie-fly-0.png	139994	8262c57a4db90250599ee38ffb4d8f3f803eda8ce40ca2777e383465d068dd14
+app/src/main/assets/sprites/magpie-fly-1.png	135591	04fc585640d0e74cd01ebe9a3de09a37b7badb9c0ffa5e39d0d30b4c69a78d81
+app/src/main/assets/sprites/magpie-fly-10.png	134125	4f005f0f0bbcfa1e5a917e3e8077df21c716df34b4ee9875f3d4d239bd67c747
+app/src/main/assets/sprites/magpie-fly-11.png	141468	d5fbada8779b5a8c230267a9ff7dc13d64ae48de73a4b6bf05c5b008e87b708a
+app/src/main/assets/sprites/magpie-fly-2.png	135556	c0fc6b527172d6db5e23dc8d9f4a009587cb64a4af5b5e292f8d43e105ed15a6
+app/src/main/assets/sprites/magpie-fly-3.png	141600	d87278d2205a1de1228e735d8e1aaf09c49476493de34bd5d3d010d8d753ac48
+app/src/main/assets/sprites/magpie-fly-4.png	135556	c0fc6b527172d6db5e23dc8d9f4a009587cb64a4af5b5e292f8d43e105ed15a6
+app/src/main/assets/sprites/magpie-fly-5.png	135591	04fc585640d0e74cd01ebe9a3de09a37b7badb9c0ffa5e39d0d30b4c69a78d81
+app/src/main/assets/sprites/magpie-fly-6.png	139994	8262c57a4db90250599ee38ffb4d8f3f803eda8ce40ca2777e383465d068dd14
+app/src/main/assets/sprites/magpie-fly-7.png	141468	d5fbada8779b5a8c230267a9ff7dc13d64ae48de73a4b6bf05c5b008e87b708a
+app/src/main/assets/sprites/magpie-fly-8.png	134125	4f005f0f0bbcfa1e5a917e3e8077df21c716df34b4ee9875f3d4d239bd67c747
+app/src/main/assets/sprites/magpie-fly-9.png	134977	77d9eb5c6023a9e87aea8708035af178978f02cabcac6e37d6e2b94d719486a0
 app/src/main/assets/sprites/magpie.png	186271	e10de3381fa01927ed1ebc59534aac18c3d4b3be22a895f8d733689cf5d64500
 app/src/main/assets/sprites/sailboat.png	293211	4a1756d9b36d203c0c9cb5b083cbf2684510f3cffd859bd36b4b5604e9920cc3
 app/src/main/assets/sprites/santa-sleigh-cc0.png	171645	5f6eb5b72d5599ff24f864f4f443d254e02c45d0c03f54e3a0be0876474ede32

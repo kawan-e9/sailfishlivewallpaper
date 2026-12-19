@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v4.0.54-rc1 ikon Mercusuar standalone: menara merah-putih,
+     sorot lembut, rumah teplok kecil, laut toska. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFE9A8" android:fillAlpha="0.38"
+        android:pathData="M58,28 L96,18 L96,38zM58,28 L20,20 L20,40z"/>
+    <path android:fillColor="#F4EFE2" android:pathData="M49,84 L52,38h12l3,46z"/>
+    <path android:fillColor="#C93B32" android:pathData="M51,48h14l1,10H50zM50,66h16l1,10H49z"/>
+    <path android:fillColor="#263746" android:pathData="M48,38h20l-3,-6H51zM52,24h12l-6,-8z"/>
+    <path android:fillColor="#FFD36B" android:pathData="M53,27h10v6H53z"/>
+    <path android:fillColor="#6B4A35" android:pathData="M28,84 L34,72h14l6,12z"/>
+    <path android:fillColor="#F2E4C8" android:pathData="M34,84v-8h12v8z"/>
+    <path android:fillColor="#FFB84D" android:pathData="M38,78h5v5h-5z"/>
+    <path android:fillColor="#174E63" android:pathData="M8,88 Q28,82 48,88 Q70,94 100,86 L100,104 L8,104z"/>
+    <path android:fillColor="#8FE3FF" android:fillAlpha="0.65"
+        android:pathData="M18,94h24v2H18zM62,98h26v2H62z"/>
+</vector>

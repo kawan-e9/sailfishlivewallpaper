@@ -215,10 +215,35 @@ public class SailfishWidgetProvider
     public static void updateAll(Context ctx){
         updateAll(ctx,false);
     }
-    /** force=true sesudah refresh/aksi pengguna: tampil
-     *  seketika, semua sepuluh varian diperbarui. */
+    // v4.0.53 updateAll async terkoalesi: membangun
+    // RemoteViews+bitmap 10 varian + IPC dulu sinkron di
+    // thread pemanggil (main/render) = freeze sesaat tiap
+    // refresh/aksi. Sekarang di executor latar LiveEngine;
+    // panggilan beruntun digabung, force tidak hilang.
+    private static boolean updatePending453=false;
+    private static boolean updateForce453=false;
+    /** force=true sesudah refresh/aksi pengguna: semua
+     *  sepuluh varian diperbarui (latar, terkoalesi). */
     public static void updateAll(Context ctx,boolean force){
         if(ctx==null)return;
+        final Context app=ctx.getApplicationContext();
+        synchronized(SailfishWidgetProvider.class){
+            updateForce453|=force;
+            if(updatePending453)return;
+            updatePending453=true;
+        }
+        LiveEngine.postBackground453(()->{
+            boolean f;
+            synchronized(SailfishWidgetProvider.class){
+                f=updateForce453;
+                updateForce453=false;
+                updatePending453=false;
+            }
+            updateAllInternal453(app,f);
+        });
+    }
+    private static void updateAllInternal453(
+            Context ctx,boolean force){
         long now=System.currentTimeMillis();
         if(!force&&now-lastUpdateMs<60_000L)return;
         try{
@@ -346,6 +371,13 @@ public class SailfishWidgetProvider
                 int[] chipIds={R.id.widget_chip_gps,
                     R.id.widget_chip_kr,R.id.widget_chip_other};
                 String[] chipKeys={"","KR","OTHER"};
+                if(AppFlavor.korea()){
+                    rv.setViewVisibility(R.id.widget_chip_gps,View.GONE);
+                    rv.setViewVisibility(R.id.widget_chip_other,View.GONE);
+                }else if(AppFlavor.mercusuar()){
+                    rv.setViewVisibility(R.id.widget_chip_gps,View.GONE);
+                    rv.setViewVisibility(R.id.widget_chip_kr,View.GONE);
+                }
                 for(int i=0;i<chipIds.length;i++){
                     boolean sel=LiveLogic.sceneChipSelected429(
                         lock,chipKeys[i]);

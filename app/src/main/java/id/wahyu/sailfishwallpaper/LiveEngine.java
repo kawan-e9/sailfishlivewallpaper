@@ -41,7 +41,31 @@ public final class LiveEngine {
     private static volatile Context appCtx407=null;
     private static final List<Runnable> waiters=new ArrayList<>();
 
+    // v4.0.53 audit freeze: refresh() dulu sinkron di thread
+    // pemanggil (render thread wallpaper tiap 60 dtk, main
+    // thread panel tiap 30 dtk): restoreSettings baca file,
+    // IPC screen/idle/internet, dan finish()->updateAll widget
+    // force (IPC 10 varian + bitmap) memblokir frame sebelum
+    // postFrameCallback ulang = freeze/judder berkala, makin
+    // parah saat saver OriginOS men-throttle IPC. Sekarang
+    // seluruh preamble+finish di executor latar 1 thread;
+    // callback UI pemanggil sudah runOnUiThread sendiri.
+    private static final ExecutorService bgExec453=
+        Executors.newSingleThreadExecutor(r->{
+            Thread t=new Thread(r,"sailfish-live");
+            t.setDaemon(true);
+            t.setPriority(Thread.MIN_PRIORITY+1);
+            return t;
+        });
+    static void postBackground453(Runnable r){
+        try{ bgExec453.execute(r); }
+        catch(Throwable t){ try{r.run();}catch(Throwable ignored){} }
+    }
     public static void refresh(final Context ctx,final Runnable done){
+        postBackground453(()->refreshInternal453(ctx,done));
+    }
+    private static void refreshInternal453(
+            final Context ctx,final Runnable done){
         final Context app=ctx.getApplicationContext();
         appCtx407=app; // v4.0.7 update widget saat refresh selesai
         final int gen;
